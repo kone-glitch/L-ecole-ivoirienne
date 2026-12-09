@@ -1,0 +1,40 @@
+﻿--- variables du fichier .env.local (longueur de la valeur, 0 = absente) ---
+NEXT_PUBLIC_SUPABASE_URL : 40
+NEXT_PUBLIC_SUPABASE_ANON_KEY : 46
+SUPABASE_SERVICE_ROLE_KEY : 41
+STUDENT_EMAIL_DOMAIN : 26
+GEMINI_API_KEY : 53
+JEKO_API_KEY : 69
+JEKO_API_KEY_ID : 36
+JEKO_STORE_ID : 40
+SITE_URL : 21
+--- lignes suspectes : deux variables collees sur la meme ligne ---
+--- adresse Supabase bien formee ? ---
+True
+--- test de connexion a Supabase ---
+auth health : 200
+--- connexion internet ---
+internet : 200
+--- contenu de app\layout.tsx ---
+import "./globals.css";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Ã‰cole Ivoirienne : rÃ©ussis ton BEPC et ton BAC",
+  description:
+    "Cours, exercices, annales corrigÃ©es et tuteur IA alignÃ©s sur le programme ivoirien.",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="fr">
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

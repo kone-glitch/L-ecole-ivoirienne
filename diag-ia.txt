@@ -1,0 +1,5 @@
+﻿gemini.ts a nettoyer : True
+actions.ts a refund : True
+cle presente : True
+GEMINI_MODEL=gemini-flash-lite-latest
+test direct gemini-flash-lite-latest : 200

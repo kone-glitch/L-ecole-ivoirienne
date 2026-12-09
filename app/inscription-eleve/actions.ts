@@ -1,0 +1,82 @@
+﻿"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+function echec(message: string): never {
+  redirect(`/inscription-eleve?erreur=${encodeURIComponent(message)}`);
+}
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function codeFamille(): string {
+  const octets = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(octets, (o) => ALPHABET[o % ALPHABET.length]).join("");
+}
+
+export async function inscrireEleve(formData: FormData) {
+  const nom = String(formData.get("full_name") ?? "").trim();
+  const telephone = String(formData.get("phone") ?? "").replace(/[^\d+]/g, "");
+  const identifiant = String(formData.get("username") ?? "").trim().toLowerCase();
+  const motDePasse = String(formData.get("password") ?? "");
+  const niveau = Number(formData.get("level_id"));
+  const accord = formData.get("accord") === "on";
+
+  if (nom.length < 3) echec("Écris ton nom complet.");
+  if (!niveau) echec("Choisis ton niveau ou ta série.");
+  if (telephone.length < 8) echec("Écris un numéro de téléphone valide.");
+  if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
+    echec("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");
+  if (motDePasse.length < 6) echec("Mot de passe : 6 caractères minimum.");
+  if (!accord) echec("Tu dois avoir 18 ans ou l'accord de tes parents pour t'inscrire.");
+
+  const admin = createAdminClient();
+  const { data: niveauValide } = await admin
+    .from("levels")
+    .select("id")
+    .eq("id", niveau)
+    .in("exam", ["BEPC", "BAC"])
+    .maybeSingle();
+  if (!niveauValide) echec("Niveau invalide.");
+
+  const email = `${identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
+  const { data: cree, error } = await admin.auth.admin.createUser({
+    email,
+    password: motDePasse,
+    email_confirm: true,
+  });
+  if (error || !cree.user) echec("Cet identifiant est déjà utilisé. Essaie-en un autre.");
+
+  let reussi = false;
+  let derniereErreur = "";
+  for (let essai = 0; essai < 3 && !reussi; essai++) {
+    const { error: erreurProfil } = await admin.from("profiles").insert({
+      id: cree.user!.id,
+      role: "student",
+      full_name: nom,
+      phone: telephone,
+      level_id: niveau,
+      parent_id: null,
+      self_registered: true,
+      family_code: codeFamille(),
+    });
+    if (!erreurProfil) reussi = true;
+    else derniereErreur = erreurProfil.message;
+  }
+  if (!reussi) {
+    await admin.auth.admin.deleteUser(cree.user!.id);
+    echec(
+      derniereErreur.includes("student_phone")
+        ? "Ce numéro de téléphone est déjà utilisé par un autre compte élève."
+        : "Erreur lors de la création du compte. Réessaie."
+    );
+  }
+
+  const supabase = await createClient();
+  const { error: erreurConnexion } = await supabase.auth.signInWithPassword({
+    email,
+    password: motDePasse,
+  });
+  if (erreurConnexion) redirect("/connexion");
+  redirect("/eleve");
+}

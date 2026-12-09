@@ -1,0 +1,95 @@
+﻿"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const OFFRES = ["gratuit", "standard", "premium"];
+
+async function verifierAdmin() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/connexion");
+  const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  if (moi?.role !== "admin") redirect("/parent");
+}
+
+function retour(message: string, ok = false): never {
+  redirect(`/admin/offres?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
+}
+
+function entier(valeur: FormDataEntryValue | null, min: number, max: number): number | null {
+  const t = String(valeur ?? "").trim();
+  if (!/^\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n >= min && n <= max ? n : null;
+}
+
+export async function enregistrerLimites(formData: FormData) {
+  await verifierAdmin();
+  const offre = String(formData.get("tier") ?? "");
+  if (!OFFRES.includes(offre)) retour("Offre invalide.");
+
+  const questions = entier(formData.get("ai_questions_per_day"), 0, 10000);
+  const enfants = entier(formData.get("max_children"), 1, 20);
+  const brutQuiz = String(formData.get("quizzes_per_day") ?? "").trim();
+  const quiz = brutQuiz === "" ? null : entier(brutQuiz, 0, 1000);
+
+  if (questions === null) retour("Questions par jour : un nombre entre 0 et 10 000.");
+  if (enfants === null) retour("Enfants maximum : un nombre entre 1 et 20.");
+  if (brutQuiz !== "" && quiz === null)
+    retour("Quiz par jour : un nombre entre 0 et 1 000, ou laisse vide pour illimité.");
+
+  const { error } = await createAdminClient()
+    .from("tier_limits")
+    .update({
+      ai_questions_per_day: questions,
+      quizzes_per_day: quiz,
+      max_children: enfants,
+      can_download: formData.get("can_download") === "on",
+      detailed_ai: formData.get("detailed_ai") === "on",
+      full_dashboard: formData.get("full_dashboard") === "on",
+    })
+    .eq("tier", offre);
+  if (error) retour("Erreur : " + error.message);
+
+  revalidatePath("/admin/offres");
+  retour(`Limites de l'offre ${offre} enregistrées.`, true);
+}
+
+export async function enregistrerPrix(formData: FormData) {
+  await verifierAdmin();
+  const id = Number(formData.get("plan_id"));
+  const prix = entier(formData.get("price_xof"), 100, 10000000);
+  if (!Number.isInteger(id) || id < 1) retour("Forfait introuvable.");
+  if (prix === null || prix % 100 !== 0)
+    retour("Le prix doit être un multiple de 100 FCFA (100 au minimum).");
+
+  const { error } = await createAdminClient()
+    .from("plans")
+    .update({ price_xof: prix, active: formData.get("active") === "on" })
+    .eq("id", id);
+  if (error) retour("Erreur : " + error.message);
+
+  revalidatePath("/admin/offres");
+  retour("Forfait enregistré.", true);
+}
+
+export async function enregistrerPlafond(formData: FormData) {
+  await verifierAdmin();
+  const valeur = entier(formData.get("valeur"), 0, 1000000);
+  if (valeur === null) retour("Plafond : un nombre entre 0 et 1 000 000.");
+
+  const { error } = await createAdminClient().from("app_settings").upsert({
+    key: "free_ai_global_daily_cap",
+    value: valeur,
+    description: "Total de questions IA gratuites par jour pour toute la plateforme",
+  });
+  if (error) retour("Erreur : " + error.message);
+
+  revalidatePath("/admin/offres");
+  retour(`Plafond global de l'IA gratuite réglé à ${valeur} questions par jour.`, true);
+}

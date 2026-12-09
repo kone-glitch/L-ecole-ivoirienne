@@ -1,0 +1,98 @@
+﻿import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import BoutonPdf from "./BoutonPdf";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ id?: string }>;
+}) {
+  const { id } = await searchParams;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/connexion");
+
+  const { data: moi } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+
+  const { data: contenu } = await supabase
+    .from("resources")
+    .select("title, type, body, file_path")
+    .eq("id", id ?? "")
+    .single();
+
+  if (!contenu) {
+    return (
+      <main className="mx-auto max-w-2xl px-6 py-10">
+        <p className="mb-4 text-slate-700">
+          Ce contenu est introuvable ou n'est pas inclus dans ton offre.
+        </p>
+        <a href="/eleve" className="text-emerald-700 underline">Retour à la bibliothèque</a>
+      </main>
+    );
+  }
+
+  let peutTelecharger = moi?.role === "admin";
+  if (!peutTelecharger) {
+    const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
+    const { data: limites } = await supabase
+      .from("tier_limits")
+      .select("can_download")
+      .eq("tier", offre ?? "gratuit")
+      .single();
+    peutTelecharger = Boolean(limites?.can_download);
+  }
+
+  return (
+    <main className="mx-auto max-w-2xl px-6 py-10">
+      <a href="/eleve" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</a>
+      <h1 className="mb-1 mt-4 text-2xl font-bold">{contenu.title}</h1>
+      <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
+
+      <div className="mb-6 flex flex-wrap gap-3 print:hidden">
+        {peutTelecharger ? (
+          <>
+            {contenu.body && (
+              <a href={`/telecharger?id=${id}&format=doc`} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+                Télécharger (Word)
+              </a>
+            )}
+            {contenu.body && <BoutonPdf />}
+            {contenu.file_path && (
+              <a href={`/telecharger?id=${id}&format=pdf`} className="rounded-lg border border-emerald-600 px-4 py-2 font-semibold text-emerald-700 hover:bg-emerald-50">
+                Télécharger le fichier PDF
+              </a>
+            )}
+          </>
+        ) : (
+          <p className="rounded bg-orange-50 p-3 text-sm text-orange-800">
+            Le téléchargement est disponible avec l'offre Standard ou Premium.
+          </p>
+        )}
+      </div>
+
+      {contenu.body ? (
+        <>
+          <article
+            className={`whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:border-0 print:p-0 ${peutTelecharger ? "" : "print:hidden"}`}
+          >
+            {contenu.body}
+          </article>
+          {!peutTelecharger && (
+            <p className="hidden print:block">
+              L'impression est réservée aux offres Standard et Premium.
+            </p>
+          )}
+          <p className="mt-6 hidden text-sm text-slate-500 print:block">École Ivoirienne</p>
+        </>
+      ) : (
+        <p className="text-slate-600">Ce contenu est disponible uniquement en fichier.</p>
+      )}
+    </main>
+  );
+}

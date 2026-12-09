@@ -1,0 +1,241 @@
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../lib";
+
+/* Couleurs de la marque */
+@theme {
+  --color-papier: #FAFBFD;
+  --color-encre: #14213D;
+  --color-reglure: #C9D8EE;
+  --color-stylo: #D7263D;
+  --color-orange-ci: #F77F00;
+  --color-vert-ci: #0B7A4B;
+
+  --color-slate-50: #F3F6FB;
+  --color-slate-100: #E8EDF5;
+  --color-slate-200: #D5DDEA;
+  --color-slate-300: #B9C4D6;
+  --color-slate-400: #7A87A0;
+  --color-slate-500: #6A7790;
+  --color-slate-600: #4D5A74;
+  --color-slate-700: #36425C;
+  --color-slate-800: #232E48;
+  --color-slate-900: #14213D;
+  --color-slate-950: #0C1528;
+
+  --color-emerald-50: #E9F6EF;
+  --color-emerald-100: #CFEBDD;
+  --color-emerald-200: #A3D9BF;
+  --color-emerald-300: #6FC29A;
+  --color-emerald-400: #38A574;
+  --color-emerald-500: #14905F;
+  --color-emerald-600: #0B7A4B;
+  --color-emerald-700: #09623D;
+  --color-emerald-800: #084E32;
+  --color-emerald-900: #063D28;
+
+  --color-orange-50: #FFF4E5;
+  --color-orange-100: #FFE5C2;
+  --color-orange-200: #FFCB85;
+  --color-orange-300: #FFAE47;
+  --color-orange-400: #FF9420;
+  --color-orange-500: #F77F00;
+  --color-orange-600: #D66A00;
+  --color-orange-700: #B25500;
+  --color-orange-800: #8F4400;
+  --color-orange-900: #6F3500;
+
+  --color-red-50: #FDECEF;
+  --color-red-100: #FAD3DA;
+  --color-red-200: #F4A6B3;
+  --color-red-300: #EC7A8C;
+  --color-red-400: #E24D63;
+  --color-red-500: #D7263D;
+  --color-red-600: #C21F35;
+  --color-red-700: #A31A2C;
+  --color-red-800: #831525;
+  --color-red-900: #650F1C;
+}
+
+@theme inline {
+  --font-sans: var(--font-corps), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-titres), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Intensite du flou : plus faible sur telephone */
+:root {
+  --flou: 14px;
+}
+@media (max-width: 640px) {
+  :root {
+    --flou: 8px;
+  }
+}
+
+/* Fond : brume claire et deux taches de lumiere aux couleurs de la marque */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60rem 40rem at 92% -8%, rgba(247, 127, 0, 0.30), transparent 62%),
+    radial-gradient(55rem 45rem at -8% 108%, rgba(11, 122, 75, 0.28), transparent 62%),
+    radial-gradient(38rem 28rem at 55% 42%, rgba(110, 160, 225, 0.16), transparent 66%),
+    #EDF3F5;
+}
+@layer base {
+  body {
+    font-family: var(--font-corps), ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-titres), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-orange-ci);
+    outline-offset: 2px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    background-color: rgba(255, 255, 255, 0.75);
+    border-color: rgba(20, 33, 61, 0.22);
+    border-radius: 0.6rem;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #6A7790;
+  }
+}
+@layer components {
+  .verre {
+    background: rgba(255, 255, 255, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: 1rem;
+    box-shadow: 0 8px 28px rgba(20, 33, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(var(--flou)) saturate(1.5);
+    backdrop-filter: blur(var(--flou)) saturate(1.5);
+  }
+  .verre-fort {
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 1rem;
+    box-shadow: 0 8px 28px rgba(20, 33, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    -webkit-backdrop-filter: blur(var(--flou)) saturate(1.4);
+    backdrop-filter: blur(var(--flou)) saturate(1.4);
+  }
+  .verre-vert {
+    background: rgba(11, 122, 75, 0.14);
+    border: 1px solid rgba(11, 122, 75, 0.28);
+    border-radius: 1rem;
+    -webkit-backdrop-filter: blur(var(--flou));
+    backdrop-filter: blur(var(--flou));
+  }
+  .verre-orange {
+    background: rgba(247, 127, 0, 0.14);
+    border: 1px solid rgba(247, 127, 0, 0.32);
+    border-radius: 1rem;
+    -webkit-backdrop-filter: blur(var(--flou));
+    backdrop-filter: blur(var(--flou));
+  }
+  .verre-nav {
+    background: rgba(255, 255, 255, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 1rem;
+    box-shadow: 0 8px 28px rgba(20, 33, 61, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    -webkit-backdrop-filter: blur(calc(var(--flou) * 1.4)) saturate(1.5);
+    backdrop-filter: blur(calc(var(--flou) * 1.4)) saturate(1.5);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    padding: 0.65rem 1.15rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .btn-primaire {
+    background: var(--color-vert-ci);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .btn-primaire:hover { background: #09623D; }
+  .btn-orange {
+    background: var(--color-orange-ci);
+    color: var(--color-encre);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .btn-orange:hover { background: #FF9420; }
+  .btn-verre {
+    background: rgba(255, 255, 255, 0.55);
+    border-color: rgba(20, 33, 61, 0.2);
+    color: var(--color-encre);
+    -webkit-backdrop-filter: blur(var(--flou));
+    backdrop-filter: blur(var(--flou));
+  }
+  .btn-verre:hover { background: rgba(255, 255, 255, 0.85); }
+
+  .puce {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 0.1rem 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .puce-vert { background: #E9F6EF; color: #09623D; }
+  .puce-orange { background: #FFF4E5; color: #8F4400; }
+  .puce-rouge { background: #FDECEF; color: #831525; }
+  .puce-gris { background: #E8EDF5; color: #36425C; }
+}
+
+/* Les pages existantes passent en verre sans etre reecrites */
+.bg-white {
+  background-color: rgba(255, 255, 255, 0.62);
+  border-color: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 6px 24px rgba(20, 33, 61, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(var(--flou)) saturate(1.4);
+  backdrop-filter: blur(var(--flou)) saturate(1.4);
+}
+.bg-white.rounded-lg {
+  border-radius: 1rem;
+}
+li.bg-white,
+tr.bg-white {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgba(255, 255, 255, 0.74);
+}
+.bg-white.min-h-screen {
+  background-color: transparent;
+  box-shadow: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.bg-orange-500,
+.bg-orange-400 {
+  color: var(--color-encre);
+}
+
+/* Solutions de secours */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .verre, .verre-fort, .verre-vert, .verre-orange, .verre-nav, .bg-white {
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

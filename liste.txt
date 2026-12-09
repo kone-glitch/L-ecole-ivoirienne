@@ -1,0 +1,57 @@
+﻿
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\g
+           lobals.css
+Length   : 22
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\l
+           ayout.tsx
+Length   : 541
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\p
+           age.tsx
+Length   : 6034
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\c
+           onnexion\action.t
+           s
+Length   : 1012
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\c
+           onnexion\page.tsx
+Length   : 1109
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\i
+           nscription\action
+           .ts
+Length   : 1482
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\i
+           nscription\page.t
+           sx
+Length   : 1339
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\app\p
+           arent\page.tsx
+Length   : 738
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\lib\s
+           upabase\admin.ts
+Length   : 359
+
+FullName : C:\Users\HP\ecole
+           -ivoirienne\lib\s
+           upabase\server.ts
+Length   : 821
+
+
+

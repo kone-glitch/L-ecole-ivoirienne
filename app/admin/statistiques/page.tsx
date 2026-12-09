@@ -1,0 +1,220 @@
+﻿import { redirect } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+type Resume = {
+  parents: number;
+  eleves: number;
+  eleves_seuls: number;
+  inscrits_7j: number;
+  abonnes_actifs: number;
+  standard_actifs: number;
+  premium_actifs: number;
+  paiements_attente: number;
+  revenus_total: number;
+  revenus_30j: number;
+  conversations: number;
+  messages: number;
+  questions_ia_aujourdhui: number;
+  visiteurs_aujourdhui: number;
+  visiteurs_total: number;
+  pages_vues_total: number;
+  fiches_ia: number;
+  cours: number;
+};
+
+type Jour = {
+  jour: string;
+  visiteurs: number;
+  pages_vues: number;
+  inscriptions: number;
+  questions_ia: number;
+  eleves_actifs: number;
+  revenus: number;
+};
+
+const nombre = (n: number) => new Intl.NumberFormat("fr-FR").format(Number(n) || 0);
+const fcfa = (n: number) => nombre(n) + " FCFA";
+const jourFr = (d: string) =>
+  new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+const NOMS_PAGES: Record<string, string> = {
+  "/": "Accueil",
+  "/connexion": "Connexion",
+  "/inscription": "Inscription parent",
+  "/inscription-eleve": "Inscription élève",
+};
+
+function Carte({ titre, valeur, aide }: { titre: string; valeur: string; aide?: string }) {
+  return (
+    <div className="rounded-lg border bg-white p-4">
+      <p className="text-sm text-slate-600">{titre}</p>
+      <p className="text-2xl font-bold">{valeur}</p>
+      {aide && <p className="mt-1 text-xs text-slate-500">{aide}</p>}
+    </div>
+  );
+}
+
+function Cellule({
+  valeur,
+  max,
+  format,
+}: {
+  valeur: number;
+  max: number;
+  format?: (n: number) => string;
+}) {
+  const v = Number(valeur) || 0;
+  return (
+    <td className="p-2">
+      <div className="flex items-center gap-2">
+        <span className="w-24 shrink-0">{format ? format(v) : nombre(v)}</span>
+        <div className="h-2 flex-1 rounded bg-slate-100">
+          <div className="h-2 rounded bg-emerald-500" style={{ width: `${Math.round((v / max) * 100)}%` }} />
+        </div>
+      </div>
+    </td>
+  );
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ jours?: string }>;
+}) {
+  const { jours } = await searchParams;
+  const nb = [7, 30, 90].includes(Number(jours)) ? Number(jours) : 30;
+
+  const session = await createClient();
+  const {
+    data: { user },
+  } = await session.auth.getUser();
+  if (!user) redirect("/connexion");
+  const { data: moi } = await session.from("profiles").select("role").eq("id", user.id).single();
+  if (moi?.role !== "admin") redirect("/parent");
+
+  const admin = createAdminClient();
+  const { data: resume } = await admin.rpc("admin_overview");
+  const r = (resume ?? {}) as Partial<Resume>;
+  const { data: serie } = await admin.rpc("admin_series", { p_days: nb });
+  const liste = (serie ?? []) as Jour[];
+
+  const depuis = new Date(Date.now() - nb * 86400000).toISOString().slice(0, 10);
+  const { data: lignesPages } = await admin
+    .from("visit_counts")
+    .select("path, views, visitors")
+    .gte("day", depuis);
+  const parPage = new Map<string, { vues: number; visiteurs: number }>();
+  for (const l of lignesPages ?? []) {
+    const a = parPage.get(l.path) ?? { vues: 0, visiteurs: 0 };
+    a.vues += l.views;
+    a.visiteurs += l.visitors;
+    parPage.set(l.path, a);
+  }
+  const pages = Array.from(parPage.entries()).sort((a, b) => b[1].vues - a[1].vues);
+
+  const somme = (cle: keyof Jour) => liste.reduce((s, j) => s + Number(j[cle] || 0), 0);
+  const maxi = (cle: keyof Jour) => Math.max(1, ...liste.map((j) => Number(j[cle] || 0)));
+  const totVisiteurs = somme("visiteurs");
+  const totInscriptions = somme("inscriptions");
+  const taux = totVisiteurs > 0 ? Math.round((totInscriptions / totVisiteurs) * 1000) / 10 : null;
+
+  return (
+    <main className="mx-auto max-w-4xl px-6 py-10">
+      <header className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Statistiques</h1>
+        <Link href="/admin" className="text-sm text-slate-600 underline">Retour à l'administration</Link>
+      </header>
+
+      <h2 className="mb-3 text-lg font-semibold">Aujourd'hui</h2>
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Carte titre="Visiteurs" valeur={nombre(r.visiteurs_aujourdhui ?? 0)} />
+        <Carte titre="Questions au tuteur" valeur={nombre(r.questions_ia_aujourdhui ?? 0)} />
+        <Carte titre="Paiements en attente" valeur={nombre(r.paiements_attente ?? 0)} />
+        <Carte titre="Inscrits (7 jours)" valeur={nombre(r.inscrits_7j ?? 0)} />
+      </div>
+
+      <h2 className="mb-3 text-lg font-semibold">Comptes et abonnements</h2>
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Carte titre="Parents" valeur={nombre(r.parents ?? 0)} />
+        <Carte titre="Élèves" valeur={nombre(r.eleves ?? 0)} aide={`${nombre(r.eleves_seuls ?? 0)} non liés à un parent`} />
+        <Carte titre="Abonnés actifs" valeur={nombre(r.abonnes_actifs ?? 0)} aide={`${nombre(r.standard_actifs ?? 0)} Standard · ${nombre(r.premium_actifs ?? 0)} Premium`} />
+        <Carte titre="Revenus 30 jours" valeur={fcfa(r.revenus_30j ?? 0)} aide={`Total : ${fcfa(r.revenus_total ?? 0)}`} />
+      </div>
+
+      <h2 className="mb-3 text-lg font-semibold">Contenu et activité</h2>
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Carte titre="Fiches de l'IA" valeur={nombre(r.fiches_ia ?? 0)} />
+        <Carte titre="Cours" valeur={nombre(r.cours ?? 0)} />
+        <Carte titre="Conversations" valeur={nombre(r.conversations ?? 0)} />
+        <Carte titre="Messages" valeur={nombre(r.messages ?? 0)} />
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Évolution par jour</h2>
+        <div className="flex gap-2 text-sm">
+          {[7, 30, 90].map((n) => (
+            <Link
+              key={n}
+              href={`/admin/statistiques?jours=${n}`}
+              className={`rounded px-3 py-1 ${n === nb ? "bg-emerald-600 font-semibold text-white" : "border bg-white hover:bg-slate-50"}`}
+            >
+              {n} jours
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Carte titre={`Visiteurs (${nb} j)`} valeur={nombre(totVisiteurs)} />
+        <Carte titre={`Inscriptions (${nb} j)`} valeur={nombre(totInscriptions)} />
+        <Carte titre="Taux d'inscription" valeur={taux === null ? "–" : `${taux} %`} aide="inscriptions / visiteurs" />
+        <Carte titre={`Revenus (${nb} j)`} valeur={fcfa(somme("revenus"))} />
+      </div>
+
+      <div className="mb-8 overflow-x-auto rounded-lg border bg-white">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead>
+            <tr className="border-b bg-slate-50 text-left text-slate-600">
+              <th className="p-2">Jour</th>
+              <th className="p-2">Visiteurs</th>
+              <th className="p-2">Inscriptions</th>
+              <th className="p-2">Élèves actifs</th>
+              <th className="p-2">Questions IA</th>
+              <th className="p-2">Revenus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {liste.map((j) => (
+              <tr key={j.jour} className="border-b last:border-0">
+                <td className="p-2 font-medium">{jourFr(j.jour)}</td>
+                <Cellule valeur={j.visiteurs} max={maxi("visiteurs")} />
+                <Cellule valeur={j.inscriptions} max={maxi("inscriptions")} />
+                <Cellule valeur={j.eleves_actifs} max={maxi("eleves_actifs")} />
+                <Cellule valeur={j.questions_ia} max={maxi("questions_ia")} />
+                <Cellule valeur={j.revenus} max={maxi("revenus")} format={fcfa} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2 className="mb-3 text-lg font-semibold">Pages les plus vues ({nb} jours)</h2>
+      <ul className="mb-8 flex flex-col gap-2">
+        {pages.map(([chemin, v]) => (
+          <li key={chemin} className="flex items-center justify-between rounded-lg border bg-white p-3 text-sm">
+            <span className="font-medium">{NOMS_PAGES[chemin] ?? chemin}</span>
+            <span className="text-slate-600">{nombre(v.vues)} vues · {nombre(v.visiteurs)} visiteurs</span>
+          </li>
+        ))}
+        {pages.length === 0 && <p className="text-slate-600">Aucune visite enregistrée pour l'instant.</p>}
+      </ul>
+
+      <p className="text-xs text-slate-500">
+        Les visiteurs sont comptés une fois par jour et par navigateur, sans enregistrer d'adresse IP ni d'identité.
+        Les revenus incluent les activations manuelles au prix de l'offre, pas le montant réellement reçu, et excluent
+        les paiements de test.
+      </p>
+    </main>
+  );
+}
