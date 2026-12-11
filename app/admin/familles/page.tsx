@@ -1,6 +1,5 @@
-﻿import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -24,13 +23,7 @@ export default async function Page({
   searchParams: Promise<{ q?: string }>;
 }) {
   const { q } = await searchParams;
-  const session = await createClient();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await session.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
+  await requireAdminPermission("families:read");
 
   const admin = createAdminClient();
   const { data: tous } = await admin
@@ -75,13 +68,7 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Familles : parents et élèves</h1>
-        <div className="flex gap-4 text-sm">
-          <Link href="/admin/utilisateurs" className="font-semibold text-emerald-700 underline">Utilisateurs</Link>
-          <Link href="/admin" className="text-slate-600 underline">Administration</Link>
-        </div>
-      </header>
+      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Familles : parents et élèves</h1></header>
 
       <div className="mb-6 grid grid-cols-3 gap-3 text-center text-sm">
         <div className="rounded-lg border bg-white p-3">

@@ -1,4 +1,4 @@
-@import "tailwindcss" source(none);
+﻿@import "tailwindcss" source(none);
 @source "../app";
 @source "../lib";
 
@@ -10,6 +10,7 @@
   --color-stylo: #D7263D;
   --color-orange-ci: #F77F00;
   --color-vert-ci: #0B7A4B;
+  --color-accent-ci: var(--brand-secondary, #20B486);
 
   --color-slate-50: #F3F6FB;
   --color-slate-100: #E8EDF5;
@@ -237,5 +238,171 @@ tr.bg-white {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Zone de contenu de l administration */
+.admin-zone main {
+  max-width: 68rem;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 0.25rem 2.5rem;
+}
+/* Apparition douce de la page admin */
+@keyframes dashboard-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dashboard-motion > * {
+  animation: dashboard-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dashboard-motion > *:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.dashboard-motion > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.dashboard-motion > *:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.dashboard-motion > *:nth-child(n + 5) {
+  animation-delay: 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-motion > * {
+    animation: none !important;
+  }
+}
+:root {
+  --bouton-principal: #0b7a4b;
+  --texte-bouton-principal: #ffffff;
+  --bouton-standard: #f77f00;
+  --texte-bouton-standard: #14213d;
+  --bouton-premium: #6d28d9;
+  --texte-bouton-premium: #ffffff;
+}
+
+.btn {
+  transition:
+    background-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.btn-primaire,
+button.bg-emerald-600,
+button.bg-emerald-700,
+a.bg-emerald-600,
+a.bg-emerald-700 {
+  background-color: var(--bouton-principal);
+  color: var(--texte-bouton-principal);
+}
+
+.btn-standard,
+.btn-orange {
+  background-color: var(--bouton-standard);
+  color: var(--texte-bouton-standard);
+}
+
+.btn-premium {
+  background-color: var(--bouton-premium);
+  color: var(--texte-bouton-premium);
+}
+
+.btn-brand-primary {
+  border-color: transparent;
+  background-color: var(--bouton-principal);
+  color: var(--texte-bouton-principal);
+}
+
+.btn-brand-primary:hover { filter: brightness(0.94); }
+
+.btn-primaire:hover,
+.btn-standard:hover,
+.btn-orange:hover,
+.btn-premium:hover,
+button.bg-emerald-600:hover,
+button.bg-emerald-700:hover,
+a.bg-emerald-600:hover,
+a.bg-emerald-700:hover {
+  filter: brightness(0.94);
+  transform: translateY(-1px);
+}
+
+.btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.theme-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(12, 21, 40, 0.42);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  animation: theme-fade-in 180ms ease both;
+}
+
+.theme-modal {
+  width: min(100%, 68rem);
+  max-height: 92vh;
+  overflow-y: auto;
+  animation: theme-modal-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.theme-swatch {
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 2px solid rgba(20, 33, 61, 0.18);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.theme-swatch:hover {
+  transform: scale(1.1);
+}
+
+.theme-swatch-active {
+  outline: 3px solid #14213d;
+  outline-offset: 2px;
+}
+
+@keyframes theme-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes theme-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

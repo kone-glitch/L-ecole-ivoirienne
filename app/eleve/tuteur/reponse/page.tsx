@@ -1,5 +1,6 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isPrimaryAdminUser } from "@/lib/admin-access";
 import Contenu from "../Contenu";
 import ImpressionAuto from "../ImpressionAuto";
 
@@ -23,7 +24,8 @@ export default async function Page({
     .eq("tier", offre ?? "gratuit")
     .single();
 
-  if (moi?.role !== "admin" && !lim?.can_download) {
+  const estAdminPrincipal = moi?.role === "admin" && await isPrimaryAdminUser(user.id);
+  if (!estAdminPrincipal && !lim?.can_download) {
     return (
       <main className="mx-auto max-w-2xl px-6 py-10">
         <p className="rounded bg-orange-50 p-4 text-orange-800">

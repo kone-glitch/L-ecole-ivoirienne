@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "./BandeauAbonnement";
@@ -121,7 +121,7 @@ export default async function OffresContenu({
                       <input type="hidden" name="plan_id" value={p.id} />
                       <input type="hidden" name="retour" value={retour} />
                       <span>{PERIODES[p.period] ?? p.period} : <strong>{prix(p.price_xof)}</strong></span>
-                      <button className="rounded bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700">
+                      <button className={"btn min-w-24 justify-center " + (tier === "standard" ? "btn-standard" : "btn-premium")}>
                         Payer
                       </button>
                     </form>

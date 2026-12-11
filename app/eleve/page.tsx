@@ -2,12 +2,24 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
-import { seDeconnecter } from "../actions";
 import BandeauAbonnement from "../BandeauAbonnement";
+import AvisDashboardSummary from "../AvisDashboardSummary";
+import { poserQuestion } from "./tuteur/actions";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
+const TYPES: Record<string, string> = {
+  cours: "Cours",
+  exercice: "Exercice",
+  annale: "Annale",
+  corrige: "Corrigé",
+  examen_blanc: "Examen blanc",
+  fiche: "Fiche",
+  programme: "Programme",
+};
 const date = (d: string) =>
   new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const heure = (d: string) =>
+  new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export default async function Page() {
   const supabase = await createClient();
@@ -31,6 +43,12 @@ export default async function Page() {
     .select("id, title, type, exam_year, has_body, file_path")
     .eq("level_id", moi.level_id)
     .order("created_at", { ascending: false });
+  const { data: recentes } = await supabase
+    .from("conversations")
+    .select("id, title, created_at")
+    .eq("student_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(4);
 
   const etat = await etatAbonnement(user.id);
   const aujourdhui = new Date().toISOString().slice(0, 10);
@@ -46,68 +64,122 @@ export default async function Page() {
     .eq("day", aujourdhui)
     .maybeSingle();
   const utilisees = usage?.ai_questions ?? 0;
+  const limite = lim?.ai_questions_per_day ?? 0;
+  const part = limite > 0 ? Math.min(100, Math.round((utilisees / limite) * 100)) : 0;
+  const prenom = (moi.full_name ?? "").split(" ")[0];
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Salut {moi.full_name} 👋</h1>
-          <p className="text-sm text-slate-600">{niveau?.name}</p>
-        </div>
-        <form action={seDeconnecter}>
-          <button className="text-sm text-slate-600 underline">Déconnexion</button>
+    <main className="mx-auto max-w-5xl">
+      <AvisDashboardSummary />
+      <BandeauAbonnement userId={user.id} role="eleve" />
+
+      <section className="verre-fort mb-6 p-6">
+        <p className="text-sm font-bold text-slate-600">{niveau?.name}</p>
+        <h1 className="mt-1 font-display text-3xl font-extrabold leading-tight">
+          Salut {prenom}, que veux-tu comprendre aujourd'hui ?
+        </h1>
+        <form action={poserQuestion} className="mt-5 flex flex-col gap-3">
+          <input type="hidden" name="c" value="" />
+          <textarea
+            name="question"
+            rows={3}
+            maxLength={600}
+            required
+            placeholder="Écris ta question de cours ou recopie ton exercice..."
+            className="w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">
+              Questions aujourd'hui : {utilisees} sur {limite || "?"}
+            </p>
+            <button className="btn btn-primaire">Demander au tuteur</button>
+          </div>
         </form>
-      </header>
+      </section>
 
-      <BandeauAbonnement userId={user.id} role="eleve" />{!moi.parent_id && moi.family_code && (<div className="mb-6 rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm"><p className="font-semibold">Ton code famille : <span className="font-mono text-lg tracking-widest">{moi.family_code}</span></p><p className="text-slate-600">Donne ce code à ton parent : il pourra lier ton compte au sien pour suivre ton travail et gérer ton abonnement.</p></div>)}
+      <div className="grid gap-6 md:grid-cols-[1.4fr_1fr]">
+        <section>
+          <h2 className="mb-3 font-display text-xl font-bold leading-tight">Ta bibliothèque</h2>
+          {contenus && contenus.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {contenus.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/80 bg-white/70 p-4">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold">{c.title}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                      <span className="puce puce-gris">{TYPES[c.type] ?? c.type}</span>
+                      {c.exam_year ? <span>{c.exam_year}</span> : null}
+                    </p>
+                  </div>
+                  {c.has_body || c.file_path ? (
+                    <Link href={`/eleve/cours?id=${c.id}`} className="btn btn-verre shrink-0">Ouvrir</Link>
+                  ) : (
+                    <span className="shrink-0 text-sm text-slate-500">Bientôt</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-white/60 p-4 text-slate-700">
+              Les cours de ta classe arrivent bientôt. En attendant, pose tes questions au tuteur.
+            </p>
+          )}
+        </section>
 
-      <div className="mb-6 rounded-lg border bg-white p-4 text-sm">
-        <p className="font-semibold">Mon offre : {NOMS[etat.offre]}</p>
-        {etat.fin && etat.etat !== "gratuit" && etat.etat !== "expire" && (
-          <p className="text-slate-600">Valable jusqu'au {date(etat.fin)}.</p>
-        )}
-        <p className="text-slate-600">
-          Questions au tuteur aujourd'hui : {utilisees} sur {lim?.ai_questions_per_day ?? "?"}
-        </p>
-        {etat.offre === "gratuit" && (
-          <p className="mt-1"><Link href="/eleve/offres" className="font-semibold text-emerald-700 underline">Voir les offres et m'abonner</Link></p>
-        )}
-      </div>
+        <aside className="flex flex-col gap-4">
+          <section className="verre p-5">
+            <h2 className="font-display text-lg font-bold leading-tight">Mon offre : {NOMS[etat.offre]}</h2>
+            {etat.fin && etat.etat !== "gratuit" && etat.etat !== "expire" ? (
+              <p className="mt-1 text-sm text-slate-700">Valable jusqu'au {date(etat.fin)}.</p>
+            ) : null}
+            <div className="mt-3 h-2 rounded-full bg-slate-200">
+              <div
+                className={`h-2 rounded-full ${part >= 100 ? "bg-stylo" : "bg-vert-ci"}`}
+                style={{ width: `${part}%` }}
+              />
+            </div>
+            <p className="mt-2 text-sm text-slate-700">
+              {part >= 100
+                ? "Limite du jour atteinte. Reviens demain ou passe à une offre supérieure."
+                : `${utilisees} question${utilisees > 1 ? "s" : ""} posée${utilisees > 1 ? "s" : ""} aujourd'hui sur ${limite || "?"}.`}
+            </p>
+            <Link href="/eleve/offres" className="mt-3 inline-block text-sm font-bold text-vert-ci underline">
+              {etat.offre === "gratuit" ? "Voir les offres et m'abonner" : "Gérer mon abonnement"}
+            </Link>
+          </section>
 
-      <div className="mb-8 rounded-lg border border-dashed border-emerald-400 bg-emerald-50 p-5">
-        <p className="font-semibold">Tuteur IA</p>
-        <p className="text-sm text-slate-600">
-          <Link href="/eleve/tuteur" className="font-semibold text-emerald-700 underline">Pose tes questions de cours</Link>
-          {" · "}
-          <Link href="/eleve/historique" className="text-emerald-700 underline">Mes conversations</Link>
-        </p>
-      </div>
-
-      <h2 className="mb-3 text-lg font-semibold">Bibliothèque</h2>
-      {contenus && contenus.length > 0 ? (
-        <ul className="flex flex-col gap-2">
-          {contenus.map((c) => (
-            <li key={c.id} className="rounded-lg border bg-white p-4">
-              <p className="font-medium">{c.title}</p>
-              <p className="text-sm text-slate-600">
-                {c.type}
-                {c.exam_year ? ` · ${c.exam_year}` : ""}
+          {!moi.parent_id && moi.family_code ? (
+            <section className="verre-vert p-5">
+              <h2 className="font-display text-lg font-bold leading-tight">Ton code famille</h2>
+              <p className="mt-2 font-mono text-2xl font-bold tracking-widest">{moi.family_code}</p>
+              <p className="mt-2 text-sm text-slate-700">
+                Donne ce code à ton parent : il pourra lier ton compte au sien pour suivre ton travail et gérer ton abonnement.
               </p>
-              {c.has_body || c.file_path ? (
-                <Link href={`/eleve/cours?id=${c.id}`} className="mt-2 inline-block text-sm font-semibold text-emerald-700 underline">
-                  Ouvrir
-                </Link>
-              ) : (
-                <p className="mt-2 text-sm text-slate-400">Contenu à venir</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-slate-600">Les contenus arrivent bientôt.</p>
-      )}
+            </section>
+          ) : null}
+
+          <section className="verre p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold leading-tight">Dernières conversations</h2>
+              <Link href="/eleve/historique" className="text-sm font-bold text-vert-ci underline">Tout voir</Link>
+            </div>
+            {recentes && recentes.length > 0 ? (
+              <ul className="mt-3 flex flex-col gap-2">
+                {recentes.map((c) => (
+                  <li key={c.id}>
+                    <Link href={`/eleve/tuteur?c=${c.id}`} className="block rounded-lg bg-white/60 px-3 py-2 hover:bg-white/90">
+                      <p className="truncate text-sm font-bold">{c.title ?? "Conversation"}</p>
+                      <p className="text-xs text-slate-600">{heure(c.created_at)}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-slate-700">Aucune conversation pour l'instant.</p>
+            )}
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }
-
-

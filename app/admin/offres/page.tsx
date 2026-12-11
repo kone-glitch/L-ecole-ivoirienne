@@ -1,6 +1,5 @@
-﻿import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enregistrerLimites, enregistrerPrix, enregistrerPlafond } from "./actions";
 
@@ -23,13 +22,7 @@ export default async function Page({
   searchParams: Promise<{ erreur?: string; ok?: string }>;
 }) {
   const { erreur, ok } = await searchParams;
-  const session = await createClient();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await session.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
+  await requirePrincipalAdmin();
 
   const admin = createAdminClient();
   const { data: limites } = await admin.from("tier_limits").select("*");
@@ -47,10 +40,7 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Offres et prix</h1>
-        <Link href="/admin" className="text-sm text-slate-600 underline">Retour à l'administration</Link>
-      </header>
+      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Offres et prix</h1></header>
 
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}

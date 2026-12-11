@@ -1,6 +1,5 @@
-﻿import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import BoutonConfirme from "../../BoutonConfirme";
 import { activerManuellement, retirerAbonnement } from "./actions";
@@ -19,14 +18,9 @@ export default async function Page({
   searchParams: Promise<{ q?: string; erreur?: string; ok?: string }>;
 }) {
   const { q, erreur, ok } = await searchParams;
-  const sessionClient = await createClient();
+  const access = await requireAdminPermission("users:read");
   const supabase = createAdminClient();
-  const {
-    data: { user },
-  } = await sessionClient.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await sessionClient.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
+  const peutGerer = access.isPrincipal || access.permissions.includes("users:manage");
 
   const recherche = (q ?? "").replace(/[^A-Za-zÀ-ÿ0-9 +._-]/g, "").trim().slice(0, 40);
   let requete = supabase
@@ -84,10 +78,7 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Utilisateurs et abonnements</h1>
-        <Link href="/admin" className="text-sm text-slate-600 underline">Retour à l'administration</Link>
-      </header>
+      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Utilisateurs et abonnements</h1></header>
 
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
@@ -131,7 +122,7 @@ export default async function Page({
                 </p>
               </div>
 
-              {c.role !== "admin" && (
+              {c.role !== "admin" && peutGerer && (
                 <details className="mt-3">
                   <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
                     Gérer l'abonnement

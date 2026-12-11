@@ -1,6 +1,5 @@
-﻿import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Resume = {
@@ -85,13 +84,7 @@ export default async function Page({
   const { jours } = await searchParams;
   const nb = [7, 30, 90].includes(Number(jours)) ? Number(jours) : 30;
 
-  const session = await createClient();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await session.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
+  await requireAdminPermission("stats:read");
 
   const admin = createAdminClient();
   const { data: resume } = await admin.rpc("admin_overview");
@@ -121,10 +114,7 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-4xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Statistiques</h1>
-        <Link href="/admin" className="text-sm text-slate-600 underline">Retour à l'administration</Link>
-      </header>
+      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Statistiques</h1></header>
 
       <h2 className="mb-3 text-lg font-semibold">Aujourd'hui</h2>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">

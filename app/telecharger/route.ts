@@ -1,5 +1,6 @@
 ﻿import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { adminUserHasPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function echapper(texte: string) {
@@ -52,7 +53,10 @@ export async function GET(request: NextRequest) {
     return new NextResponse("Contenu introuvable ou non inclus dans votre offre.", { status: 404 });
   }
 
-  if (moi?.role !== "admin") {
+  const adminPeutTelecharger = moi?.role === "admin"
+    && await adminUserHasPermission(user.id, "content:manage");
+
+  if (!adminPeutTelecharger) {
     const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
     const { data: limites } = await supabase
       .from("tier_limits")

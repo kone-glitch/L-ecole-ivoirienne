@@ -1,3 +1,5 @@
+import "server-only";
+
 import { createClient } from "@supabase/supabase-js";
 
 // Client à droits complets : à utiliser UNIQUEMENT dans du code serveur.

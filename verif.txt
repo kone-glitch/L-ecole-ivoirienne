@@ -1,6 +1,4 @@
-﻿1 source restreinte : True
-2 verre nav : True
-3 fin du fichier : True
-4 composants : True
-5 marque invisible au debut (False attendu) : False
-taille : 7003
+﻿1 menu : True
+2 layout admin : True
+3 css admin : True
+4 vieux liens deja retires : False

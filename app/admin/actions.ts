@@ -2,32 +2,18 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
+import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const TAILLE_MAX = 20 * 1024 * 1024; // 20 Mo
-
-async function verifierAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (moi?.role !== "admin") redirect("/parent");
-  return supabase;
-}
 
 function retour(message: string, ok = false): never {
   redirect(`/admin?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
 }
 
 export async function ajouterContenu(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("content:manage");
 
   const titre = String(formData.get("title") ?? "").trim();
   const type = String(formData.get("type") ?? "");
@@ -35,7 +21,7 @@ export async function ajouterContenu(formData: FormData) {
   const matiere = Number(formData.get("subject_id")) || null;
   const annee = Number(formData.get("exam_year")) || null;
   const source = String(formData.get("source") ?? "").trim();
-  const acces = String(formData.get("access_tier") ?? "standard");
+  const accessTier = String(formData.get("access_tier") ?? "standard");
   const fichier = formData.get("file"); const texte = String(formData.get("body") ?? "").trim();
 
   if (!titre) retour("Le titre est obligatoire.");
@@ -59,50 +45,75 @@ export async function ajouterContenu(formData: FormData) {
     tailleFichier = fichier.size;
   }
 
-  const { error } = await supabase.from("resources").insert({
+  const { data: ressource, error } = await admin.from("resources").insert({
     title: titre,
     type,
     level_id: niveau,
     subject_id: matiere,
     exam_year: annee,
     source,
-    access_tier: acces,
+    access_tier: accessTier,
     file_path: cheminFichier,
     file_size: tailleFichier, body: texte || null,
     published: false,
-  });
-  if (error) {
+  }).select("id").single();
+  if (error || !ressource) {
     if (cheminFichier) await admin.storage.from("contenus").remove([cheminFichier]);
-    retour("Erreur : " + error.message);
+    retour("Erreur : " + (error?.message ?? "Le contenu n’a pas été créé."));
   }
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "resource.created",
+    resourceType: "resources",
+    resourceId: String(ressource.id),
+    details: { title: titre, level_id: niveau, published: false },
+  });
 
   revalidatePath("/admin");
   retour("Contenu ajouté. Il n'est pas encore publié.", true);
 }
 
 export async function basculerPublication(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("content:manage");
   const id = String(formData.get("id"));
   const dejaPublie = formData.get("publie") === "true";
-  await supabase.from("resources").update({ published: !dejaPublie }).eq("id", id);
+  const admin = createAdminClient();
+  const { error } = await admin.from("resources").update({ published: !dejaPublie }).eq("id", id);
+  if (error) retour("Impossible de modifier la publication.");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "resource.publication.updated",
+    resourceType: "resources",
+    resourceId: id,
+    details: { published: !dejaPublie },
+  });
   revalidatePath("/admin");
   redirect("/admin");
 }
 
 export async function supprimerContenu(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("content:manage");
   const id = String(formData.get("id"));
+  const admin = createAdminClient();
 
-  const { data: contenu } = await supabase
+  const { data: contenu } = await admin
     .from("resources")
     .select("file_path")
     .eq("id", id)
     .single();
   if (contenu?.file_path) {
-    await createAdminClient().storage.from("contenus").remove([contenu.file_path]);
+    await admin.storage.from("contenus").remove([contenu.file_path]);
   }
 
-  await supabase.from("resources").delete().eq("id", id);
+  const { error } = await admin.from("resources").delete().eq("id", id);
+  if (error) retour("Impossible de supprimer ce contenu.");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "resource.deleted",
+    resourceType: "resources",
+    resourceId: id,
+  });
   revalidatePath("/admin");
   redirect("/admin");
 }

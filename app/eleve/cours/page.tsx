@@ -1,5 +1,6 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
 
 export default async function Page({
@@ -37,7 +38,8 @@ export default async function Page({
     );
   }
 
-  let peutTelecharger = moi?.role === "admin";
+  let peutTelecharger = moi?.role === "admin"
+    && await adminUserHasPermission(user.id, "content:manage");
   if (!peutTelecharger) {
     const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
     const { data: limites } = await supabase

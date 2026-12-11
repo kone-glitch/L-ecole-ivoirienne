@@ -2,20 +2,11 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requirePrincipalAdmin } from "@/lib/admin-access";
+import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const OFFRES = ["gratuit", "standard", "premium"];
-
-async function verifierAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
-}
 
 function retour(message: string, ok = false): never {
   redirect(`/admin/offres?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
@@ -29,7 +20,7 @@ function entier(valeur: FormDataEntryValue | null, min: number, max: number): nu
 }
 
 export async function enregistrerLimites(formData: FormData) {
-  await verifierAdmin();
+  const acces = await requirePrincipalAdmin();
   const offre = String(formData.get("tier") ?? "");
   if (!OFFRES.includes(offre)) retour("Offre invalide.");
 
@@ -56,12 +47,14 @@ export async function enregistrerLimites(formData: FormData) {
     .eq("tier", offre);
   if (error) retour("Erreur : " + error.message);
 
+  await logAdminAction({ actorId: acces.userId, action: "offer.limits.updated", resourceType: "tier_limits", resourceId: offre });
+
   revalidatePath("/admin/offres");
   retour(`Limites de l'offre ${offre} enregistrées.`, true);
 }
 
 export async function enregistrerPrix(formData: FormData) {
-  await verifierAdmin();
+  const acces = await requirePrincipalAdmin();
   const id = Number(formData.get("plan_id"));
   const prix = entier(formData.get("price_xof"), 100, 10000000);
   if (!Number.isInteger(id) || id < 1) retour("Forfait introuvable.");
@@ -74,12 +67,14 @@ export async function enregistrerPrix(formData: FormData) {
     .eq("id", id);
   if (error) retour("Erreur : " + error.message);
 
+  await logAdminAction({ actorId: acces.userId, action: "offer.price.updated", resourceType: "plans", resourceId: String(id), details: { price_xof: prix, active: formData.get("active") === "on" } });
+
   revalidatePath("/admin/offres");
   retour("Forfait enregistré.", true);
 }
 
 export async function enregistrerPlafond(formData: FormData) {
-  await verifierAdmin();
+  const acces = await requirePrincipalAdmin();
   const valeur = entier(formData.get("valeur"), 0, 1000000);
   if (valeur === null) retour("Plafond : un nombre entre 0 et 1 000 000.");
 
@@ -89,6 +84,8 @@ export async function enregistrerPlafond(formData: FormData) {
     description: "Total de questions IA gratuites par jour pour toute la plateforme",
   });
   if (error) retour("Erreur : " + error.message);
+
+  await logAdminAction({ actorId: acces.userId, action: "platform.ai_cap.updated", resourceType: "app_settings", resourceId: "free_ai_global_daily_cap", details: { value: valeur } });
 
   revalidatePath("/admin/offres");
   retour(`Plafond global de l'IA gratuite réglé à ${valeur} questions par jour.`, true);

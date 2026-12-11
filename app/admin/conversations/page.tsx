@@ -1,7 +1,6 @@
-﻿
-import { redirect } from "next/navigation";
+﻿import { redirect } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import BoutonConfirme from "../../BoutonConfirme";
 import { supprimerUne, purger, regler } from "./actions";
@@ -69,21 +68,8 @@ export default async function Page({
 }) {
   const { erreur, ok } = await searchParams;
 
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect("/connexion");
-
-  const { data: moi } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (moi?.role !== "admin") redirect("/parent");
+  const context = await requireAdminPermission("conversations:read");
+  const supabase = createAdminClient();
 
   const { data: stats } = await supabase.rpc(
     "admin_conversation_stats"
@@ -120,38 +106,9 @@ export default async function Page({
       <div className="mx-auto max-w-7xl space-y-8">
 
         {/* EN-TÊTE */}
-        <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div>
-            <div className="mb-3 flex items-center gap-2 text-sm text-slate-500">
-              <Link
-                href="/admin"
-                className="transition hover:text-emerald-700"
-              >
-                Administration
-              </Link>
-              <span>/</span>
-              <span className="font-medium text-slate-700">
-                Conversations
-              </span>
-            </div>
-
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+        <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">
               Gestion des conversations
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Gérez le stockage, la conservation et les conversations des élèves.
-            </p>
-          </div>
-
-          <Link
-            href="/admin"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-300 hover:text-emerald-700"
-          >
-            <span aria-hidden="true">←</span>
-            Retour au tableau de bord
-          </Link>
-        </header>
+            </h1></header>
 
         {/* MESSAGES */}
         {erreur && (
@@ -221,7 +178,7 @@ export default async function Page({
           <div className="grid gap-5 lg:grid-cols-2">
 
             {/* CONFIGURATION */}
-            <form
+            {context.isPrincipal || context.permissions.includes("conversations:manage") ? <form
               action={regler}
               className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
             >
@@ -280,10 +237,10 @@ export default async function Page({
                   0 désactive cette règle. La suppression intervient lors du lancement de la purge.
                 </p>
               </div>
-            </form>
+            </form> : <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">Tu peux consulter les conversations, mais tu n’as pas les droits pour modifier leur conservation.</p>}
 
             {/* PURGE MANUELLE */}
-            <form
+            {context.isPrincipal || context.permissions.includes("conversations:manage") ? <form
               action={purger}
               className="rounded-2xl border border-red-100 bg-white p-6 shadow-sm"
             >
@@ -337,7 +294,7 @@ export default async function Page({
                   Les conversations supprimées ne pourront pas être récupérées par cette interface.
                 </p>
               </div>
-            </form>
+            </form> : null}
           </div>
         </section>
 
@@ -387,7 +344,7 @@ export default async function Page({
                     </div>
                   </div>
 
-                  <form
+                  {context.isPrincipal || context.permissions.includes("conversations:manage") ? <form
                     action={supprimerUne}
                     className="flex shrink-0 items-center"
                   >
@@ -403,7 +360,7 @@ export default async function Page({
                     >
                       Supprimer
                     </BoutonConfirme>
-                  </form>
+                  </form> : null}
                 </div>
               ))}
             </div>

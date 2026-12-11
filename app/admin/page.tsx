@@ -1,6 +1,5 @@
-﻿import { redirect } from "next/navigation";
-import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ajouterContenu, basculerPublication, supprimerContenu } from "./actions";
 
 const mo = (octets: number) => (octets / 1048576).toFixed(1);
@@ -11,18 +10,8 @@ export default async function Page({
   searchParams: Promise<{ erreur?: string; ok?: string }>;
 }) {
   const { erreur, ok } = await searchParams;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
-
-  const { data: moi } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (moi?.role !== "admin") redirect("/parent");
+  await requireAdminPermission("content:manage");
+  const supabase = createAdminClient();
 
   const { data: niveaux } = await supabase
     .from("levels")
@@ -42,107 +31,209 @@ export default async function Page({
   const nomMatiere = (id: number | null) => matieres?.find((m) => m.id === id)?.name ?? "";
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Administration : bibliothèque</h1>
-        <div className="flex gap-4"><Link href="/admin/connaissances" className="text-sm font-semibold text-emerald-700 underline">Connaissances IA</Link><Link href="/admin/statistiques" className="text-sm font-semibold text-emerald-700 underline">Statistiques</Link><Link href="/admin/offres" className="text-sm font-semibold text-emerald-700 underline">Offres et prix</Link><Link href="/admin/familles" className="text-sm font-semibold text-emerald-700 underline">Familles</Link><Link href="/admin/utilisateurs" className="text-sm font-semibold text-emerald-700 underline">Utilisateurs</Link><Link href="/admin/conversations" className="text-sm font-semibold text-emerald-700 underline">Conversations</Link><Link href="/parent" className="text-sm text-slate-600 underline">Retour</Link></div>
+    <main className="dashboard-motion flex flex-col gap-6">
+      <header className="flex flex-col gap-3 border-b border-reglure/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-vert-ci">
+            Administration · bibliothèque
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-bold leading-tight">
+            Contenus de la bibliothèque
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-slate-600">
+            Ajoute et organise les cours, exercices et annales de tes élèves.
+          </p>
+        </div>
+        <span className="puce puce-gris shrink-0">{contenus?.length ?? 0} contenus</span>
       </header>
 
-      <div className="mb-6 rounded-lg border bg-white p-4 text-sm text-slate-700">
-        <p className="font-semibold">Espace utilisé (plan gratuit)</p>
+      <div className="verre-orange grid gap-2 p-4 text-sm text-slate-700 sm:grid-cols-2">
+        <p className="font-semibold sm:col-span-2">Espace utilisé (plan gratuit)</p>
         <p>
           Base de données : {mo(Number(tailleBase ?? 0))} Mo sur 500 Mo · Fichiers PDF :{" "}
           {mo(totalFichiers)} Mo sur 1024 Mo
         </p>
       </div>
 
-      {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
-      {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
+      {erreur && (
+        <p role="alert" className="rounded-xl border border-red-200 bg-red-50/90 p-4 text-red-800">
+          {erreur}
+        </p>
+      )}
+      {ok && (
+        <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-800">
+          {ok}
+        </p>
+      )}
 
-      <section className="mb-10">
-        <h2 className="mb-3 text-lg font-semibold">Ajouter un contenu</h2>
-        <form action={ajouterContenu} className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-2">
-          <input name="title" placeholder="Titre (ex : Annale BEPC 2023 Maths)" required className="rounded border p-3 sm:col-span-2" />
-          <select name="type" defaultValue="cours" className="rounded border p-3">
-            <option value="cours">Cours</option>
-            <option value="exercice">Exercice</option>
-            <option value="annale">Annale</option>
-            <option value="corrige">Corrigé</option>
-            <option value="examen_blanc">Examen blanc</option>
-            <option value="fiche">Fiche</option>
-            <option value="programme">Programme officiel</option>
-          </select>
-          <select name="level_id" required defaultValue="" className="rounded border p-3">
-            <option value="" disabled>Niveau / série</option>
-            {niveaux?.map((n) => (
-              <option key={n.id} value={n.id}>{n.name}</option>
-            ))}
-          </select>
-          <select name="subject_id" defaultValue="" className="rounded border p-3">
-            <option value="">Matière (facultatif)</option>
-            {matieres?.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
-          <input name="exam_year" type="number" placeholder="Année (annales)" className="rounded border p-3" />
-          <select name="access_tier" defaultValue="standard" className="rounded border p-3">
-            <option value="gratuit">Accès gratuit</option>
-            <option value="standard">Standard</option>
-            <option value="premium">Premium</option>
-          </select>
-          <input name="source" placeholder="Source / auteur (droits)" required className="rounded border p-3" /><textarea name="body" rows={8} placeholder="Texte du cours (facultatif). Titres : ligne commençant par # ou ##. Paragraphes séparés par une ligne vide." className="rounded border p-3 sm:col-span-2" />
-          <div className="sm:col-span-2">
-            <label className="mb-1 block text-sm text-slate-600">Fichier PDF (20 Mo maximum, facultatif)</label>
-            <input name="file" type="file" accept="application/pdf" className="w-full rounded border p-3" />
+      <section className="verre-fort p-5 sm:p-6">
+        <h2 className="font-display text-xl font-bold">Ajouter un contenu</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Renseigne les informations du cours ou du document.
+        </p>
+
+        <form action={ajouterContenu} className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="admin-field sm:col-span-2">
+            <span>Titre du contenu <span className="admin-required">Obligatoire</span></span>
+            <input
+              name="title"
+              placeholder="Exemple : Annale BEPC 2023 — Mathématiques"
+              required
+              className="w-full"
+            />
+          </label>
+
+          <label className="admin-field">
+            <span>Type de contenu</span>
+            <select name="type" defaultValue="cours" className="w-full">
+              <option value="cours">Cours</option>
+              <option value="exercice">Exercice</option>
+              <option value="annale">Annale</option>
+              <option value="corrige">Corrigé</option>
+              <option value="examen_blanc">Examen blanc</option>
+              <option value="fiche">Fiche</option>
+              <option value="programme">Programme officiel</option>
+            </select>
+          </label>
+
+          <label className="admin-field">
+            <span>Niveau / série <span className="admin-required">Obligatoire</span></span>
+            <select name="level_id" required defaultValue="" className="w-full">
+              <option value="" disabled>Choisir un niveau</option>
+              {niveaux?.map((n) => (
+                <option key={n.id} value={n.id}>{n.name}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="admin-field">
+            <span>Matière <span className="admin-field-optional">Facultatif</span></span>
+            <select name="subject_id" defaultValue="" className="w-full">
+              <option value="">Choisir une matière</option>
+              {matieres?.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="admin-field">
+            <span>Année de l’examen</span>
+            <input
+              name="exam_year"
+              type="number"
+              placeholder="Exemple : 2023"
+              className="w-full"
+            />
+          </label>
+
+          <label className="admin-field">
+            <span>Accès</span>
+            <select name="access_tier" defaultValue="standard" className="w-full">
+              <option value="gratuit">Gratuit</option>
+              <option value="standard">Standard</option>
+              <option value="premium">Premium</option>
+            </select>
+          </label>
+
+          <label className="admin-field">
+            <span>Source / auteur <span className="admin-required">Obligatoire</span></span>
+            <input
+              name="source"
+              placeholder="Auteur, éditeur ou origine du document"
+              required
+              className="w-full"
+            />
+            <span className="admin-field-hint">Indique la source pour garder la trace des droits.</span>
+          </label>
+
+          <label className="admin-field sm:col-span-2">
+            <span>Texte du cours <span className="admin-field-optional">Facultatif</span></span>
+            <textarea
+              name="body"
+              rows={8}
+              placeholder="Tu peux ajouter le texte ici. Les titres commencent par # ou ## et les paragraphes sont séparés par une ligne vide."
+              className="w-full"
+            />
+          </label>
+
+          <div className="admin-field sm:col-span-2">
+            <label htmlFor="resource-file">
+              Fichier PDF <span className="admin-field-optional">Facultatif · 20 Mo maximum</span>
+            </label>
+            <input
+              id="resource-file"
+              name="file"
+              type="file"
+              accept="application/pdf"
+              className="w-full"
+            />
+            <span className="admin-field-hint">Seuls les fichiers PDF sont acceptés.</span>
           </div>
-          <button className="rounded-lg bg-emerald-600 p-3 font-semibold text-white hover:bg-emerald-700 sm:col-span-2">
-            Ajouter
-          </button>
+
+          <div className="admin-form-actions sm:col-span-2">
+            <button type="reset" className="btn btn-verre">
+              Effacer le formulaire
+            </button>
+            <button className="btn btn-primaire">
+              Ajouter le contenu
+            </button>
+          </div>
         </form>
       </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-semibold">Contenus ({contenus?.length ?? 0})</h2>
+      <section className="verre-fort p-5 sm:p-6">
+        <header className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-vert-ci">
+              Bibliothèque
+            </p>
+            <h2 className="mt-1 font-display text-xl font-bold">Contenus</h2>
+          </div>
+          <span className="puce puce-gris">{contenus?.length ?? 0}</span>
+        </header>
+
         {contenus && contenus.length > 0 ? (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-3">
             {contenus.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 rounded-lg border bg-white p-4">
-                <div>
-                  <p className="font-medium">{c.title}</p>
-                  <p className="text-sm text-slate-600">
+              <li
+                key={c.id}
+                className="verre flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-display font-bold text-encre">{c.title}</p>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                     {c.type} · {nomNiveau(c.level_id)}
                     {c.subject_id ? ` · ${nomMatiere(c.subject_id)}` : ""}
                     {c.exam_year ? ` · ${c.exam_year}` : ""} · {c.access_tier}
                     {c.file_path ? ` · PDF ${mo(c.file_size ?? 0)} Mo` : " · sans fichier"}
                   </p>
                 </div>
-                <div className="flex shrink-0 gap-2">
-                  <form action={basculerPublication}>
+
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  <form action={basculerPublication} className="flex-1 sm:flex-none">
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="publie" value={String(c.published)} />
-                    <button className={`rounded px-3 py-1 text-sm font-semibold ${c.published ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                    <button className={`btn w-full sm:w-auto ${c.published ? "btn-primaire" : "btn-verre"}`}>
                       {c.published ? "Publié" : "Masqué"}
                     </button>
                   </form>
-                  <form action={supprimerContenu}>
+
+                  <form action={supprimerContenu} className="flex-1 sm:flex-none">
                     <input type="hidden" name="id" value={c.id} />
-                    <button className="rounded px-3 py-1 text-sm text-red-600 hover:bg-red-50">Supprimer</button>
+                    <button className="btn w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 sm:w-auto">
+                      Supprimer
+                    </button>
                   </form>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-slate-600">Aucun contenu pour l'instant.</p>
+          <p className="rounded-xl border border-dashed border-slate-300 bg-white/50 p-6 text-center text-slate-600">
+            Aucun contenu pour l'instant.
+          </p>
         )}
       </section>
     </main>
   );
 }
-
-
-
-
-
-
-

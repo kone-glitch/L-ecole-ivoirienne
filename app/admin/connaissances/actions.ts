@@ -2,31 +2,19 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
+import { logAdminAction } from "@/lib/admin-audit";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const GENRES = ["cours", "methode", "formule", "exercice", "erreurs", "programme", "consignes"];
-
-async function verifierAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (moi?.role !== "admin") redirect("/parent");
-  return supabase;
-}
 
 function retour(message: string, ok = false): never {
   redirect(`/admin/connaissances?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
 }
 
 export async function ajouterFiche(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("knowledge:manage");
+  const supabase = createAdminClient();
 
   const niveau = Number(formData.get("level_id"));
   const matiere = Number(formData.get("subject_id")) || null;
@@ -55,24 +43,47 @@ export async function ajouterFiche(formData: FormData) {
     source,
   });
   if (error) retour("Erreur : " + error.message);
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai_knowledge.created",
+    resourceType: "ai_knowledge",
+    details: { title: titre, level_id: niveau, kind: genre },
+  });
 
   revalidatePath("/admin/connaissances");
   retour("Fiche ajoutée. L'IA l'utilise tout de suite.", true);
 }
 
 export async function basculerFiche(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("knowledge:manage");
+  const supabase = createAdminClient();
   const id = String(formData.get("id"));
   const actif = formData.get("actif") === "true";
-  await supabase.from("ai_knowledge").update({ active: !actif }).eq("id", id);
+  const { error } = await supabase.from("ai_knowledge").update({ active: !actif }).eq("id", id);
+  if (error) retour("Impossible de modifier cette fiche.");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai_knowledge.status.updated",
+    resourceType: "ai_knowledge",
+    resourceId: id,
+    details: { active: !actif },
+  });
   revalidatePath("/admin/connaissances");
   redirect("/admin/connaissances");
 }
 
 export async function supprimerFiche(formData: FormData) {
-  const supabase = await verifierAdmin();
+  const acces = await requireAdminPermission("knowledge:manage");
+  const supabase = createAdminClient();
   const id = String(formData.get("id"));
-  await supabase.from("ai_knowledge").delete().eq("id", id);
+  const { error } = await supabase.from("ai_knowledge").delete().eq("id", id);
+  if (error) retour("Impossible de supprimer cette fiche.");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai_knowledge.deleted",
+    resourceType: "ai_knowledge",
+    resourceId: id,
+  });
   revalidatePath("/admin/connaissances");
   redirect("/admin/connaissances");
 }

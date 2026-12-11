@@ -2,27 +2,18 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPermission } from "@/lib/admin-access";
+import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MOYENS = ["wave", "orange", "mtn", "moov", "especes", "autre"];
-
-async function verifierAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
-  const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (moi?.role !== "admin") redirect("/parent");
-}
 
 function retour(message: string, ok = false): never {
   redirect(`/admin/utilisateurs?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
 }
 
 export async function activerManuellement(formData: FormData) {
-  await verifierAdmin();
+  const acces = await requireAdminPermission("users:manage");
   const userId = String(formData.get("user_id") ?? "");
   const planId = Number(formData.get("plan_id"));
   const moyen = String(formData.get("moyen") ?? "");
@@ -66,22 +57,37 @@ export async function activerManuellement(formData: FormData) {
   const { data: resultat } = await admin.rpc("activate_subscription", { p_payment: paiement.id });
   revalidatePath("/admin/utilisateurs");
   if (resultat !== "active") retour("Activation impossible (" + String(resultat) + ").");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "subscription.activated.manually",
+    resourceType: "subscriptions",
+    resourceId: cible.id,
+    details: { planId: plan.id, paymentId: paiement.id, provider: `manuel-${moyen}`, reference },
+  });
   retour(`Abonnement activé pour ${cible.full_name}.`, true);
 }
 
 export async function retirerAbonnement(formData: FormData) {
-  await verifierAdmin();
+  const acces = await requireAdminPermission("users:manage");
   const userId = String(formData.get("user_id") ?? "");
   const admin = createAdminClient();
   const maintenant = new Date().toISOString();
 
-  await admin.from("subscriptions").delete().eq("parent_id", userId).gt("starts_at", maintenant);
-  await admin
+  const { error: erreurFutures } = await admin.from("subscriptions").delete().eq("parent_id", userId).gt("starts_at", maintenant);
+  const { error: erreurActives } = await admin
     .from("subscriptions")
     .update({ ends_at: maintenant })
     .eq("parent_id", userId)
     .lte("starts_at", maintenant)
     .gt("ends_at", maintenant);
+  if (erreurFutures || erreurActives) retour("Impossible de retirer cet abonnement.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "subscription.revoked",
+    resourceType: "subscriptions",
+    resourceId: userId,
+  });
 
   revalidatePath("/admin/utilisateurs");
   retour("Abonnement retiré.", true);
