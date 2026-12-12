@@ -18,13 +18,20 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(
-          list: { name: string; value: string; options: CookieOptions }[]
+          list: { name: string; value: string; options: CookieOptions }[],
+          headers: Record<string, string>,
         ) {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           list.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
+            response.cookies.set(name, value, {
+              ...options,
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+            })
           );
+          Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
         },
       },
     }

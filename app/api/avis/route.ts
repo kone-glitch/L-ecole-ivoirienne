@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -7,12 +8,15 @@ export async function POST(request: Request) {
   let contenu: unknown;
 
   try {
-    contenu = await request.json();
-  } catch {
+    contenu = JSON.parse(await lireCorpsLimite(request, 16_384));
+  } catch (error) {
+    if (error instanceof CorpsTropVolumineux) {
+      return NextResponse.json({ error: "La demande est trop volumineuse." }, { status: 413 });
+    }
     return NextResponse.json({ error: "La demande n’est pas valide." }, { status: 400 });
   }
 
-  if (!contenu || typeof contenu !== "object") {
+  if (!contenu || typeof contenu !== "object" || Array.isArray(contenu)) {
     return NextResponse.json({ error: "La demande n’est pas valide." }, { status: 400 });
   }
 

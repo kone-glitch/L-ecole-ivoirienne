@@ -15,9 +15,12 @@ export async function createClient() {
           list: { name: string; value: string; options: CookieOptions }[]
         ) {
           try {
-            list.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
+            list.forEach(({ name, value, options }) => cookieStore.set(name, value, {
+              ...options,
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+            }));
           } catch {
             // Appelé depuis une page : ignoré, le middleware rafraîchit la session
           }

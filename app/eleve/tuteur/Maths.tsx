@@ -7,6 +7,7 @@ function dessiner(code: string, bloc: boolean): string | null {
       displayMode: bloc,
       throwOnError: false,
       strict: "ignore",
+      trust: false,
     });
   } catch {
     return null;

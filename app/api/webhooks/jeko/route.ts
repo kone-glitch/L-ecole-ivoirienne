@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,11 +40,15 @@ export async function POST(request: Request) {
   const idMagasin = process.env.JEKO_STORE_ID?.trim();
   if (!secret || !idMagasin) return reponse(503, { error: "Webhook Jèko non configuré." });
 
-  if (Number(request.headers.get("content-length") ?? "0") > 256_000) {
-    return reponse(413, { error: "Requête trop volumineuse." });
+  let corps: string;
+  try {
+    corps = await lireCorpsLimite(request, 256_000);
+  } catch (error) {
+    if (error instanceof CorpsTropVolumineux) {
+      return reponse(413, { error: "Requête trop volumineuse." });
+    }
+    return reponse(400, { error: "Corps de requête invalide." });
   }
-  const corps = await request.text();
-  if (corps.length > 256_000) return reponse(413, { error: "Requête trop volumineuse." });
   if (!signatureValide(corps, request.headers.get("Jeko-Signature"), secret)) {
     return reponse(401, { error: "Signature invalide." });
   }

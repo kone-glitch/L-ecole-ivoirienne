@@ -23,15 +23,41 @@ export default async function Page({
   const peutGerer = access.isPrincipal || access.permissions.includes("users:manage");
 
   const recherche = (q ?? "").replace(/[^A-Za-zÀ-ÿ0-9 +._-]/g, "").trim().slice(0, 40);
-  let requete = supabase
+  type Compte = {
+    id: string;
+    full_name: string;
+    phone: string | null;
+    role: string;
+    level_id: number | null;
+    parent_id: string | null;
+    created_at: string;
+  };
+  const requeteComptes = () => supabase
     .from("profiles")
     .select("id, full_name, phone, role, level_id, parent_id, created_at")
     .order("created_at", { ascending: false })
     .limit(100);
-  if (recherche) requete = requete.or(`full_name.ilike.%${recherche}%,phone.ilike.%${recherche}%`);
-  const { data: comptes } = await requete;
 
-  const liste = comptes ?? [];
+  let comptes: Compte[];
+  if (recherche) {
+    const motif = recherche.replace(/[\\%_]/g, "\\$&");
+    const [parNom, parTelephone] = await Promise.all([
+      requeteComptes().ilike("full_name", `%${motif}%`),
+      requeteComptes().ilike("phone", `%${motif}%`),
+    ]);
+    const uniques = new Map<string, Compte>();
+    for (const compte of [...(parNom.data ?? []), ...(parTelephone.data ?? [])]) {
+      uniques.set(compte.id, compte);
+    }
+    comptes = Array.from(uniques.values())
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 100);
+  } else {
+    const { data } = await requeteComptes();
+    comptes = data ?? [];
+  }
+
+  const liste = comptes;
   const parentIds = Array.from(
     new Set(liste.map((c) => c.parent_id).filter((x): x is string => Boolean(x)))
   );
