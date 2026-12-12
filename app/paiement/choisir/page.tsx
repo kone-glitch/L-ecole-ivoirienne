@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { payer } from "../actions";
 import {
@@ -25,33 +26,63 @@ const METHODES = [
 ];
 
 function MarquePaiement({ id }: { id: string }) {
+  const tuile = "flex h-11 min-w-[76px] shrink-0 items-center justify-center rounded-lg border border-black/10 bg-white px-2.5 shadow-sm";
+
   if (id === "carte") {
     return (
-      <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
-        <span className="rounded bg-white px-1.5 py-1 text-xs font-black italic text-blue-800">VISA</span>
-        <span className="flex -space-x-2">
-          <span className="size-5 rounded-full bg-red-500" />
-          <span className="size-5 rounded-full bg-amber-400/90" />
+      <span className="flex shrink-0 items-center gap-2" aria-hidden="true">
+        <span className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2 text-sm font-black italic tracking-tight text-blue-800">VISA</span>
+        <span className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2">
+          <span className="flex -space-x-2">
+            <span className="size-6 rounded-full bg-red-500" />
+            <span className="size-6 rounded-full bg-amber-400/95" />
+          </span>
         </span>
-        <span className="rounded border border-emerald-700 px-1 py-1 text-[9px] font-extrabold leading-none text-emerald-800">GIM</span>
+        <span className="flex h-9 items-center rounded-md border border-emerald-700 bg-white px-2 text-[10px] font-extrabold leading-none text-emerald-800">GIM</span>
       </span>
     );
   }
 
-  const marques: Record<string, { nom: string; style: string }> = {
-    wave: { nom: "wave", style: "bg-white text-sky-700" },
-    orange: { nom: "OM", style: "bg-white text-orange-600" },
-    mtn: { nom: "MTN", style: "bg-slate-950 text-yellow-300" },
-    moov: { nom: "moov", style: "bg-white text-blue-700" },
-    djamo: { nom: "djamo", style: "bg-white text-slate-950" },
+  const marques: Record<string, ReactNode> = {
+    wave: (
+      <span className="flex items-center gap-1.5 font-black tracking-tight text-sky-700">
+        <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
+          <path d="M4 8c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0M4 12c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0M4 16c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        <span className="text-sm">wave</span>
+      </span>
+    ),
+    orange: (
+      <span className="flex items-center gap-1.5 font-black text-orange-600">
+        <span className="flex size-6 items-center justify-center rounded-full border-[3px] border-orange-500 text-[10px]">O</span>
+        <span className="text-[10px] leading-[10px]">orange<br />money</span>
+      </span>
+    ),
+    mtn: (
+      <span className="flex h-8 min-w-[58px] items-center justify-center rounded-xl bg-yellow-300 px-2 font-black italic tracking-tight text-slate-950">
+        MTN
+      </span>
+    ),
+    moov: (
+      <span className="flex items-center gap-1.5 font-black tracking-tight text-blue-700">
+        <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
+          <circle cx="6" cy="7" r="3" fill="currentColor" />
+          <circle cx="18" cy="17" r="3" fill="currentColor" />
+          <path d="M8.5 8.5 15.5 15.5M15.5 8.5 8.5 15.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+        </svg>
+        <span className="text-sm">moov</span>
+      </span>
+    ),
+    djamo: (
+      <span className="flex items-center gap-1.5 font-black tracking-tight text-slate-950">
+        <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-sm text-white">d</span>
+        <span className="text-sm">djamo</span>
+      </span>
+    ),
   };
-  const marque = marques[id] ?? { nom: id, style: "bg-white text-slate-900" };
   return (
-    <span
-      aria-hidden="true"
-      className={`flex h-8 min-w-14 shrink-0 items-center justify-center rounded-md px-2 text-xs font-black tracking-tight ${marque.style}`}
-    >
-      {marque.nom}
+    <span aria-hidden="true" className={tuile}>
+      {marques[id] ?? <span className="text-sm font-black text-slate-900">{id}</span>}
     </span>
   );
 }
