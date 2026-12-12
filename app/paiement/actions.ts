@@ -147,6 +147,8 @@ export async function payer(formData: FormData) {
     echec(
       code === "JEKO_NON_CONFIGURE"
         ? "Le paiement n'est pas encore configuré."
+        : code === "JEKO_API_ACCESS_DISABLED"
+          ? "L'accès API Jèko n'est pas activé. Le titulaire doit compléter « Création du compte » dans « Augmenter votre plafond » sur Jèko Business."
         : code === "PAYMENT_REFERENCE_NOT_SAVED"
           ? "Le suivi du paiement n’a pas pu être enregistré. Aucun lien de paiement n’a été ouvert."
           : code.startsWith("JEKO_HTTP_401")

@@ -42,6 +42,14 @@ async function jsonJeko(reponse: Response): Promise<Record<string, unknown>> {
   }
 
   if (!reponse.ok) {
+    if (
+      estObjet(contenu) &&
+      (contenu.id === "business_not_enabled_for_api_access" ||
+        (typeof contenu.message === "string" &&
+          contenu.message.toLowerCase().includes("partner api is disabled")))
+    ) {
+      throw new Error("JEKO_API_ACCESS_DISABLED");
+    }
     const id = estObjet(contenu) && typeof contenu.id === "string"
       ? contenu.id.replace(/[^A-Za-z0-9_]/g, "").slice(0, 60)
       : "";
