@@ -18,12 +18,14 @@ export default async function Page({
   if (!user) redirect("/connexion");
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  const retour = moi?.role === "student" ? "/eleve/offres" : "/parent/offres";
+  let retour = moi?.role === "student" ? "/eleve/offres" : "/parent/offres";
 
   const { data: paiement } = await supabase
     .from("payments")
-    .select("id, status, provider_ref")
+    .select("id, status, provider_ref, provider, student_id")
     .eq("id", p ?? "")
+    .eq("parent_id", user.id)
+    .eq("provider", "jeko")
     .maybeSingle();
 
   if (!paiement) {
@@ -35,22 +37,62 @@ export default async function Page({
     );
   }
 
+  let nomBeneficiaire = "";
+  if (moi?.role === "parent" && paiement.student_id) {
+    const { data: enfant } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", paiement.student_id)
+      .eq("parent_id", user.id)
+      .maybeSingle();
+    nomBeneficiaire = enfant?.full_name ?? "";
+    if (enfant) retour = `/parent/offres?enfant=${encodeURIComponent(paiement.student_id)}`;
+  }
+
   let statut: string = paiement.status;
   let recu = "";
+  let prochainDelai = 60;
 
   // L'état est relu chez Jèko avec l'identifiant enregistré dans notre base
   if (statut === "pending" && paiement.provider_ref) {
     try {
       const demande = await lireDemande(paiement.provider_ref);
       recu = demande.status ?? "";
+      prochainDelai = demande.retryAfterSeconds ?? 60;
       if (demande.reference && demande.reference !== paiement.id) {
         recu = "référence inattendue";
       } else if (demande.status === "success") {
-        await createAdminClient().rpc("activate_subscription", { p_payment: paiement.id });
-        statut = "success";
+        const admin = createAdminClient();
+        const { error: erreurActivation } = paiement.student_id
+          ? await admin.rpc("activate_subscription_for_student", {
+              p_payment: paiement.id,
+              p_student: paiement.student_id,
+            })
+          : await admin.rpc("activate_subscription", { p_payment: paiement.id });
+        const { data: paiementActualise, error: erreurLecture } = await admin
+          .from("payments")
+          .select("status")
+          .eq("id", paiement.id)
+          .eq("parent_id", user.id)
+          .maybeSingle();
+
+        if (!erreurLecture && paiementActualise?.status === "success") {
+          statut = "success";
+        } else {
+          recu = erreurActivation || erreurLecture
+            ? "La confirmation est reçue, mais l’activation n’est pas encore validée. Réessaie dans un instant."
+            : "Le paiement est confirmé, l’activation est en cours. Réessaie dans un instant.";
+        }
       } else if (demande.status === "error") {
-        await createAdminClient().rpc("fail_payment", { p_payment: paiement.id });
-        statut = "failed";
+        const admin = createAdminClient();
+        await admin.rpc("fail_payment", { p_payment: paiement.id });
+        const { data: paiementActualise } = await admin
+          .from("payments")
+          .select("status")
+          .eq("id", paiement.id)
+          .eq("parent_id", user.id)
+          .maybeSingle();
+        if (paiementActualise?.status === "failed") statut = "failed";
       }
     } catch (e) {
       recu = e instanceof Error ? e.message : "erreur de vérification";
@@ -62,7 +104,11 @@ export default async function Page({
       {statut === "success" && (
         <>
           <h1 className="mb-3 text-2xl font-bold text-emerald-700">Paiement confirmé ✓</h1>
-          <p className="mb-6">Ton abonnement est activé. Merci !</p>
+          <p className="mb-6">
+            {nomBeneficiaire
+              ? `L'abonnement de ${nomBeneficiaire} est activé. Merci !`
+              : "Ton abonnement est activé. Merci !"}
+          </p>
         </>
       )}
       {statut === "failed" && (
@@ -73,7 +119,7 @@ export default async function Page({
       )}
       {statut === "pending" && (
         <>
-          <Actualiser />
+          <Actualiser secondes={prochainDelai} />
           <h1 className="mb-3 text-2xl font-bold text-orange-700">Confirmation en cours…</h1>
           <p className="mb-2">
             Nous attendons la confirmation de ton paiement. Cela peut prendre jusqu'à quelques minutes. Cette page se met à jour toute seule : tu peux la laisser ouverte.

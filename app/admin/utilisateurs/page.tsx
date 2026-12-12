@@ -43,7 +43,7 @@ export default async function Page({
   const { data: abonnements } = tousIds.length
     ? await supabase
         .from("subscriptions")
-        .select("parent_id, tier, starts_at, ends_at")
+        .select("parent_id, student_id, tier, starts_at, ends_at")
         .in("parent_id", tousIds)
         .eq("status", "active")
         .gt("ends_at", new Date().toISOString())
@@ -56,9 +56,12 @@ export default async function Page({
     .order("duration_days");
 
   const maintenant = Date.now();
-  const offreDe = (id: string, parentId: string | null) => {
-    const payeurs = [id, parentId].filter((x): x is string => Boolean(x));
-    const deLui = (abonnements ?? []).filter((a) => payeurs.includes(a.parent_id));
+  const offreDe = (id: string, parentId: string | null, role: string) => {
+    const deLui = (abonnements ?? []).filter((a) =>
+      role === "student"
+        ? a.parent_id === id || a.student_id === id || (!a.student_id && parentId && a.parent_id === parentId)
+        : a.parent_id === id && !a.student_id,
+    );
     const actives = deLui.filter(
       (a) => new Date(a.starts_at).getTime() <= maintenant && new Date(a.ends_at).getTime() > maintenant
     );
@@ -101,7 +104,7 @@ export default async function Page({
 
       <ul className="flex flex-col gap-3">
         {liste.map((c) => {
-          const o = offreDe(c.id, c.parent_id);
+          const o = offreDe(c.id, c.parent_id, c.role);
           return (
             <li key={c.id} className="rounded-lg border bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

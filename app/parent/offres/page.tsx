@@ -5,9 +5,9 @@ import OffresContenu from "../../OffresContenu";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; info?: string }>;
+  searchParams: Promise<{ erreur?: string; info?: string; enfant?: string; plan?: string }>;
 }) {
-  const { erreur, info } = await searchParams;
+  const { erreur, info, enfant, plan } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -16,6 +16,7 @@ export default async function Page({
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role === "student") redirect("/eleve/offres");
+  if (moi?.role !== "parent") redirect("/admin");
 
-  return <OffresContenu userId={user.id} role="parent" erreur={erreur} info={info} />;
+  return <OffresContenu userId={user.id} role="parent" erreur={erreur} info={info} enfant={enfant} plan={plan} />;
 }

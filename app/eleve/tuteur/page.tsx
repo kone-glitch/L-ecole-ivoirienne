@@ -1,15 +1,18 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
+import { MessageCirclePlus, Send } from "lucide-react";
 import BandeauAbonnement from "../../BandeauAbonnement";
+import QuotaUtilise from "../QuotaUtilise";
 import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string; erreur?: string; info?: string }>;
+  searchParams: Promise<{ c?: string; erreur?: string; info?: string; quota?: string }>;
 }) {
-  const { c, erreur, info } = await searchParams;
+  const { c, erreur, info, quota } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -20,12 +23,24 @@ export default async function Page({
   if (moi?.role !== "student") redirect("/parent");
 
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  const { data: lim } = await supabase
-    .from("tier_limits")
-    .select("can_download")
-    .eq("tier", offre ?? "gratuit")
-    .single();
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const [{ data: lim }, { data: usage }] = await Promise.all([
+    supabase
+      .from("tier_limits")
+      .select("can_download, ai_questions_per_day")
+      .eq("tier", offre ?? "gratuit")
+      .single(),
+    supabase
+      .from("usage_daily")
+      .select("ai_questions")
+      .eq("student_id", user.id)
+      .eq("day", aujourdhui)
+      .maybeSingle(),
+  ]);
   const peutTelecharger = Boolean(lim?.can_download);
+  const limite = lim?.ai_questions_per_day ?? null;
+  const utilisees = usage?.ai_questions ?? 0;
+  const quotaAtteint = quota === "atteint" || (limite !== null && utilisees >= limite);
 
   const { data: messages } = c
     ? await supabase
@@ -36,17 +51,20 @@ export default async function Page({
     : { data: null };
 
   return (
-    <main className="mx-auto max-w-3xl">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+    <main className="student-tutor-page mx-auto max-w-3xl">
+      <header className="student-page-header">
         <div>
+          <span className="student-page-eyebrow">Besoin d’aide ?</span>
           <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
           <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
         </div>
-        <a href="/eleve/tuteur" className="btn btn-verre">Nouvelle conversation</a>
-      </div>
+        <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
+          <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+        </Link>
+      </header>
 
       <BandeauAbonnement userId={user.id} role="eleve" />
-      {erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
+      {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
       {info ? <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
       <div className="mb-6 flex flex-col gap-4">
@@ -55,22 +73,22 @@ export default async function Page({
             m.role === "user" ? (
               <div
                 key={m.id}
-                className="ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
+                className="student-message-user ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
               >
                 <Contenu texte={m.content} />
               </div>
             ) : (
               <div
                 key={m.id}
-                className="mr-auto w-full max-w-[96%] whitespace-pre-wrap rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
+                className="student-message-assistant mr-auto w-full max-w-[96%] whitespace-pre-wrap rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
               >
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-700">Tuteur</p>
                 <Contenu texte={m.content} />
                 <div className="mt-3 border-t border-slate-200 pt-2 text-xs">
                   {peutTelecharger ? (
-                    <a href={`/eleve/tuteur/reponse?m=${m.id}`} target="_blank" className="font-bold text-vert-ci underline">
+                    <Link href={`/eleve/tuteur/reponse?m=${m.id}`} target="_blank" className="student-answer-download">
                       Télécharger cette réponse (PDF)
-                    </a>
+                    </Link>
                   ) : (
                     <span className="text-slate-600">Téléchargement : offre Standard ou Premium</span>
                   )}
@@ -90,23 +108,40 @@ export default async function Page({
         )}
       </div>
 
-      <form action={poserQuestion} className="verre-fort sticky bottom-3 flex flex-col gap-3 p-3">
-        <input type="hidden" name="c" value={c ?? ""} />
-        <textarea
-          name="question"
-          rows={2}
-          maxLength={600}
-          required
-          placeholder="Écris ta question ou ta réponse à l'exercice..."
-          className="w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3"
-        />
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-slate-600">
-            Réponse générée par une intelligence artificielle. En cas de doute, confirme avec ton enseignant.
-          </p>
-          <button className="btn btn-primaire shrink-0">Envoyer</button>
-        </div>
-      </form>
+      {quotaAtteint ? (
+        <section className="verre-fort flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+          <div>
+            <p className="font-bold">Tu as atteint ton quota quotidien du tuteur.</p>
+            <p className="text-sm text-slate-600">Consulte les abonnements pour voir les formules disponibles.</p>
+          </div>
+          <Link href="/eleve/offres?quota=atteint" className="student-button student-button-primary shrink-0">
+            Voir les abonnements
+          </Link>
+        </section>
+      ) : (
+        <form action={poserQuestion} className="student-composer verre-fort sticky bottom-3 flex flex-col gap-3 p-3">
+          <input type="hidden" name="c" value={c ?? ""} />
+          <textarea
+            name="question"
+            rows={2}
+            maxLength={600}
+            required
+            placeholder="Écris ta question ou ta réponse à l'exercice..."
+            className="student-composer-input w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3"
+          />
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <QuotaUtilise utilisees={utilisees} limite={limite} />
+              <p className="mt-2 text-xs text-slate-600">
+                Les réponses sont reformulées par un professeur pour t’aider à mieux comprendre.
+              </p>
+            </div>
+            <button type="submit" className="student-button student-button-primary student-compose-submit shrink-0">
+              <Send size={17} aria-hidden="true" /> Envoyer
+            </button>
+          </div>
+        </form>
+      )}
     </main>
   );
 }

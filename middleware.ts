@@ -2,6 +2,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
+  // Endpoint public, authentifié par la signature HMAC de Jèko.
+  if (request.nextUrl.pathname === "/api/webhooks/jeko") {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(

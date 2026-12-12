@@ -2,16 +2,20 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { seDeconnecter } from "./actions";
 import NavApp from "./NavApp";
+import NavEleve from "./eleve/NavEleve";
 
 export default async function CoqueApp({
   liens,
   accueil,
+  variant = "parent",
   children,
 }: {
   liens: { href: string; nom: string }[];
   accueil: string;
+  variant?: "parent" | "eleve";
   children: ReactNode;
 }) {
   const supabase = await createClient();
@@ -19,15 +23,51 @@ export default async function CoqueApp({
     data: { user },
   } = await supabase.auth.getUser();
   let prenom = "";
+  let offreEleve = "gratuit";
+  let conversationsRecentes: { id: number | string; title: string | null; created_at: string }[] = [];
   if (user) {
     const { data: moi } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
     prenom = (moi?.full_name ?? "").split(" ")[0];
+    if (variant === "eleve") {
+      const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
+      if (typeof offre === "string" && offre in NOMS_OFFRES) offreEleve = offre;
+
+      const { data } = await supabase
+        .from("conversations")
+        .select("id, title, created_at")
+        .eq("student_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(12);
+      conversationsRecentes = (data ?? []) as typeof conversationsRecentes;
+    }
+  }
+
+  if (variant === "eleve") {
+    return (
+      <div className="student-app">
+        <NavEleve liens={liens} nom={prenom} conversations={conversationsRecentes} />
+        <div className="student-workspace">
+          <header className="student-workspace-topbar">
+            <span className="student-workspace-topbar-label">Espace élève</span>
+            <Link
+              href="/eleve/offres"
+              className="student-plan-pill"
+              aria-label={`Abonnement actuel : ${NOMS_OFFRES[offreEleve] ?? "Gratuit"}. Voir les abonnements.`}
+            >
+              <span>Abonnement</span>
+              <strong>{NOMS_OFFRES[offreEleve] ?? "Gratuit"}</strong>
+            </Link>
+          </header>
+          {children}
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-3 pb-12 pt-3 sm:px-5">
+    <div className="parent-app mx-auto max-w-6xl px-3 pb-12 pt-3 sm:px-5">
       {user ? (
-        <header className="verre-nav mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden">
+        <header className="parent-app-header verre-nav mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden">
           <Link href={accueil} className="flex items-center gap-3">
             <Image src="/logo.png" alt="École Ivoirienne" width={320} height={160} priority className="h-10 w-auto" />
             <span className="hidden font-display text-lg font-bold lg:block">École Ivoirienne</span>

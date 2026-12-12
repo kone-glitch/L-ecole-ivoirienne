@@ -1,0 +1,228 @@
+.offer-page {
+  min-height: 100vh;
+  padding: clamp(1.5rem, 4vw, 3rem) 1rem;
+  background: var(--theme-page-bg);
+}
+
+.offer-page-shell {
+  width: min(100%, 68rem);
+  margin-inline: auto;
+}
+
+.offer-breadcrumb,
+.offer-page-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--theme-muted);
+  font-size: 0.9rem;
+}
+
+.offer-breadcrumb a,
+.offer-page-footer a {
+  color: var(--theme-link);
+  font-weight: 700;
+  text-underline-offset: 0.18em;
+}
+
+.offer-breadcrumb a:hover,
+.offer-page-footer a:hover {
+  color: var(--brand-secondary, var(--theme-accent));
+}
+
+.offer-page-header {
+  max-width: 48rem;
+  padding-block: clamp(2.5rem, 6vw, 4.5rem) 2rem;
+}
+
+.offer-eyebrow {
+  margin: 0 0 0.55rem;
+  color: var(--brand-secondary, var(--theme-accent));
+  font-size: 0.72rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.offer-page-header h1,
+.offer-section-title h2,
+.offer-benefits h2 {
+  margin: 0;
+  color: var(--theme-text);
+  font-family: var(--font-titres), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.offer-page-header h1 {
+  font-size: clamp(2.25rem, 5vw, 3.6rem);
+  line-height: 1.08;
+}
+
+.offer-page-header > p:last-child {
+  max-width: 42rem;
+  margin: 1rem 0 0;
+  color: var(--theme-muted);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.offer-benefits {
+  padding: clamp(1.2rem, 3vw, 1.8rem);
+  border: 1px solid var(--theme-border);
+  border-left: 4px solid var(--brand-secondary, var(--theme-accent));
+  background: var(--theme-surface);
+  border-radius: var(--theme-radius-card);
+}
+
+.offer-benefits h2 {
+  font-size: 1.2rem;
+}
+
+.offer-benefits ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1.6rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  color: var(--theme-muted);
+  font-size: 0.92rem;
+  list-style: none;
+}
+
+.offer-benefits li::before {
+  margin-right: 0.55rem;
+  color: var(--brand-secondary, var(--theme-accent));
+  content: "✓";
+  font-weight: 900;
+}
+
+.offer-benefits > p {
+  margin: 0.75rem 0 0;
+  color: var(--theme-muted);
+}
+
+.offer-periods {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.offer-section-title {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.4rem;
+}
+
+.offer-section-title h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+
+.offer-section-title > p {
+  max-width: 24rem;
+  margin: 0;
+  color: var(--theme-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.offer-period-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.offer-period {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: clamp(1.1rem, 3vw, 1.55rem);
+  border: 1px solid var(--theme-border);
+  background: var(--theme-surface);
+  border-radius: var(--theme-radius-card);
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--theme-text) 5%, transparent);
+}
+
+.offer-period-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.offer-period-heading h3 {
+  margin: 0;
+  color: var(--theme-text);
+  font-family: var(--font-titres), ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.15rem;
+}
+
+.offer-period-heading span {
+  color: var(--theme-muted);
+  font-size: 0.82rem;
+}
+
+.offer-period-price {
+  margin: 1rem 0 0;
+  color: var(--theme-text);
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+
+.offer-period-includes {
+  flex: 1;
+  margin: 0.45rem 0 1.2rem;
+  color: var(--theme-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.offer-period-button {
+  width: 100%;
+  min-height: 2.9rem;
+  text-decoration: none;
+}
+
+.offer-period-button:focus-visible,
+.offer-breadcrumb a:focus-visible,
+.offer-page-footer a:focus-visible {
+  outline: 3px solid var(--brand-secondary, var(--theme-accent));
+  outline-offset: 3px;
+}
+
+.offer-empty {
+  padding: 1.25rem;
+  border: 1px dashed var(--theme-border);
+  color: var(--theme-muted);
+  background: var(--theme-surface-alt);
+}
+
+.offer-page-footer {
+  padding-block: 1rem 2rem;
+  border-top: 1px solid var(--theme-border);
+}
+
+@media (max-width: 640px) {
+  .offer-page {
+    padding-inline: 0.8rem;
+  }
+
+  .offer-benefits ul,
+  .offer-period-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .offer-section-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offer-period-button {
+    transition: none;
+  }
+}

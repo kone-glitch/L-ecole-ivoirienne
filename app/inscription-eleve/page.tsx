@@ -2,15 +2,18 @@
 import { createClient } from "@/lib/supabase/server";
 import PageAuth from "../PageAuth";
 import { inscrireEleve } from "./actions";
+import { lireIdForfait } from "@/lib/abonnements-affichage";
 
 const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 font-normal";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string }>;
+  searchParams: Promise<{ erreur?: string; plan?: string }>;
 }) {
-  const { erreur } = await searchParams;
+  const { erreur, plan } = await searchParams;
+  const planId = lireIdForfait(plan);
+  const queryPlan = planId ? `?plan=${planId}` : "";
   const supabase = await createClient();
   const { data: niveaux } = await supabase
     .from("levels")
@@ -24,9 +27,9 @@ export default async function Page({
       intro="Crée ton compte élève en une minute. Tu pourras le lier à celui de ton parent plus tard, avec ton code famille."
       pied={
         <>
-          Déjà inscrit ? <Link href="/connexion" className="font-bold text-vert-ci underline">Se connecter</Link>
+          Déjà inscrit ? <Link href={`/connexion${queryPlan}`} className="font-bold text-vert-ci underline">Se connecter</Link>
           <br />
-          Tu es parent ? <Link href="/inscription" className="font-bold text-vert-ci underline">Crée un compte parent</Link>
+          Tu es parent ? <Link href={`/inscription${queryPlan}`} className="font-bold text-vert-ci underline">Crée un compte parent</Link>
         </>
       }
     >
@@ -34,7 +37,13 @@ export default async function Page({
       {erreur ? (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p>
       ) : null}
+      {planId ? (
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+          Le forfait choisi sera conservé pendant la création de ton compte.
+        </p>
+      ) : null}
       <form action={inscrireEleve} className="mt-4 flex flex-col gap-4">
+        {planId ? <input type="hidden" name="plan_id" value={planId} /> : null}
         <label className="block text-sm font-bold">
           Nom complet
           <input name="full_name" required autoComplete="name" className={CHAMP} />

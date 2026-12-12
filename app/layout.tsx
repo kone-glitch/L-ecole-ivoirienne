@@ -31,11 +31,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const config = await getSiteConfig();
-  const style = { "--brand-secondary": config.secondaryColor } as CSSProperties;
+  const style = config.secondaryColorOverride
+    ? ({ "--brand-secondary": config.secondaryColorOverride } as CSSProperties)
+    : undefined;
 
   return (
-    <html lang="fr" className={`${titres.variable} ${corps.variable}`}>
-      <body className="min-h-screen bg-papier text-encre antialiased" style={style}>
+    <html lang="fr" data-theme={config.activeTheme} className={`${titres.variable} ${corps.variable}`} style={style}>
+      <body className="min-h-screen bg-papier text-encre antialiased">
         {children}
         <AvisWidget />
       </body>

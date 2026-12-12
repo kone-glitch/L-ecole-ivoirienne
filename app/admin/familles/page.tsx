@@ -36,7 +36,7 @@ export default async function Page({
   const { data: niveaux } = await admin.from("levels").select("id, name");
   const { data: abonnements } = await admin
     .from("subscriptions")
-    .select("parent_id, tier, starts_at, ends_at")
+    .select("parent_id, student_id, tier, starts_at, ends_at")
     .eq("status", "active")
     .gt("ends_at", new Date().toISOString());
 
@@ -47,8 +47,12 @@ export default async function Page({
   const enfantsDe = (id: string) => eleves.filter((e) => e.parent_id === id);
   const nomNiveau = (id: number | null) => niveaux?.find((n) => n.id === id)?.name ?? "niveau inconnu";
 
-  const offreDe = (id: string) => {
-    const siens = (abonnements ?? []).filter((a) => a.parent_id === id);
+  const offreDe = (id: string, parentId: string | null = null, compteParent = false) => {
+    const siens = (abonnements ?? []).filter((a) =>
+      compteParent
+        ? a.parent_id === id && !a.student_id
+        : a.parent_id === id || a.student_id === id || (!a.student_id && parentId && a.parent_id === parentId),
+    );
     const actives = siens.filter(
       (a) => new Date(a.starts_at).getTime() <= maintenant && new Date(a.ends_at).getTime() > maintenant
     );
@@ -101,7 +105,7 @@ export default async function Page({
       <ul className="mb-10 flex flex-col gap-3">
         {familles.map((p) => {
           const enfants = enfantsDe(p.id);
-          const o = offreDe(p.id);
+          const o = offreDe(p.id, null, true);
           return (
             <li key={p.id} className="rounded-lg border bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -121,14 +125,17 @@ export default async function Page({
               </div>
               {enfants.length > 0 ? (
                 <ul className="mt-3 space-y-1 border-t pt-3 text-sm">
-                  {enfants.map((e) => (
+                  {enfants.map((e) => {
+                    const abonnement = offreDe(e.id, p.id);
+                    return (
                     <li key={e.id} className="flex flex-wrap justify-between gap-2">
                       <span className="font-medium">{e.full_name}</span>
                       <span className="text-slate-600">
-                        {nomNiveau(e.level_id)} · {e.phone ?? "pas de téléphone"} · inscrit le {date(e.created_at)}
+                        {nomNiveau(e.level_id)} · {e.phone ?? "pas de téléphone"} · {NOMS[abonnement.offre]} · inscrit le {date(e.created_at)}
                       </span>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="mt-3 border-t pt-3 text-sm text-slate-500">Aucun enfant lié.</p>
@@ -145,7 +152,7 @@ export default async function Page({
           <li key={e.id} className="rounded-lg border bg-white p-3 text-sm">
             <p className="font-medium">{e.full_name}</p>
             <p className="text-slate-600">
-              {nomNiveau(e.level_id)} · {e.phone ?? "pas de téléphone"} · inscrit le {date(e.created_at)}
+              {nomNiveau(e.level_id)} · {e.phone ?? "pas de téléphone"} · {NOMS[offreDe(e.id).offre]} · inscrit le {date(e.created_at)}
             </p>
           </li>
         ))}

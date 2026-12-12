@@ -2,6 +2,12 @@ import "server-only";
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import {
+  DEFAULT_SITE_THEME,
+  isSiteThemeId,
+  siteTheme,
+  type SiteThemeId,
+} from "@/lib/site-themes";
 
 export const DEFAULT_HOME_COPY = {
   heroTitle: "Préparer le BEPC ou le BAC avec un appui adapté au programme ivoirien",
@@ -24,6 +30,12 @@ export const DEFAULT_HOME_COPY = {
 
 export type HomeCopy = typeof DEFAULT_HOME_COPY;
 
+export type SiteCitation = {
+  id: string;
+  citation: string;
+  attribution: string | null;
+};
+
 function texteOuDefaut(valeur: unknown, defaut: string, max: number) {
   return typeof valeur === "string" && valeur.trim().length > 0 && valeur.length <= max
     ? valeur.trim()
@@ -33,18 +45,31 @@ function texteOuDefaut(valeur: unknown, defaut: string, max: number) {
 export const getSiteConfig = cache(async function getSiteConfig() {
   let data: {
     secondary_color?: string | null;
+    secondary_color_override?: string | null;
+    active_theme?: string | null;
     homepage_copy?: unknown;
   } | null = null;
+  let citations: SiteCitation[] = [];
   try {
     const supabase = await createClient();
-    const result = await supabase
-      .from("site_public_config")
-      .select("secondary_color, homepage_copy")
-      .eq("id", 1)
-      .maybeSingle();
-    data = result.data;
+    const [configuration, citationsActives] = await Promise.all([
+      supabase
+        .from("site_public_config")
+        .select("secondary_color, secondary_color_override, active_theme, homepage_copy")
+        .eq("id", 1)
+        .maybeSingle(),
+      supabase
+        .from("site_citations")
+        .select("id, citation, attribution")
+        .eq("is_active", true)
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .limit(8),
+    ]);
+    data = configuration.data;
+    citations = (citationsActives.data ?? []) as SiteCitation[];
   } catch {
-    // L'accueil garde une identité lisible si Supabase ou la migration est indisponible.
+    // Les valeurs par défaut gardent une interface lisible si la migration est absente.
   }
 
   const rawCopy = data?.homepage_copy && typeof data.homepage_copy === "object"
@@ -56,12 +81,19 @@ export const getSiteConfig = cache(async function getSiteConfig() {
       texteOuDefaut(rawCopy[key], fallback, 300),
     ]),
   ) as HomeCopy;
-  const secondaryColor = data?.secondary_color;
+  const activeTheme: SiteThemeId = isSiteThemeId(data?.active_theme)
+    ? data.active_theme
+    : DEFAULT_SITE_THEME;
+  const secondaryOverride = data?.secondary_color_override;
+  const secondaryColorOverride = typeof secondaryOverride === "string" && /^#[0-9a-fA-F]{6}$/.test(secondaryOverride)
+    ? secondaryOverride.toUpperCase()
+    : null;
 
   return {
-    secondaryColor: typeof secondaryColor === "string" && /^#[0-9a-fA-F]{6}$/.test(secondaryColor)
-      ? secondaryColor
-      : "#20B486",
+    activeTheme,
+    secondaryColor: secondaryColorOverride ?? siteTheme(activeTheme).accent,
+    secondaryColorOverride,
     copy,
+    citations,
   };
 });

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ArrowLeft, ArrowRight, MessageSquare, Trash2 } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
 import { supprimerConversation, supprimerToutes } from "./actions";
 
@@ -38,10 +39,16 @@ export default async function Page({
   const jours = reglage?.value ?? 0;
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
-      <header className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Mes conversations</h1>
-        <Link href="/eleve" className="text-sm text-slate-600 underline">← Retour</Link>
+    <main className="student-history-page mx-auto max-w-2xl px-6 py-10">
+      <header className="student-page-header">
+        <div>
+          <span className="student-page-eyebrow">Ton espace</span>
+          <h1 className="text-2xl font-bold">Mes conversations</h1>
+          <p>Retrouve tes échanges avec le tuteur et reprends là où tu t’étais arrêté.</p>
+        </div>
+        <Link href="/eleve" className="student-button student-button-secondary student-back-link">
+          <ArrowLeft size={16} aria-hidden="true" /> Retour
+        </Link>
       </header>
 
       {jours > 0 && (
@@ -53,20 +60,24 @@ export default async function Page({
 
       {conversations && conversations.length > 0 ? (
         <>
-          <ul className="mb-4 flex flex-col gap-2">
+          <ul className="student-history-list">
             {conversations.map((c) => (
-              <li key={c.id} className="flex items-center gap-2">
-                <Link href={`/eleve/tuteur?c=${c.id}`} className="block flex-1 rounded-lg border bg-white p-4 hover:bg-emerald-50">
-                  <p className="font-medium">{c.title ?? "Conversation"}</p>
-                  <p className="text-sm text-slate-600">{heure(c.created_at)}</p>
+              <li key={c.id} className="student-history-row">
+                <Link href={`/eleve/tuteur?c=${c.id}`} className="student-history-open">
+                  <span className="student-history-open-icon"><MessageSquare size={18} aria-hidden="true" /></span>
+                  <span className="student-history-copy">
+                    <strong>{c.title ?? "Conversation"}</strong>
+                    <small>{heure(c.created_at)}</small>
+                  </span>
+                  <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <form action={supprimerConversation}>
                   <input type="hidden" name="id" value={c.id} />
                   <BoutonConfirme
                     message="Supprimer cette conversation ? Cette action est définitive."
-                    className="rounded px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                    className="student-button student-button-danger"
                   >
-                    Supprimer
+                    <Trash2 size={15} aria-hidden="true" /> Supprimer
                   </BoutonConfirme>
                 </form>
               </li>
@@ -75,16 +86,20 @@ export default async function Page({
           <form action={supprimerToutes}>
             <BoutonConfirme
               message="Supprimer TOUTES tes conversations ? Cette action est définitive."
-              className="rounded border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
+              className="student-button student-button-danger student-delete-all"
             >
-              Tout supprimer
+              <Trash2 size={16} aria-hidden="true" /> Tout supprimer
             </BoutonConfirme>
           </form>
         </>
       ) : (
-        <p className="text-slate-600">
-          Tu n'as aucune conversation. <Link href="/eleve/tuteur" className="text-emerald-700 underline">Poser une question</Link>
-        </p>
+        <div className="student-empty-state student-history-empty">
+          <MessageSquare size={24} aria-hidden="true" />
+          <p>Tu n’as pas encore de conversation. Pose une question au tuteur pour commencer.</p>
+          <Link href="/eleve/tuteur" className="student-button student-button-primary">
+            Commencer une conversation <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       )}
     </main>
   );

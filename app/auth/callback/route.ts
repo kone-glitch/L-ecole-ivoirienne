@@ -1,0 +1,38 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(request: NextRequest) {
+  const code = request.nextUrl.searchParams.get("code");
+  const tokenHash = request.nextUrl.searchParams.get("token_hash");
+  const type = request.nextUrl.searchParams.get("type");
+  const next = request.nextUrl.searchParams.get("next") ?? "";
+  const target = next ? new URL(next, request.url) : null;
+  const emailChange = target?.pathname === "/eleve/parametres";
+  const allowedTarget = Boolean(
+    target
+      && target.origin === request.nextUrl.origin
+      && ["/reinitialiser-mot-de-passe", "/eleve/parametres"].includes(target.pathname),
+  );
+  const destination = allowedTarget && target
+    ? target
+    : new URL("/reinitialiser-mot-de-passe", request.url);
+
+  const supabase = await createClient();
+  let error: { message: string } | null = null;
+  if (code) {
+    ({ error } = await supabase.auth.exchangeCodeForSession(code));
+  } else if (tokenHash && (type === "recovery" || type === "email_change")) {
+    ({ error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type }));
+  } else {
+    error = { message: "Missing confirmation token." };
+  }
+
+  if (error) {
+    const failurePath = emailChange
+      ? "/eleve/parametres?erreur=email"
+      : "/mot-de-passe-oublie?erreur=lien";
+    return NextResponse.redirect(new URL(failurePath, request.url));
+  }
+
+  return NextResponse.redirect(destination);
+}

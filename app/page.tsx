@@ -1,66 +1,45 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteConfig } from "@/lib/site-config";
+import { avantagesOffre, NOMS_OFFRES, type LimitesOffre } from "@/lib/abonnements-affichage";
 import "./home.css";
 
-type Limites = {
-  tier: string;
-  ai_questions_per_day: number;
-  quizzes_per_day: number | null;
-  max_children: number;
-  can_download: boolean;
-  detailed_ai: boolean;
-  full_dashboard: boolean;
+const TYPES_RESSOURCE: Record<string, string> = {
+  cours: "Cours",
+  exercice: "Exercice",
+  annale: "Annale",
+  corrige: "Corrigé",
+  examen_blanc: "Examen blanc",
+  fiche: "Fiche",
+  programme: "Programme officiel",
 };
-
-type Forfait = { tier: string; period: string; price_xof: number };
-
-const NOMS: Record<string, string> = {
-  gratuit: "Gratuit",
-  standard: "Standard",
-  premium: "Premium",
-};
-
-const prix = (montant: number) =>
-  new Intl.NumberFormat("fr-FR").format(montant) + " FCFA";
-
-function avantages(limites?: Limites) {
-  if (!limites) return [];
-  return [
-    `${limites.ai_questions_per_day} question${limites.ai_questions_per_day > 1 ? "s" : ""} au tuteur par jour`,
-    limites.quizzes_per_day == null
-      ? "Quiz illimités"
-      : `${limites.quizzes_per_day} quiz par jour`,
-    limites.can_download ? "Cours et réponses à télécharger" : "Lecture en ligne",
-    limites.full_dashboard
-      ? "Suivi complet pour les parents"
-      : "Suivi simple pour les parents",
-    ...(limites.detailed_ai ? ["Explications détaillées"] : []),
-  ];
-}
 
 export default async function Home() {
-  const [{ copy, secondaryColor }, supabase] = await Promise.all([
+  const [{ copy, citations }, supabase] = await Promise.all([
     getSiteConfig(),
     createClient(),
   ]);
 
-  const [{ data: limites }, { data: forfaits }] = await Promise.all([
-    supabase.from("tier_limits").select("*"),
-    supabase.from("plans").select("tier, period, price_xof").eq("active", true),
+  const [{ data: limites }, { data: ressources }, { data: niveaux }, { data: matieres }] = await Promise.all([
+    supabase
+      .from("tier_limits")
+      .select("tier, ai_questions_per_day, quizzes_per_day, max_children, can_download, detailed_ai, full_dashboard"),
+    supabase
+      .from("resources")
+      .select("id, title, type, exam_year, level_id, subject_id")
+      .eq("published", true)
+      .order("created_at", { ascending: false })
+      .limit(6),
+    supabase.from("levels").select("id, name").in("exam", ["BEPC", "BAC"]),
+    supabase.from("subjects").select("id, name"),
   ]);
-
-  const parOffre = (limites ?? []) as Limites[];
-  const listeForfaits = (forfaits ?? []) as Forfait[];
-  const prixMois = (offre: string) =>
-    listeForfaits.find((forfait) => forfait.tier === offre && forfait.period === "mois")
-      ?.price_xof;
-  const style = { "--brand-secondary": secondaryColor } as CSSProperties;
+  const parOffre = (limites ?? []) as LimitesOffre[];
+  const nomNiveau = (id: number) => niveaux?.find((niveau) => niveau.id === id)?.name ?? "";
+  const nomMatiere = (id: number | null) => matieres?.find((matiere) => matiere.id === id)?.name ?? "";
 
   return (
-    <main className="home-page" style={style}>
+    <main className="home-page">
       <div className="home-shell">
         <header className="home-header">
           <Link href="/" className="home-brand" aria-label="L’École Ivoirienne, accueil">
@@ -75,6 +54,8 @@ export default async function Home() {
             <span>L’École Ivoirienne</span>
           </Link>
           <nav className="home-nav" aria-label="Navigation principale">
+            <Link href="/eleve" className="home-nav-link">Accéder aux cours</Link>
+            <Link href="#home-offers" className="home-nav-link">Découvrir les offres</Link>
             <Link href="/connexion" className="home-nav-login">Connexion</Link>
             <Link href="/inscription-eleve" className="home-button home-button-primary home-nav-cta">
               {copy.studentCta}
@@ -88,11 +69,14 @@ export default async function Home() {
             <h1 id="home-title">{copy.heroTitle}</h1>
             <p className="home-hero-description">{copy.heroSubtitle}</p>
             <div className="home-actions">
-              <Link href="/inscription-eleve" className="home-button home-button-primary">
+              <Link href="/inscription-eleve" className="home-button home-button-primary home-action-student">
                 {copy.studentCta}
               </Link>
-              <Link href="/inscription" className="home-button home-button-secondary">
+              <Link href="/inscription" className="home-button home-button-secondary home-action-parent">
                 {copy.parentCta}
+              </Link>
+              <Link href="/eleve" className="home-button home-button-secondary home-action-courses">
+                Accéder aux cours <span aria-hidden="true">↗</span>
               </Link>
             </div>
             <p className="home-reassurance">{copy.reassurance}</p>
@@ -109,6 +93,24 @@ export default async function Home() {
             <p className="home-example-practice">À ton tour : essaie avec x² − 7x + 12 = 0.</p>
           </aside>
         </section>
+
+        {citations.length > 0 ? (
+          <section className="home-citations" aria-labelledby="home-citations-title">
+            <div className="home-citation-heading">
+              <p className="home-eyebrow">REPÈRES POUR APPRENDRE</p>
+              <h2 id="home-citations-title">Des paroles qui accompagnent le travail</h2>
+            </div>
+            <div className="home-citation-list">
+              {citations.map((item) => (
+                <figure className="home-citation" key={item.id}>
+                  <blockquote>{item.citation}</blockquote>
+                  {item.attribution ? <figcaption>{item.attribution}</figcaption> : null}
+                </figure>
+              ))}
+            </div>
+            <span className="home-math-motif" aria-hidden="true">∑ · √ · π · ∞</span>
+          </section>
+        ) : null}
 
         <section className="home-services" aria-labelledby="home-services-title">
           <div className="home-section-heading">
@@ -132,41 +134,89 @@ export default async function Home() {
           </div>
         </section>
 
+        {ressources && ressources.length > 0 ? (
+          <section className="home-resources" aria-labelledby="home-resources-title">
+            <div className="home-section-heading">
+              <p className="home-eyebrow">RESSOURCES PUBLIÉES</p>
+              <h2 id="home-resources-title">Des cours et annales pour les classes d’examen</h2>
+              <p>Voici une sélection des ressources actuellement publiées dans la bibliothèque.</p>
+            </div>
+            <ul className="home-resource-list">
+              {ressources.map((ressource) => (
+                <li className="home-resource-row" key={ressource.id}>
+                  <div>
+                    <p className="home-resource-title">{ressource.title}</p>
+                    <p className="home-resource-meta">
+                      {TYPES_RESSOURCE[ressource.type] ?? ressource.type}
+                      {ressource.level_id ? ` · ${nomNiveau(ressource.level_id)}` : ""}
+                      {ressource.subject_id ? ` · ${nomMatiere(ressource.subject_id)}` : ""}
+                      {ressource.exam_year ? ` · ${ressource.exam_year}` : ""}
+                    </p>
+                  </div>
+                  <span className="home-resource-open">Disponible après inscription</span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/inscription-eleve" className="home-button home-button-secondary">
+              Créer un compte pour accéder aux ressources
+            </Link>
+          </section>
+        ) : null}
+
         <section className="home-offers" aria-labelledby="home-offers-title">
           <div className="home-section-heading home-offers-heading">
             <p className="home-eyebrow">OFFRES</p>
             <h2 id="home-offers-title">{copy.plansTitle}</h2>
-            <p>{copy.plansText}</p>
+            <p>Les tarifs Standard et Premium sont présentés sur leurs pages dédiées, après le choix de la formule.</p>
           </div>
           <div className="home-plan-list">
-            {["gratuit", "standard", "premium"].map((tier) => {
-              const mensuel = prixMois(tier);
-              const nom = NOMS[tier] ?? tier;
+            {[
+              {
+                tier: "gratuit",
+                suffixe: "Essai",
+                description: "Découvrir les ressources et le tuteur avec les limites de l’offre gratuite.",
+                href: "/inscription-eleve",
+                action: "Commencer gratuitement",
+              },
+              {
+                tier: "standard",
+                suffixe: "Recommandé",
+                description: "Choisir un forfait Standard selon la période qui convient.",
+                href: "/offres/standard",
+                action: "Voir les forfaits Standard",
+              },
+              {
+                tier: "premium",
+                suffixe: "Accès complet",
+                description: "Consulter les forfaits Premium et leurs avantages configurés.",
+                href: "/offres/premium",
+                action: "Voir les forfaits Premium",
+              },
+            ].map(({ tier, suffixe, description, href, action }, index) => {
+              const nom = NOMS_OFFRES[tier] ?? tier;
+              const limite = parOffre.find((offre) => offre.tier === tier);
               return (
-                <article className="home-plan" key={tier}>
+                <article className={`home-plan home-plan-${tier}`} key={tier}>
                   <div className="home-plan-main">
-                    <h3>{nom}</h3>
-                    <p className="home-plan-price">
-                      {tier === "gratuit"
-                        ? "0 FCFA"
-                        : mensuel
-                          ? prix(mensuel)
-                          : "Bientôt disponible"}
-                      {tier !== "gratuit" && mensuel ? (
-                        <span> par mois</span>
-                      ) : null}
-                    </p>
+                    <span className="home-plan-number" aria-hidden="true">0{index + 1}</span>
+                    <div className="home-plan-heading">
+                      <h3>{nom}</h3>
+                      <span className={`home-plan-badge ${tier === "standard" ? "is-recommended" : ""}`}>
+                        {suffixe}
+                      </span>
+                    </div>
+                    <p className="home-plan-description">{description}</p>
                   </div>
                   <ul className="home-plan-benefits">
-                    {avantages(parOffre.find((offre) => offre.tier === tier)).map((benefice) => (
+                    {avantagesOffre(limite).map((benefice) => (
                       <li key={benefice}>{benefice}</li>
                     ))}
                   </ul>
                   <Link
-                    href="/inscription-eleve"
+                    href={href}
                     className={`home-button home-plan-button ${tier === "gratuit" ? "home-button-primary" : tier === "standard" ? "home-button-standard" : "home-button-premium"}`}
                   >
-                    {tier === "gratuit" ? "Commencer" : `Choisir ${nom}`}
+                    {action}
                   </Link>
                 </article>
               );

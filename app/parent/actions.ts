@@ -4,12 +4,44 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lireIdForfait } from "@/lib/abonnements-affichage";
 
-function retour(message: string, ok = false): never {
-  redirect(`/parent?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
+function retour(message: string, ok = false, planId: number | null = null): never {
+  const plan = planId ? `&plan=${planId}` : "";
+  redirect(`/parent?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}${plan}`);
+}
+
+async function limiteEnfants(parentId: string) {
+  const admin = createAdminClient();
+  const { data: enfants } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("parent_id", parentId)
+    .eq("role", "student");
+  const comptes = [parentId, ...(enfants ?? []).map((enfant) => enfant.id)];
+  const { data: abonnements } = await admin
+    .from("subscriptions")
+    .select("parent_id, tier, starts_at, ends_at")
+    .in("parent_id", comptes)
+    .eq("status", "active");
+  const rang: Record<string, number> = { gratuit: 0, standard: 1, premium: 2 };
+  const maintenant = Date.now();
+  const meilleureOffre = (abonnements ?? [])
+    .filter((abonnement) => new Date(abonnement.starts_at).getTime() <= maintenant && new Date(abonnement.ends_at).getTime() > maintenant)
+    .reduce((meilleure, abonnement) =>
+      (rang[abonnement.tier] ?? 0) > (rang[meilleure] ?? 0) ? abonnement.tier : meilleure,
+      "gratuit",
+    );
+  const { data: limites } = await admin
+    .from("tier_limits")
+    .select("max_children")
+    .eq("tier", meilleureOffre)
+    .maybeSingle();
+  return limites?.max_children ?? 1;
 }
 
 export async function ajouterEnfant(formData: FormData) {
+  const planId = lireIdForfait(formData.get("plan_id"));
   const supabase = await createClient();
   const {
     data: { user },
@@ -34,18 +66,14 @@ export async function ajouterEnfant(formData: FormData) {
   if (motDePasse.length < 6) retour("Mot de passe : 6 caractères minimum.");
   if (!niveau) retour("Choisissez un niveau.");
 
-  // Limite du nombre d'enfants selon l'offre du parent
-  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  const { data: limites } = await supabase
-    .from("tier_limits")
-    .select("max_children")
-    .eq("tier", offre ?? "gratuit")
-    .single();
+  // La capacité de la famille suit sa meilleure offre active, même si celle-ci
+  // est achetée pour un enfant précis.
+  const maxEnfants = await limiteEnfants(user.id);
   const { count } = await supabase
     .from("profiles")
     .select("id", { count: "exact", head: true })
     .eq("parent_id", user.id);
-  if ((count ?? 0) >= (limites?.max_children ?? 1))
+  if ((count ?? 0) >= maxEnfants)
     retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
 
   const admin = createAdminClient();
@@ -62,6 +90,7 @@ export async function ajouterEnfant(formData: FormData) {
     id: cree.user!.id,
     role: "student",
     full_name: nom,
+    username: identifiant,
     parent_id: user.id,
     level_id: niveau,
   });
@@ -71,10 +100,11 @@ export async function ajouterEnfant(formData: FormData) {
   }
 
   revalidatePath("/parent");
-  retour(`Compte créé pour ${nom}. Identifiant : ${identifiant}`, true);
+  retour(`Compte créé pour ${nom}. Identifiant : ${identifiant}`, true, planId);
 }
 
 export async function lierEnfant(formData: FormData) {
+  const planId = lireIdForfait(formData.get("plan_id"));
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   const supabase = await createClient();
   const {
@@ -86,18 +116,13 @@ export async function lierEnfant(formData: FormData) {
   if (moi?.role !== "parent") retour("Action réservée aux parents.");
   if (!/^[A-Z0-9]{6}$/.test(code)) retour("Code invalide : il contient 6 caractères.");
 
-  // Limite du nombre d'enfants selon l'offre du parent
-  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  const { data: limites } = await supabase
-    .from("tier_limits")
-    .select("max_children")
-    .eq("tier", offre ?? "gratuit")
-    .single();
+  // Une offre enfant peut aussi augmenter la capacité de liaison familiale.
+  const maxEnfants = await limiteEnfants(user.id);
   const { count } = await supabase
     .from("profiles")
     .select("id", { count: "exact", head: true })
     .eq("parent_id", user.id);
-  if ((count ?? 0) >= (limites?.max_children ?? 1))
+  if ((count ?? 0) >= maxEnfants)
     retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
 
   const admin = createAdminClient();
@@ -118,5 +143,45 @@ export async function lierEnfant(formData: FormData) {
   if (error) retour("Impossible de lier ce compte.");
 
   revalidatePath("/parent");
-  retour(`${eleve.full_name} est maintenant lié à votre compte. Votre abonnement s'applique à son compte.`, true);
+  retour(`${eleve.full_name} est maintenant lié à votre compte. Choisissez son offre depuis sa fiche dans l'espace parent.`, true, planId);
+}
+
+export async function reinitialiserMotDePasseEnfant(formData: FormData) {
+  const studentId = String(formData.get("student_id") ?? "").trim();
+  const motDePasse = String(formData.get("password") ?? "");
+  const confirmation = String(formData.get("confirmation") ?? "");
+
+  if (!studentId) retour("Compte élève introuvable.");
+  if (motDePasse.length < 6) retour("Le nouveau mot de passe doit contenir au moins 6 caractères.");
+  if (motDePasse.length > 72) retour("Le nouveau mot de passe est trop long.");
+  if (motDePasse !== confirmation) retour("Les deux mots de passe ne correspondent pas.");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/connexion");
+
+  const { data: moi } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (moi?.role !== "parent") retour("Action réservée aux parents.");
+
+  const { data: enfant } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .eq("id", studentId)
+    .eq("parent_id", user.id)
+    .eq("role", "student")
+    .maybeSingle();
+  if (!enfant) retour("Cet élève n’est pas lié à ton compte.");
+
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.updateUserById(studentId, { password: motDePasse });
+  if (error) retour("Impossible de modifier le mot de passe. Réessaie.");
+
+  revalidatePath("/parent");
+  retour(`Le mot de passe de ${enfant.full_name} a été modifié. Communique-le directement à ton enfant.`, true);
 }

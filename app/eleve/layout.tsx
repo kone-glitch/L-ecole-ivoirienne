@@ -1,15 +1,16 @@
-﻿import CoqueApp from "../CoqueApp";
+import CoqueApp from "../CoqueApp";
+import "./eleve.css";
 
 const LIENS = [
-  { href: "/eleve", nom: "Accueil" },
-  { href: "/eleve/tuteur", nom: "Tuteur" },
-  { href: "/eleve/historique", nom: "Mes conversations" },
+  { href: "/eleve/bibliotheque", nom: "Bibliothèque" },
+  { href: "/eleve/historique", nom: "Historique" },
   { href: "/eleve/offres", nom: "Mon abonnement" },
+  { href: "/eleve/parametres", nom: "Paramètres" },
 ];
 
 export default function EleveLayout({ children }: { children: React.ReactNode }) {
   return (
-    <CoqueApp liens={LIENS} accueil="/eleve">
+    <CoqueApp liens={LIENS} accueil="/eleve" variant="eleve">
       {children}
     </CoqueApp>
   );

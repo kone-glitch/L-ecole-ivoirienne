@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enregistrerLimites, enregistrerPrix, enregistrerPlafond } from "./actions";
+import QuotaMessagesField from "./QuotaMessagesField";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
@@ -46,8 +47,7 @@ export default async function Page({
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
 
       <p className="mb-6 rounded-lg border bg-white p-4 text-sm text-slate-700">
-        Un changement de prix ne modifie ni les abonnements déjà payés ni les paiements en cours.
-        La page d'accueil contient des chiffres écrits à la main : adapte-la si tu changes les limites.
+        Les pages publiques affichent uniquement les forfaits actifs configurés ici. Un changement de prix ne modifie ni les abonnements déjà payés ni les paiements en cours.
       </p>
 
       <h2 className="mb-3 text-lg font-semibold">Limites par offre</h2>
@@ -60,10 +60,11 @@ export default async function Page({
               <input type="hidden" name="tier" value={tier} />
               <h3 className="mb-3 font-bold">{NOMS[tier]}</h3>
               <div className="grid gap-3 sm:grid-cols-3">
-                <label className="text-sm">
-                  Questions IA par jour
-                  <input name="ai_questions_per_day" type="number" min={0} max={10000} required defaultValue={l.ai_questions_per_day} className="mt-1 w-full rounded border p-2" />
-                </label>
+                <QuotaMessagesField
+                  quotaInitial={l.ai_questions_per_day}
+                  name="ai_messages_per_day"
+                  maxEchanges={10000}
+                />
                 <label className="text-sm">
                   Quiz par jour (vide = illimité)
                   <input name="quizzes_per_day" type="number" min={0} max={1000} defaultValue={l.quizzes_per_day ?? ""} className="mt-1 w-full rounded border p-2" />
@@ -117,12 +118,13 @@ export default async function Page({
       <h2 className="mb-3 text-lg font-semibold">Plafond global de l'IA gratuite</h2>
       <form action={enregistrerPlafond} className="rounded-lg border bg-white p-4 text-sm">
         <p className="mb-3 text-slate-600">
-          Nombre total de questions gratuites par jour pour toute la plateforme. Quand il est atteint,
-          les comptes gratuits voient « le tuteur est très sollicité » jusqu'au lendemain. Mettre 0 bloque
-          l'IA pour tous les comptes gratuits.
+          Ce champ règle le nombre total de messages gratuits du tuteur par jour pour toute la plateforme. Le serveur
+          compte 2 messages par échange complet : une question et une réponse. Par exemple, 600 messages correspondent
+          à 300 échanges. Quand le plafond est atteint, les comptes gratuits voient « le tuteur est très sollicité »
+          jusqu'au lendemain. Mettre 0 bloque l'IA pour tous les comptes gratuits.
         </p>
-        <div className="flex gap-2">
-          <input name="valeur" type="number" min={0} max={1000000} required defaultValue={reglage?.value ?? 300} className="w-32 rounded border p-2" />
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <QuotaMessagesField quotaInitial={Number(reglage?.value ?? 300)} name="messages_total" maxEchanges={1000000} />
           <button className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
             Enregistrer
           </button>

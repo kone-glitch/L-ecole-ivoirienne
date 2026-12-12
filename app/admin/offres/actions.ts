@@ -24,12 +24,14 @@ export async function enregistrerLimites(formData: FormData) {
   const offre = String(formData.get("tier") ?? "");
   if (!OFFRES.includes(offre)) retour("Offre invalide.");
 
-  const questions = entier(formData.get("ai_questions_per_day"), 0, 10000);
+  const messages = entier(formData.get("ai_messages_per_day"), 0, 20000);
   const enfants = entier(formData.get("max_children"), 1, 20);
   const brutQuiz = String(formData.get("quizzes_per_day") ?? "").trim();
   const quiz = brutQuiz === "" ? null : entier(brutQuiz, 0, 1000);
 
-  if (questions === null) retour("Questions par jour : un nombre entre 0 et 10 000.");
+  if (messages === null || messages % 2 !== 0)
+    retour("Messages par jour : saisis un nombre pair entre 0 et 20 000.");
+  const questions = messages / 2;
   if (enfants === null) retour("Enfants maximum : un nombre entre 1 et 20.");
   if (brutQuiz !== "" && quiz === null)
     retour("Quiz par jour : un nombre entre 0 et 1 000, ou laisse vide pour illimité.");
@@ -75,18 +77,29 @@ export async function enregistrerPrix(formData: FormData) {
 
 export async function enregistrerPlafond(formData: FormData) {
   const acces = await requirePrincipalAdmin();
-  const valeur = entier(formData.get("valeur"), 0, 1000000);
-  if (valeur === null) retour("Plafond : un nombre entre 0 et 1 000 000.");
+  const messages = entier(formData.get("messages_total"), 0, 2000000);
+  if (messages === null || messages % 2 !== 0)
+    retour("Plafond global : saisis un nombre pair entre 0 et 2 000 000 messages.");
+  const echanges = messages / 2;
 
   const { error } = await createAdminClient().from("app_settings").upsert({
     key: "free_ai_global_daily_cap",
-    value: valeur,
+    value: echanges,
     description: "Total de questions IA gratuites par jour pour toute la plateforme",
   });
   if (error) retour("Erreur : " + error.message);
 
-  await logAdminAction({ actorId: acces.userId, action: "platform.ai_cap.updated", resourceType: "app_settings", resourceId: "free_ai_global_daily_cap", details: { value: valeur } });
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "platform.ai_cap.updated",
+    resourceType: "app_settings",
+    resourceId: "free_ai_global_daily_cap",
+    details: { messages_per_day: messages, exchanges_per_day: echanges },
+  });
 
   revalidatePath("/admin/offres");
-  retour(`Plafond global de l'IA gratuite réglé à ${valeur} questions par jour.`, true);
+  retour(
+    `Plafond global réglé à ${messages} messages, soit ${echanges} échanges gratuits par jour.`,
+    true
+  );
 }

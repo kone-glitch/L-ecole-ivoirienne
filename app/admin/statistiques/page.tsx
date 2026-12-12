@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 
 type Resume = {
   parents: number;
@@ -108,6 +109,7 @@ export default async function Page({
 
   const somme = (cle: keyof Jour) => liste.reduce((s, j) => s + Number(j[cle] || 0), 0);
   const maxi = (cle: keyof Jour) => Math.max(1, ...liste.map((j) => Number(j[cle] || 0)));
+  const maxiMessagesIa = messagesEstimesPourEchanges(maxi("questions_ia"));
   const totVisiteurs = somme("visiteurs");
   const totInscriptions = somme("inscriptions");
   const taux = totVisiteurs > 0 ? Math.round((totInscriptions / totVisiteurs) * 1000) / 10 : null;
@@ -119,7 +121,11 @@ export default async function Page({
       <h2 className="mb-3 text-lg font-semibold">Aujourd'hui</h2>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Carte titre="Visiteurs" valeur={nombre(r.visiteurs_aujourdhui ?? 0)} />
-        <Carte titre="Questions au tuteur" valeur={nombre(r.questions_ia_aujourdhui ?? 0)} />
+        <Carte
+          titre="Messages IA estimés (aujourd'hui)"
+          valeur={nombre(messagesEstimesPourEchanges(r.questions_ia_aujourdhui ?? 0))}
+          aide="1 échange complet = 2 messages"
+        />
         <Carte titre="Paiements en attente" valeur={nombre(r.paiements_attente ?? 0)} />
         <Carte titre="Inscrits (7 jours)" valeur={nombre(r.inscrits_7j ?? 0)} />
       </div>
@@ -137,7 +143,7 @@ export default async function Page({
         <Carte titre="Fiches de l'IA" valeur={nombre(r.fiches_ia ?? 0)} />
         <Carte titre="Cours" valeur={nombre(r.cours ?? 0)} />
         <Carte titre="Conversations" valeur={nombre(r.conversations ?? 0)} />
-        <Carte titre="Messages" valeur={nombre(r.messages ?? 0)} />
+        <Carte titre="Messages enregistrés" valeur={nombre(r.messages ?? 0)} />
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -170,7 +176,7 @@ export default async function Page({
               <th className="p-2">Visiteurs</th>
               <th className="p-2">Inscriptions</th>
               <th className="p-2">Élèves actifs</th>
-              <th className="p-2">Questions IA</th>
+              <th className="p-2">Messages IA (estimés)</th>
               <th className="p-2">Revenus</th>
             </tr>
           </thead>
@@ -181,7 +187,10 @@ export default async function Page({
                 <Cellule valeur={j.visiteurs} max={maxi("visiteurs")} />
                 <Cellule valeur={j.inscriptions} max={maxi("inscriptions")} />
                 <Cellule valeur={j.eleves_actifs} max={maxi("eleves_actifs")} />
-                <Cellule valeur={j.questions_ia} max={maxi("questions_ia")} />
+                <Cellule
+                  valeur={messagesEstimesPourEchanges(j.questions_ia)}
+                  max={maxiMessagesIa}
+                />
                 <Cellule valeur={j.revenus} max={maxi("revenus")} format={fcfa} />
               </tr>
             ))}

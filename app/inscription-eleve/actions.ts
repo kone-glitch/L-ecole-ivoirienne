@@ -3,9 +3,11 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lireIdForfait } from "@/lib/abonnements-affichage";
 
-function echec(message: string): never {
-  redirect(`/inscription-eleve?erreur=${encodeURIComponent(message)}`);
+function echec(message: string, planId: number | null): never {
+  const suitePlan = planId ? `&plan=${planId}` : "";
+  redirect(`/inscription-eleve?erreur=${encodeURIComponent(message)}${suitePlan}`);
 }
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -15,6 +17,7 @@ function codeFamille(): string {
 }
 
 export async function inscrireEleve(formData: FormData) {
+  const planId = lireIdForfait(formData.get("plan_id"));
   const nom = String(formData.get("full_name") ?? "").trim();
   const telephone = String(formData.get("phone") ?? "").replace(/[^\d+]/g, "");
   const identifiant = String(formData.get("username") ?? "").trim().toLowerCase();
@@ -22,13 +25,25 @@ export async function inscrireEleve(formData: FormData) {
   const niveau = Number(formData.get("level_id"));
   const accord = formData.get("accord") === "on";
 
-  if (nom.length < 3) echec("Écris ton nom complet.");
-  if (!niveau) echec("Choisis ton niveau ou ta série.");
-  if (telephone.length < 8) echec("Écris un numéro de téléphone valide.");
+  if (nom.length < 3) echec("Écris ton nom complet.", planId);
+  if (!niveau) echec("Choisis ton niveau ou ta série.", planId);
+  if (telephone.length < 8) echec("Écris un numéro de téléphone valide.", planId);
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
-    echec("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");
-  if (motDePasse.length < 6) echec("Mot de passe : 6 caractères minimum.");
-  if (!accord) echec("Tu dois avoir 18 ans ou l'accord de tes parents pour t'inscrire.");
+    echec("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).", planId);
+  if (motDePasse.length < 6) echec("Mot de passe : 6 caractères minimum.", planId);
+  if (!accord) echec("Tu dois avoir 18 ans ou l'accord de tes parents pour t'inscrire.", planId);
+
+  const supabase = await createClient();
+  if (planId) {
+    const { data: forfait } = await supabase
+      .from("plans")
+      .select("id")
+      .eq("id", planId)
+      .eq("active", true)
+      .in("tier", ["standard", "premium"])
+      .maybeSingle();
+    if (!forfait) echec("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.", null);
+  }
 
   const admin = createAdminClient();
   const { data: niveauValide } = await admin
@@ -37,7 +52,7 @@ export async function inscrireEleve(formData: FormData) {
     .eq("id", niveau)
     .in("exam", ["BEPC", "BAC"])
     .maybeSingle();
-  if (!niveauValide) echec("Niveau invalide.");
+  if (!niveauValide) echec("Niveau invalide.", planId);
 
   const email = `${identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
   const { data: cree, error } = await admin.auth.admin.createUser({
@@ -45,7 +60,7 @@ export async function inscrireEleve(formData: FormData) {
     password: motDePasse,
     email_confirm: true,
   });
-  if (error || !cree.user) echec("Cet identifiant est déjà utilisé. Essaie-en un autre.");
+  if (error || !cree.user) echec("Cet identifiant est déjà utilisé. Essaie-en un autre.", planId);
 
   let reussi = false;
   let derniereErreur = "";
@@ -55,6 +70,7 @@ export async function inscrireEleve(formData: FormData) {
       role: "student",
       full_name: nom,
       phone: telephone,
+      username: identifiant,
       level_id: niveau,
       parent_id: null,
       self_registered: true,
@@ -68,15 +84,18 @@ export async function inscrireEleve(formData: FormData) {
     echec(
       derniereErreur.includes("student_phone")
         ? "Ce numéro de téléphone est déjà utilisé par un autre compte élève."
-        : "Erreur lors de la création du compte. Réessaie."
+        : "Erreur lors de la création du compte. Réessaie.",
+      planId,
     );
   }
 
-  const supabase = await createClient();
   const { error: erreurConnexion } = await supabase.auth.signInWithPassword({
     email,
     password: motDePasse,
   });
-  if (erreurConnexion) redirect("/connexion");
+  if (erreurConnexion) redirect(planId ? `/connexion?plan=${planId}` : "/connexion");
+  if (planId) {
+    redirect(`/paiement/choisir?plan=${planId}&retour=${encodeURIComponent("/eleve/offres")}`);
+  }
   redirect("/eleve");
 }

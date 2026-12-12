@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { CSSProperties } from "react";
 import { useFormStatus } from "react-dom";
-import { enregistrerIdentite } from "./actions";
+import { enregistrerIdentite, reinitialiserCouleur } from "./actions";
 
 function BoutonEnregistrer() {
   const { pending } = useFormStatus();
@@ -15,12 +15,19 @@ function BoutonEnregistrer() {
 }
 
 export default function ApercuIdentite({
+  primaryInitiale,
+  primaryThemeLabel,
   secondaryInitiale,
+  secondaryPersonnalisee,
 }: {
+  primaryInitiale: string;
+  primaryThemeLabel: string;
   secondaryInitiale: string;
+  secondaryPersonnalisee: boolean;
 }) {
   const [secondary, setSecondary] = useState(secondaryInitiale);
   const style = {
+    "--apercu-primaire": primaryInitiale,
     "--apercu-secondaire": secondary,
   } as CSSProperties;
 
@@ -34,7 +41,7 @@ export default function ApercuIdentite({
         <p className="site-config-preview-label">APERÇU</p>
         <h2>Apprendre, comprendre, progresser.</h2>
         <p className="site-config-preview-copy">
-          Le vert d’origine reste inchangé. Seule la couleur complémentaire est personnalisable.
+          Le logo est conservé. Cette prévisualisation reprend le thème sélectionné et sa couleur d’accent.
         </p>
         <div className="site-config-preview-actions">
           <button type="button" className="preview-primary">Créer mon compte</button>
@@ -47,10 +54,10 @@ export default function ApercuIdentite({
           <span>Couleur principale</span>
           <span className="site-color-locked">
             <span className="site-color-swatch" aria-hidden="true" />
-            <code>#0B7A4B</code>
-            <span>Conservée</span>
+            <code>{primaryInitiale}</code>
+            <span>Palette « {primaryThemeLabel} »</span>
           </span>
-          <small>La couleur d’origine de l’école reste fixe.</small>
+          <small>Change le thème ci-dessus pour appliquer une autre couleur principale à tout le site.</small>
         </label>
         <label className="site-color-field">
           <span>Couleur secondaire</span>
@@ -64,7 +71,7 @@ export default function ApercuIdentite({
             />
             <code>{secondary.toUpperCase()}</code>
           </span>
-          <small>Actions principales et accents de l’interface.</small>
+          <small>Remplace l’accent du thème actif sur les pages du site.</small>
         </label>
         <div className="site-config-actions">
           <button
@@ -76,6 +83,11 @@ export default function ApercuIdentite({
           >
             Annuler les changements
           </button>
+          {secondaryPersonnalisee ? (
+            <button className="btn btn-verre" type="submit" formAction={reinitialiserCouleur}>
+              Rétablir la couleur du thème
+            </button>
+          ) : null}
           <BoutonEnregistrer />
         </div>
       </div>

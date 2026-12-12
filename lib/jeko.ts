@@ -1,54 +1,160 @@
-﻿const BASE = "https://api.jeko.africa/partner_api";
+const BASE = "https://api.jeko.africa/partner_api";
+const METHODES = ["wave", "orange", "mtn", "moov", "djamo"] as const;
+
+export type MethodeJeko = (typeof METHODES)[number];
 
 export type DemandeJeko = {
   id: string;
-  status: string;
+  storeId?: string;
   reference?: string;
+  type?: string;
+  paymentMethod?: string;
+  status: string;
   redirectUrl?: string;
   errorReason?: string | null;
+  retryAfterSeconds?: number;
 };
+
+function storeId(): string {
+  const id = process.env.JEKO_STORE_ID?.trim();
+  if (!id) throw new Error("JEKO_NON_CONFIGURE");
+  return id;
+}
 
 function entetes(): Record<string, string> {
   const cle = process.env.JEKO_API_KEY;
   const idCle = process.env.JEKO_API_KEY_ID;
-  if (!cle || !idCle || !process.env.JEKO_STORE_ID) throw new Error("JEKO_NON_CONFIGURE");
+  if (!cle || !idCle) throw new Error("JEKO_NON_CONFIGURE");
   return { "Content-Type": "application/json", "X-API-KEY": cle, "X-API-KEY-ID": idCle };
 }
 
-// Crée une demande de paiement avec redirection (Wave ou Orange Money)
+function estObjet(valeur: unknown): valeur is Record<string, unknown> {
+  return typeof valeur === "object" && valeur !== null && !Array.isArray(valeur);
+}
+
+async function jsonJeko(reponse: Response): Promise<Record<string, unknown>> {
+  const texte = await reponse.text();
+  let contenu: unknown;
+  try {
+    contenu = JSON.parse(texte);
+  } catch {
+    contenu = null;
+  }
+
+  if (!reponse.ok) {
+    const id = estObjet(contenu) && typeof contenu.id === "string"
+      ? contenu.id.replace(/[^A-Za-z0-9_]/g, "").slice(0, 60)
+      : "";
+    throw new Error(`JEKO_HTTP_${reponse.status}${id ? `_${id}` : ""}`);
+  }
+  if (!estObjet(contenu)) throw new Error("JEKO_REPONSE_INVALIDE");
+  return contenu;
+}
+
+async function appelerJeko(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(15000) });
+  } catch {
+    throw new Error("JEKO_RESEAU");
+  }
+}
+
+function urlDeRetour(url: string): string {
+  let resultat: URL;
+  try {
+    resultat = new URL(url);
+  } catch {
+    throw new Error("SITE_URL_NON_CONFIGURE");
+  }
+  const local = resultat.hostname === "localhost" || resultat.hostname === "127.0.0.1";
+  if (
+    (resultat.protocol !== "https:" && !(local && resultat.protocol === "http:")) ||
+    resultat.username || resultat.password
+  ) {
+    throw new Error("SITE_URL_NON_CONFIGURE");
+  }
+  return resultat.origin;
+}
+
+// Crée une demande Jèko Checkout. Les montants XOF sont envoyés en centimes,
+// comme l'exige le champ amountCents de l'API Jèko.
 export async function creerDemande(p: {
   montantFcfa: number;
   reference: string;
-  methode: "wave" | "orange";
+  methode: MethodeJeko;
   urlSucces: string;
   urlEchec: string;
 }): Promise<DemandeJeko> {
-  const reponse = await fetch(`${BASE}/payment_requests`, {
+  if (
+    !Number.isSafeInteger(p.montantFcfa) ||
+    p.montantFcfa <= 0 ||
+    p.montantFcfa > Math.floor(Number.MAX_SAFE_INTEGER / 100) ||
+    !p.reference || p.reference.length < 5 || p.reference.length > 100 ||
+    !METHODES.includes(p.methode)
+  ) {
+    throw new Error("JEKO_PARAMETRES_INVALIDES");
+  }
+  const origine = urlDeRetour(p.urlSucces);
+  if (urlDeRetour(p.urlEchec) !== origine) throw new Error("SITE_URL_NON_CONFIGURE");
+
+  const idMagasin = storeId();
+  const reponse = await appelerJeko(`${BASE}/payment_requests`, {
     method: "POST",
     headers: entetes(),
-    cache: "no-store",
     body: JSON.stringify({
-      amountCents: p.montantFcfa * 100, // 1 FCFA = 100 « cents » chez Jèko
+      amountCents: p.montantFcfa * 100,
       currency: "XOF",
       reference: p.reference,
-      storeId: process.env.JEKO_STORE_ID,
+      storeId: idMagasin,
       paymentDetails: {
         type: "redirect",
         data: { paymentMethod: p.methode, successUrl: p.urlSucces, errorUrl: p.urlEchec },
       },
     }),
   });
-  const texte = await reponse.text();
-  if (!reponse.ok) throw new Error(`JEKO_${reponse.status} ${texte.slice(0, 160)}`);
-  return JSON.parse(texte) as DemandeJeko;
+  const contenu = await jsonJeko(reponse);
+  const demande = contenu as unknown as DemandeJeko;
+
+  if (
+    typeof demande.id !== "string" ||
+    demande.storeId !== idMagasin ||
+    demande.reference !== p.reference ||
+    demande.type !== "redirect" ||
+    demande.paymentMethod !== p.methode ||
+    demande.status !== "pending" ||
+    typeof demande.redirectUrl !== "string"
+  ) {
+    throw new Error("JEKO_REPONSE_INVALIDE");
+  }
+
+  let urlPaiement: URL;
+  try {
+    urlPaiement = new URL(demande.redirectUrl);
+  } catch {
+    throw new Error("JEKO_URL_INVALIDE");
+  }
+  if (urlPaiement.protocol !== "https:" || urlPaiement.hostname !== "pay.jeko.africa") {
+    throw new Error("JEKO_URL_INVALIDE");
+  }
+
+  return demande;
 }
 
-// Relit l'état d'une demande : c'est cette lecture qui fait foi, pas l'adresse de retour
+// L'API peut fournir Retry-After pour éviter des interrogations trop fréquentes.
 export async function lireDemande(id: string): Promise<DemandeJeko> {
-  const reponse = await fetch(`${BASE}/payment_requests/${encodeURIComponent(id)}`, {
+  if (!id || id.length > 100) throw new Error("JEKO_ID_INVALIDE");
+  const reponse = await appelerJeko(`${BASE}/payment_requests/${encodeURIComponent(id)}`, {
     headers: entetes(),
-    cache: "no-store",
   });
-  if (!reponse.ok) throw new Error(`JEKO_${reponse.status}`);
-  return (await reponse.json()) as DemandeJeko;
+  const contenu = await jsonJeko(reponse);
+  if (typeof contenu.id !== "string" || contenu.id !== id || typeof contenu.status !== "string") {
+    throw new Error("JEKO_REPONSE_INVALIDE");
+  }
+
+  const demande = contenu as unknown as DemandeJeko;
+  const attente = Number(reponse.headers.get("Retry-After"));
+  if (Number.isFinite(attente) && attente > 0) {
+    demande.retryAfterSeconds = Math.min(Math.max(Math.ceil(attente), 5), 300);
+  }
+  return demande;
 }

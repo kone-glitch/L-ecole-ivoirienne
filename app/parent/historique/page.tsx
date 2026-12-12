@@ -1,6 +1,8 @@
 ﻿import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 
 const STATUTS: Record<string, string> = { success: "Réussi", pending: "En attente", failed: "Échoué" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -32,20 +34,22 @@ export default async function Page() {
 
   const { data: paiements } = await supabase
     .from("payments")
-    .select("id, plan_id, amount_xof, status, provider, created_at")
+    .select("id, plan_id, student_id, amount_xof, status, provider, created_at")
     .order("created_at", { ascending: false })
     .limit(50);
-  const { data: abonnements } = await supabase
-    .from("subscriptions")
-    .select("id, tier, starts_at, ends_at")
-    .order("starts_at", { ascending: false })
-    .limit(30);
 
   const { data: enfants } = await supabase
     .from("profiles")
     .select("id, full_name")
     .eq("parent_id", user.id);
   const ids = (enfants ?? []).map((e) => e.id);
+  const { data: abonnements } = await createAdminClient()
+    .from("subscriptions")
+    .select("id, parent_id, student_id, tier, starts_at, ends_at")
+    .in("parent_id", [user.id, ...ids])
+    .order("starts_at", { ascending: false })
+    .limit(50);
+  const nomEnfant = (id: string | null) => enfants?.find((enfant) => enfant.id === id)?.full_name;
   const { data: conversations } = ids.length
     ? await supabase
         .from("conversations")
@@ -64,24 +68,26 @@ export default async function Page() {
   const maintenant = Date.now();
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between">
+    <main className="parent-history-page mx-auto max-w-3xl px-6 py-10">
+      <header className="parent-page-heading">
         <h1 className="text-2xl font-bold">Historique</h1>
-        <div className="flex gap-4 text-sm">
-          <Link href="/parent/offres" className="font-semibold text-emerald-700 underline">Offres</Link>
-          <Link href="/parent" className="text-slate-600 underline">← Mon espace</Link>
+        <div className="parent-history-nav">
+          <Link href="/parent/offres" className="parent-button parent-button-secondary">Offres</Link>
+          <Link href="/parent" className="parent-button parent-button-secondary">← Retour à l’espace parent</Link>
         </div>
       </header>
 
-      <section className="mb-10">
+      <section className="parent-history-section mb-10">
         <h2 className="mb-3 text-lg font-semibold">Paiements</h2>
         {paiements && paiements.length > 0 ? (
-          <ul className="flex flex-col gap-2">
+          <ul className="parent-record-list flex flex-col gap-2">
             {paiements.map((p) => (
-              <li key={p.id} className="flex items-center justify-between rounded-lg border bg-white p-3 text-sm">
+              <li key={p.id} className="parent-record-row flex items-center justify-between rounded-lg border bg-white p-3 text-sm">
                 <div>
                   <p className="font-medium">{nomPlan(p.plan_id)}</p>
-                  <p className="text-slate-600">{heure(p.created_at)} · {p.provider}</p>
+                  <p className="text-slate-600">
+                    {p.student_id ? `Pour ${nomEnfant(p.student_id) ?? "un enfant lié"} · ` : ""}{heure(p.created_at)} · {p.provider}
+                  </p>
                 </div>
                 <div className="text-right">
                   <p className="font-semibold">{prix(p.amount_xof)}</p>
@@ -97,18 +103,21 @@ export default async function Page() {
         )}
       </section>
 
-      <section className="mb-10">
+      <section className="parent-history-section mb-10">
         <h2 className="mb-3 text-lg font-semibold">Abonnements</h2>
         {abonnements && abonnements.length > 0 ? (
-          <ul className="flex flex-col gap-2">
+          <ul className="parent-record-list flex flex-col gap-2">
             {abonnements.map((a) => {
               const debut = new Date(a.starts_at).getTime();
               const fin = new Date(a.ends_at).getTime();
               const etat = fin <= maintenant ? "Terminé" : debut > maintenant ? "À venir" : "En cours";
+              const beneficiaireId = a.student_id ?? (ids.includes(a.parent_id) ? a.parent_id : null);
               return (
-                <li key={a.id} className="flex items-center justify-between rounded-lg border bg-white p-3 text-sm">
+                <li key={a.id} className="parent-record-row flex items-center justify-between rounded-lg border bg-white p-3 text-sm">
                   <div>
-                    <p className="font-medium">{NOMS[a.tier]}</p>
+                    <p className="font-medium">
+                      {NOMS[a.tier]}{beneficiaireId ? ` · ${nomEnfant(beneficiaireId) ?? "enfant lié"}` : " · offre familiale"}
+                    </p>
                     <p className="text-slate-600">Du {date(a.starts_at)} au {date(a.ends_at)}</p>
                   </div>
                   <p className={etat === "En cours" ? "font-semibold text-emerald-700" : "text-slate-500"}>{etat}</p>
@@ -121,23 +130,23 @@ export default async function Page() {
         )}
       </section>
 
-      <section>
+      <section className="parent-history-section">
         <h2 className="mb-3 text-lg font-semibold">Activité des enfants</h2>
         {enfants && enfants.length > 0 ? (
           enfants.map((e) => {
-            const total = (usage ?? []).filter((u) => u.student_id === e.id).reduce((s, u) => s + u.ai_questions, 0);
-            const auj = (usage ?? []).find((u) => u.student_id === e.id && u.day === aujourdhui)?.ai_questions ?? 0;
+            const echangesTotal = (usage ?? []).filter((u) => u.student_id === e.id).reduce((s, u) => s + u.ai_questions, 0);
+            const echangesAujourdhui = (usage ?? []).find((u) => u.student_id === e.id && u.day === aujourdhui)?.ai_questions ?? 0;
             const convs = (conversations ?? []).filter((c) => c.student_id === e.id).slice(0, 8);
             return (
-              <div key={e.id} className="mb-4 rounded-lg border bg-white p-4">
+              <div key={e.id} className="parent-activity-card mb-4 rounded-lg border bg-white p-4">
                 <p className="font-semibold">{e.full_name}</p>
                 <p className="mb-2 text-sm text-slate-600">
-                  Questions au tuteur : {auj} aujourd'hui · {total} sur les 7 derniers jours
+                  Messages au tuteur (estimés) : {messagesEstimesPourEchanges(echangesAujourdhui)} aujourd'hui · {messagesEstimesPourEchanges(echangesTotal)} sur les 7 derniers jours
                 </p>
                 {convs.length > 0 ? (
                   <ul className="space-y-1 text-sm">
                     {convs.map((c) => (
-                      <li key={c.id} className="flex justify-between gap-3">
+                      <li key={c.id} className="parent-conversation-row flex justify-between gap-3">
                         <span className="truncate">{c.title ?? "Conversation"}</span>
                         <span className="shrink-0 text-slate-500">{heure(c.created_at)}</span>
                       </li>

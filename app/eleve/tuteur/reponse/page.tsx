@@ -27,7 +27,7 @@ export default async function Page({
   const estAdminPrincipal = moi?.role === "admin" && await isPrimaryAdminUser(user.id);
   if (!estAdminPrincipal && !lim?.can_download) {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-10">
+      <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
         <p className="rounded bg-orange-50 p-4 text-orange-800">
           Le téléchargement des réponses est disponible avec l'offre Standard ou Premium.
         </p>
@@ -44,7 +44,7 @@ export default async function Page({
     .single();
   if (!message || message.role !== "assistant") {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-10">
+      <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
         <p className="text-slate-700">Réponse introuvable.</p>
         <a href="/eleve/tuteur" className="mt-4 inline-block text-emerald-700 underline">Retour au tuteur</a>
       </main>
@@ -66,7 +66,7 @@ export default async function Page({
   });
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
+    <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <a href="/eleve/tuteur" className="text-sm text-slate-600 underline">← Retour au tuteur</a>
         <ImpressionAuto />

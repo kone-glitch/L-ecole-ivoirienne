@@ -73,13 +73,26 @@ export async function retirerAbonnement(formData: FormData) {
   const admin = createAdminClient();
   const maintenant = new Date().toISOString();
 
-  const { error: erreurFutures } = await admin.from("subscriptions").delete().eq("parent_id", userId).gt("starts_at", maintenant);
-  const { error: erreurActives } = await admin
+  const { data: cible } = await admin.from("profiles").select("role").eq("id", userId).maybeSingle();
+  if (!cible) retour("Compte introuvable.");
+
+  let futures = admin.from("subscriptions").delete().gt("starts_at", maintenant);
+  let actives = admin
     .from("subscriptions")
     .update({ ends_at: maintenant })
-    .eq("parent_id", userId)
     .lte("starts_at", maintenant)
     .gt("ends_at", maintenant);
+  if (cible.role === "student") {
+    const filtre = `parent_id.eq.${userId},student_id.eq.${userId}`;
+    futures = futures.or(filtre);
+    actives = actives.or(filtre);
+  } else {
+    futures = futures.eq("parent_id", userId).is("student_id", null);
+    actives = actives.eq("parent_id", userId).is("student_id", null);
+  }
+
+  const { error: erreurFutures } = await futures;
+  const { error: erreurActives } = await actives;
   if (erreurFutures || erreurActives) retour("Impossible de retirer cet abonnement.");
 
   await logAdminAction({

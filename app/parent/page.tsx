@@ -4,11 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "../BandeauAbonnement";
 import AvisDashboardSummary from "../AvisDashboardSummary";
-import { ajouterEnfant, lierEnfant } from "./actions";
+import { ajouterEnfant, lierEnfant, reinitialiserMotDePasseEnfant } from "./actions";
+import { lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
+import { ArrowRight, Clock3, CreditCard, KeyRound, Link2, MessageSquare, School, UserRoundPlus, Users } from "lucide-react";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const date = (d: string) =>
-  new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 const heure = (d: string) =>
   new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -17,9 +19,10 @@ const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 p
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; ok?: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string; plan?: string }>;
 }) {
-  const { erreur, ok } = await searchParams;
+  const { erreur, ok, plan } = await searchParams;
+  const planId = lireIdForfait(plan);
   const supabase = await createClient();
   const {
     data: { user },
@@ -61,65 +64,135 @@ export default async function Page({
         .limit(100)
     : { data: [] };
 
-  const etat = await etatAbonnement(user.id);
+  const etatsEnfants = await Promise.all(
+    (enfants ?? []).map(async (enfant) => [enfant.id, await etatAbonnement(enfant.id)] as const),
+  );
+  const offreDe = new Map(etatsEnfants);
   const nomNiveau = (id: number | null) => niveaux?.find((n) => n.id === id)?.name ?? "Niveau non défini";
   const prenom = (moi?.full_name ?? "").split(" ")[0];
 
   return (
-    <main className="mx-auto max-w-5xl">
+    <main className="parent-dashboard mx-auto max-w-5xl">
       <AvisDashboardSummary />
       <BandeauAbonnement userId={user.id} role="parent" />
-      {erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
-      {ok ? <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{ok}</p> : null}
+      {erreur ? <p role="alert" className="parent-notice parent-notice-error">{erreur}</p> : null}
+      {ok ? <p role="status" className="parent-notice parent-notice-success">{ok}</p> : null}
+      {planId ? (
+        <p role="status" className="parent-notice parent-notice-success">
+          Le forfait choisi est conservé. Après avoir ajouté ou lié un enfant, {" "}
+          <Link href={`/parent/offres?plan=${planId}`} className="font-bold underline">reprends ici pour le lui attribuer</Link>.
+        </p>
+      ) : null}
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="parent-welcome mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-extrabold leading-tight">Bonjour {prenom}</h1>
+          <span className="parent-eyebrow">ESPACE PARENT</span>
+          <h1 className="font-display text-3xl font-extrabold leading-tight">Bonjour {prenom || "et bienvenue"}</h1>
           <p className="mt-1 text-slate-700">
-            Offre actuelle : <strong>{NOMS[etat.offre]}</strong>
-            {etat.fin && etat.etat !== "gratuit" && etat.etat !== "expire" ? ` · jusqu'au ${date(etat.fin)}` : ""}
+            Les abonnements sont gérés séparément pour chaque enfant lié.
           </p>
         </div>
-        <Link href="/parent/offres" className="btn btn-orange">Voir les offres</Link>
+        <Link href={planId ? `/parent/offres?plan=${planId}` : enfants?.[0] ? `/parent/offres?enfant=${encodeURIComponent(enfants[0].id)}` : "/parent/offres"} className="parent-button parent-button-accent">
+          <CreditCard size={17} aria-hidden="true" /> Voir les offres
+        </Link>
       </div>
 
-      <h2 className="mb-3 font-display text-xl font-bold leading-tight">Mes enfants</h2>
+      <header className="parent-section-heading" aria-labelledby="parent-children-title">
+        <div>
+          <span className="parent-eyebrow">SUIVI FAMILIAL</span>
+          <h2 id="parent-children-title">Mes enfants</h2>
+          <p>Consulte leur activité récente et retrouve leurs conversations.</p>
+        </div>
+        <span className="parent-count" aria-label={`${enfants?.length ?? 0} enfant${(enfants?.length ?? 0) === 1 ? "" : "s"}`}>
+          <Users size={16} aria-hidden="true" /> {enfants?.length ?? 0}
+        </span>
+      </header>
       {enfants && enfants.length > 0 ? (
-        <div className="mb-8 grid gap-4 sm:grid-cols-2">
+        <div className="parent-children-grid mb-8 grid gap-4 sm:grid-cols-2">
           {enfants.map((e) => {
-            const questions = (usage ?? []).find((u) => u.student_id === e.id)?.ai_questions ?? 0;
+            const echanges = (usage ?? []).find((u) => u.student_id === e.id)?.ai_questions ?? 0;
             const derniere = (convs ?? []).find((c) => c.student_id === e.id)?.created_at;
+            const abonnement = offreDe.get(e.id);
+            const detailAbonnement = abonnement?.etat === "expire" && abonnement.fin
+              ? `Gratuit · dernier abonnement terminé le ${date(abonnement.fin)}`
+              : abonnement?.fin && abonnement.etat !== "gratuit"
+                ? `${NOMS[abonnement.offre]} · jusqu'au ${date(abonnement.fin)}`
+                : NOMS[abonnement?.offre ?? "gratuit"];
             return (
-              <section key={e.id} className="verre p-5">
-                <h3 className="font-display text-lg font-bold leading-tight">{e.full_name}</h3>
-                <p className="text-sm text-slate-700">{nomNiveau(e.level_id)}</p>
-                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <section key={e.id} className="parent-child-card verre p-5">
+                <header className="parent-child-heading">
+                  <span className="parent-child-avatar" aria-hidden="true">
+                    {(e.full_name || "É").slice(0, 1).toLocaleUpperCase("fr-FR")}
+                  </span>
                   <div>
-                    <dt className="text-slate-600">Questions aujourd'hui</dt>
-                    <dd className="text-xl font-bold">{questions}</dd>
+                    <h3 className="font-display text-lg font-bold leading-tight">{e.full_name}</h3>
+                    <p className="parent-child-level"><School size={14} aria-hidden="true" /> {nomNiveau(e.level_id)}</p>
                   </div>
-                  <div>
-                    <dt className="text-slate-600">Dernière activité</dt>
-                    <dd className="font-bold">{derniere ? heure(derniere) : "Aucune"}</dd>
+                </header>
+                <dl className="parent-child-metrics mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div className="parent-child-metric">
+                    <dt><MessageSquare size={14} aria-hidden="true" /> Échanges au tuteur</dt>
+                    <dd>{messagesEstimesPourEchanges(echanges)}</dd>
+                    <small>estimés aujourd’hui</small>
+                  </div>
+                  <div className="parent-child-metric">
+                    <dt><Clock3 size={14} aria-hidden="true" /> Dernière activité</dt>
+                    <dd>{derniere ? heure(derniere) : "Aucune"}</dd>
                   </div>
                 </dl>
-                <Link href="/parent/historique" className="mt-3 inline-block text-sm font-bold text-vert-ci underline">
-                  Voir l'historique
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/70 p-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Abonnement de {e.full_name}</p>
+                    <p className="font-extrabold text-slate-800">{detailAbonnement}</p>
+                  </div>
+                  <Link href={`/parent/offres?enfant=${encodeURIComponent(e.id)}`} className="parent-child-link">
+                    Voir les offres <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+                <Link href="/parent/historique" className="parent-child-link">
+                  Voir l’historique <ArrowRight size={16} aria-hidden="true" />
                 </Link>
+                <details className="parent-child-reset">
+                  <summary><KeyRound size={15} aria-hidden="true" /> Mot de passe oublié ?</summary>
+                  <form action={reinitialiserMotDePasseEnfant} className="parent-child-reset-form">
+                    <input type="hidden" name="student_id" value={e.id} />
+                    <label>
+                      Nouveau mot de passe
+                      <input name="password" type="password" required minLength={6} maxLength={72} autoComplete="new-password" />
+                    </label>
+                    <label>
+                      Confirmer le mot de passe
+                      <input name="confirmation" type="password" required minLength={6} maxLength={72} autoComplete="new-password" />
+                    </label>
+                    <button type="submit" className="parent-button parent-button-primary">Définir le mot de passe</button>
+                    <small>Transmets le nouveau mot de passe directement à ton enfant.</small>
+                  </form>
+                </details>
               </section>
             );
           })}
         </div>
       ) : (
-        <p className="mb-8 rounded-xl bg-white/60 p-4 text-slate-700">
-          Aucun enfant pour l'instant. Ajoute son compte ci-dessous, ou lie un compte déjà créé avec son code famille.
-        </p>
+        <div className="parent-empty-state mb-8">
+          <span><Users size={22} aria-hidden="true" /></span>
+          <div>
+            <h3>Aucun enfant pour le moment</h3>
+            <p>Ajoute un compte ou lie celui de ton enfant avec son code famille.</p>
+          </div>
+        </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className="verre-fort p-5">
-          <h2 className="font-display text-lg font-bold leading-tight">Ajouter un enfant</h2>
+      <div className="parent-action-grid grid gap-4 md:grid-cols-2">
+        <section className="parent-form-card verre-fort p-5">
+          <header className="parent-form-heading">
+            <span className="parent-form-icon"><UserRoundPlus size={18} aria-hidden="true" /></span>
+            <div>
+              <h2>Ajouter un enfant</h2>
+              <p>Crée un compte élève lié à ton espace parent.</p>
+            </div>
+          </header>
           <form action={ajouterEnfant} className="mt-3 flex flex-col gap-3">
+            {planId ? <input type="hidden" name="plan_id" value={planId} /> : null}
             <label className="block text-sm font-bold">
               Nom de l'enfant
               <input name="full_name" required className={CHAMP} />
@@ -141,24 +214,32 @@ export default async function Page({
               Mot de passe de l'enfant
               <input name="password" type="password" required className={CHAMP} />
             </label>
-            <button className="btn btn-primaire w-full">Créer le compte</button>
+            <button type="submit" className="parent-button parent-button-primary w-full">
+              <UserRoundPlus size={17} aria-hidden="true" /> Créer le compte
+            </button>
           </form>
         </section>
 
-        <section className="verre-fort h-fit p-5">
-          <h2 className="font-display text-lg font-bold leading-tight">Lier un enfant déjà inscrit</h2>
-          <p className="mt-1 text-sm text-slate-700">
-            Ton enfant s'est inscrit seul ? Demande-lui son code famille, affiché sur son espace.
-          </p>
-          <form action={lierEnfant} className="mt-3 flex gap-2">
+        <section className="parent-form-card parent-link-card verre-fort h-fit p-5">
+          <header className="parent-form-heading">
+            <span className="parent-form-icon"><Link2 size={18} aria-hidden="true" /></span>
+            <div>
+              <h2>Lier un enfant déjà inscrit</h2>
+              <p>Demande-lui le code famille affiché sur son espace élève.</p>
+            </div>
+          </header>
+          <form action={lierEnfant} className="parent-code-form">
+            {planId ? <input type="hidden" name="plan_id" value={planId} /> : null}
             <input
               name="code"
               required
               maxLength={6}
               placeholder="Code (6 caractères)"
-              className="w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 uppercase"
+              className="parent-code-input w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 uppercase"
             />
-            <button className="btn btn-primaire shrink-0">Lier</button>
+            <button type="submit" className="parent-button parent-button-primary shrink-0">
+              <Link2 size={16} aria-hidden="true" /> Lier
+            </button>
           </form>
         </section>
       </div>

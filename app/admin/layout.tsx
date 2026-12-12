@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Home, ShieldCheck, LogOut } from "lucide-react";
+import { Home, House, ShieldCheck, LogOut } from "lucide-react";
 import { getAdminContext } from "@/lib/admin-access";
 import { seDeconnecter } from "../actions";
 import NavAdmin from "./NavAdmin";
@@ -16,6 +16,10 @@ export default async function AdminLayout({
   return (
     <div className="admin-shell">
       <NavAdmin permissions={acces.permissions} isPrincipal={acces.isPrincipal}>
+        <Link href="/" className="admin-footer-link" title="Accueil du site">
+          <House size={18} aria-hidden="true" />
+          <span className="admin-nav-label">Accueil du site</span>
+        </Link>
         <Link href="/parent" className="admin-footer-link" title="Mon espace">
           <Home size={18} aria-hidden="true" />
           <span className="admin-nav-label">Mon espace</span>

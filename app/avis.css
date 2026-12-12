@@ -11,8 +11,8 @@
   padding: 0.75rem 1.05rem;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
-  color: #fff;
-  background: #101d35;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
   box-shadow: 0 12px 32px rgba(16, 29, 53, 0.24);
   font-weight: 800;
   cursor: pointer;
@@ -24,7 +24,7 @@
 }
 
 .avis-floating-button:hover {
-  background: #182b4b;
+  background: var(--theme-primary-strong);
   box-shadow: 0 16px 38px rgba(16, 29, 53, 0.3);
   transform: translateY(-2px);
 }
@@ -48,8 +48,8 @@
   overflow-y: auto;
   padding: clamp(1.15rem, 4vw, 1.75rem);
   border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 1.4rem;
-  background: #fff;
+  border-radius: var(--theme-radius-card);
+  background: var(--theme-surface);
   box-shadow: 0 28px 90px rgba(11, 21, 40, 0.3);
   animation: avis-rise-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
@@ -64,7 +64,7 @@
 
 .avis-eyebrow {
   margin: 0 0 0.4rem;
-  color: #2563eb;
+  color: var(--theme-accent);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -72,7 +72,7 @@
 
 .avis-dialog-header h2 {
   margin: 0;
-  color: #172033;
+  color: var(--theme-text);
   font-size: clamp(1.3rem, 4vw, 1.65rem);
   font-weight: 800;
   line-height: 1.2;
@@ -80,7 +80,7 @@
 
 .avis-dialog-header p:last-child {
   margin: 0.55rem 0 0;
-  color: #718096;
+  color: var(--theme-muted);
   font-size: 0.84rem;
 }
 
@@ -90,10 +90,10 @@
   height: 2.5rem;
   flex: 0 0 2.5rem;
   place-items: center;
-  border: 1px solid #e8edf5;
+  border: 1px solid var(--theme-border);
   border-radius: 0.8rem;
-  color: #58657a;
-  background: #f7f9fc;
+  color: var(--theme-muted);
+  background: var(--theme-surface-alt);
   cursor: pointer;
 }
 
@@ -113,7 +113,7 @@
 .avis-field > span {
   display: block;
   margin-bottom: 0.4rem;
-  color: #344055;
+  color: var(--theme-text);
   font-size: 0.82rem;
   font-weight: 750;
 }
@@ -131,14 +131,14 @@
   border: 1px solid transparent;
   border-radius: 0.75rem;
   color: #cbd5e1;
-  background: #f7f9fc;
+  background: var(--theme-surface-alt);
   cursor: pointer;
   transition: color 140ms ease, background-color 140ms ease, transform 140ms ease;
 }
 
 .avis-star-button.is-selected {
   color: #d4a017;
-  background: #fff8df;
+  background: color-mix(in srgb, #d4a017 18%, var(--theme-surface));
 }
 
 .avis-star-button:hover {
@@ -155,11 +155,11 @@
 .avis-field input,
 .avis-field textarea {
   width: 100%;
-  border: 1px solid #dce3ee;
-  border-radius: 0.8rem;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-control);
   padding: 0.75rem 0.85rem;
-  color: #172033;
-  background: #fff;
+  color: var(--theme-text);
+  background: var(--theme-surface);
   font: inherit;
   font-size: 0.88rem;
 }
@@ -171,13 +171,13 @@
 
 .avis-field input:focus,
 .avis-field textarea:focus {
-  border-color: #6b9af8;
+  border-color: var(--theme-accent);
   outline: none;
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.11);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-accent) 12%, transparent);
 }
 
 .avis-field small {
-  color: #8993a5;
+  color: var(--theme-muted);
   font-size: 0.7rem;
   font-weight: 500;
 }
@@ -222,7 +222,7 @@
 .avis-form-footer p {
   max-width: 15rem;
   margin: 0;
-  color: #8993a5;
+  color: var(--theme-muted);
   font-size: 0.72rem;
 }
 
@@ -231,8 +231,8 @@
   padding: 0.7rem 1rem;
   border: 0;
   border-radius: 0.8rem;
-  color: #fff;
-  background: #101d35;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
   font: inherit;
   font-size: 0.83rem;
   font-weight: 800;
@@ -241,7 +241,7 @@
 }
 
 .avis-submit-button:hover:not(:disabled) {
-  background: #2563eb;
+  background: var(--theme-accent);
   transform: translateY(-1px);
 }
 
@@ -262,20 +262,20 @@
   margin: 0 auto 0.8rem;
   place-items: center;
   border-radius: 1rem;
-  color: #147a51;
-  background: #e9f6ef;
+  color: var(--theme-primary);
+  background: var(--theme-accent-soft);
 }
 
 .avis-success h3 {
   margin: 0;
-  color: #172033;
+  color: var(--theme-text);
   font-size: 1.2rem;
   font-weight: 800;
 }
 
 .avis-success p {
   margin: 0.4rem 0 1.1rem;
-  color: #718096;
+  color: var(--theme-muted);
 }
 
 @keyframes avis-fade-in {

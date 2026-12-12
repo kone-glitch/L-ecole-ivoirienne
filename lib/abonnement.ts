@@ -17,16 +17,27 @@ export async function etatAbonnement(userId: string): Promise<EtatAbonnement> {
   const admin = createAdminClient();
   const { data: profil } = await admin
     .from("profiles")
-    .select("parent_id")
+    .select("parent_id, role")
     .eq("id", userId)
     .single();
-  const ids = [userId, profil?.parent_id].filter((x): x is string => Boolean(x));
 
-  const { data } = await admin
+  let requete = admin
     .from("subscriptions")
     .select("tier, starts_at, ends_at")
-    .in("parent_id", ids)
     .eq("status", "active");
+  if (profil?.role === "student") {
+    const clauses = [`parent_id.eq.${userId}`, `student_id.eq.${userId}`];
+    if (profil.parent_id) {
+      clauses.push(`and(parent_id.eq.${profil.parent_id},student_id.is.null)`);
+    }
+    requete = requete.or(clauses.join(","));
+  } else {
+    // Les nouvelles offres achetées pour un enfant ne deviennent pas une offre
+    // partagée pour tous les autres comptes de la famille.
+    requete = requete.eq("parent_id", userId).is("student_id", null);
+  }
+
+  const { data } = await requete;
   const lignes = data ?? [];
   const maintenant = Date.now();
   const t = (d: string) => new Date(d).getTime();

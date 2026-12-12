@@ -29,7 +29,7 @@ export default async function Page({
 
   if (!contenu) {
     return (
-      <main className="mx-auto max-w-2xl px-6 py-10">
+      <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
         <p className="mb-4 text-slate-700">
           Ce contenu est introuvable ou n'est pas inclus dans ton offre.
         </p>
@@ -51,12 +51,12 @@ export default async function Page({
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-10">
+    <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
       <a href="/eleve" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</a>
       <h1 className="mb-1 mt-4 text-2xl font-bold">{contenu.title}</h1>
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 
-      <div className="mb-6 flex flex-wrap gap-3 print:hidden">
+      <div className="student-course-actions mb-6 flex flex-wrap gap-3 print:hidden">
         {peutTelecharger ? (
           <>
             {contenu.body && (
@@ -81,7 +81,7 @@ export default async function Page({
       {contenu.body ? (
         <>
           <article
-            className={`whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:border-0 print:p-0 ${peutTelecharger ? "" : "print:hidden"}`}
+            className={`student-document-card whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:border-0 print:p-0 ${peutTelecharger ? "" : "print:hidden"}`}
           >
             {contenu.body}
           </article>

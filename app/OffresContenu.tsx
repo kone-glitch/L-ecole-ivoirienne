@@ -4,6 +4,7 @@ import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
+import { lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -24,10 +25,12 @@ type Limites = {
 
 function decrire(l: Limites, role: "parent" | "eleve"): string[] {
   const lignes = [
-    `${l.ai_questions_per_day} question${l.ai_questions_per_day > 1 ? "s" : ""} au tuteur IA par jour`,
+    `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
     l.quizzes_per_day == null ? "Quiz illimités" : `${l.quizzes_per_day} quiz par jour`,
   ];
-  if (role === "parent") lignes.push(`${l.max_children} enfant${l.max_children > 1 ? "s" : ""} maximum`);
+  if (role === "parent") {
+    lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);
+  }
   lignes.push(
     l.can_download ? "Téléchargement des cours et des réponses du tuteur" : "Pas de téléchargement"
   );
@@ -42,18 +45,36 @@ export default async function OffresContenu({
   role,
   erreur,
   info,
+  enfant,
+  plan,
+  quotaAtteint = false,
+  embedded = false,
 }: {
   userId: string;
   role: "parent" | "eleve";
   erreur?: string;
   info?: string;
+  enfant?: string;
+  plan?: string;
+  quotaAtteint?: boolean;
+  embedded?: boolean;
 }) {
   const parent = role === "parent";
   const retour = parent ? "/parent/offres" : "/eleve/offres";
   const accueil = parent ? "/parent" : "/eleve";
+  const planInitial = parent ? lireIdForfait(plan) : null;
   const supabase = await createClient();
-
-  const etat = await etatAbonnement(userId);
+  const { data: enfants } = parent
+    ? await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("parent_id", userId)
+        .eq("role", "student")
+        .order("full_name")
+    : { data: null };
+  const enfantChoisi = enfants?.find((e) => e.id === enfant) ?? (enfant || planInitial ? null : enfants?.[0]) ?? null;
+  const beneficiaireId = parent ? enfantChoisi?.id : userId;
+  const etat = await etatAbonnement(beneficiaireId ?? userId);
   const { data: limites } = await supabase.from("tier_limits").select("*");
   const parOffre = (limites ?? []) as Limites[];
   const { data: plans } = await supabase
@@ -72,20 +93,87 @@ export default async function OffresContenu({
     const p = plans?.find((x) => x.id === id);
     return p ? `${NOMS[p.tier]} · ${PERIODES[p.period] ?? p.period}` : "Offre";
   };
+  const forfaitInitial = planInitial ? plans?.find((p) => p.id === planInitial) : null;
+  const Wrapper = embedded ? "section" : "main";
+  const Heading = embedded ? "h2" : "h1";
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{parent ? "Offres et abonnement" : "Mon abonnement"}</h1>
-        <Link href={accueil} className="text-sm text-slate-600 underline">← Mon espace</Link>
+    <Wrapper className={`${parent ? "parent-offers-page " : "student-offers-page "}mx-auto max-w-4xl px-6 py-10`}>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Heading className="text-2xl font-bold">
+          {quotaAtteint ? "Choisir un abonnement" : parent ? "Offres et abonnement" : "Mon abonnement"}
+        </Heading>
+        {!embedded ? (
+          <Link
+            href={quotaAtteint && !parent ? "/eleve/historique" : accueil}
+            className={parent ? "parent-button parent-button-secondary" : "text-sm text-slate-600 underline"}
+          >
+            {quotaAtteint && !parent ? "← Mes conversations" : parent ? "← Retour à l’espace parent" : "← Mon espace"}
+          </Link>
+        ) : null}
       </header>
 
-      <BandeauAbonnement userId={userId} role={role} /><BandeauPaiement />
+      <BandeauAbonnement userId={beneficiaireId ?? userId} role={role} /><BandeauPaiement />
+      {parent ? (
+        <section className="mb-6 rounded-xl border bg-white p-4" aria-labelledby="parent-offer-child-title">
+          <h2 id="parent-offer-child-title" className="mb-3 text-sm font-bold text-slate-700">Choisir l’enfant concerné</h2>
+          {enfants?.length ? (
+            <div className="flex flex-wrap gap-2">
+              {enfants.map((e) => (
+                <Link
+                  key={e.id}
+                  href={`${retour}?enfant=${encodeURIComponent(e.id)}${planInitial ? `&plan=${planInitial}` : ""}`}
+                  aria-current={e.id === enfantChoisi?.id ? "page" : undefined}
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold ${e.id === enfantChoisi?.id ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 text-slate-700 hover:border-emerald-500"}`}
+                >
+                  {e.full_name}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-600">
+              Lie d’abord un compte élève à ton espace parent pour lui choisir une offre. {" "}
+              <Link href={planInitial ? `/parent?plan=${planInitial}` : "/parent"} className="font-semibold text-emerald-700 underline">Gérer les enfants</Link>
+            </p>
+          )}
+        </section>
+      ) : null}
+      {parent && planInitial ? (
+        forfaitInitial ? enfantChoisi ? (
+          <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <p className="text-sm text-emerald-950">
+              Forfait sélectionné : <strong>{nomPlan(forfaitInitial.id)}</strong> pour <strong>{enfantChoisi.full_name}</strong>.
+            </p>
+            <form action={commander}>
+              <input type="hidden" name="plan_id" value={forfaitInitial.id} />
+              <input type="hidden" name="student_id" value={enfantChoisi.id} />
+              <input type="hidden" name="retour" value={retour} />
+              <button className="parent-button parent-button-primary">Continuer avec ce forfait</button>
+            </form>
+          </section>
+        ) : (
+          <p className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            Forfait sélectionné : <strong>{nomPlan(planInitial)}</strong>. Choisis d’abord l’enfant qui le recevra.
+          </p>
+        ) : (
+          <p role="alert" className="mb-6 rounded-xl bg-red-50 p-4 text-sm text-red-800">
+            Ce forfait n’est plus disponible. Choisis une offre active ci-dessous.
+          </p>
+        )
+      ) : null}
+      {quotaAtteint ? (
+        <div className="mb-6 rounded-xl border border-orange-300 bg-orange-50 p-4 text-orange-950" role="status">
+          <p className="font-bold">Ton quota quotidien du tuteur est atteint.</p>
+          <p className="mt-1 text-sm">Choisis une formule ci-dessous pour continuer, ou reviens quand ton quota sera renouvelé.</p>
+        </div>
+      ) : null}
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {info && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{info}</p>}
 
       <div className="mb-8 rounded-lg border bg-white p-4">
-        <p className="text-sm text-slate-600">{parent ? "Votre offre actuelle" : "Ton offre actuelle"}</p>
+        <p className="text-sm text-slate-600">
+          {parent ? `Offre actuelle de ${enfantChoisi?.full_name ?? "l’enfant sélectionné"}` : "Ton offre actuelle"}
+        </p>
         <p className="text-xl font-bold">{NOMS[etat.offre]}</p>
         {etat.etat === "gratuit" && (
           <p className="text-sm text-slate-600">Aucun abonnement payant en cours.</p>
@@ -120,8 +208,12 @@ export default async function OffresContenu({
                     <form key={p.id} action={commander} className="flex items-center justify-between gap-2 rounded border p-2 text-sm">
                       <input type="hidden" name="plan_id" value={p.id} />
                       <input type="hidden" name="retour" value={retour} />
+                      {parent && beneficiaireId ? <input type="hidden" name="student_id" value={beneficiaireId} /> : null}
                       <span>{PERIODES[p.period] ?? p.period} : <strong>{prix(p.price_xof)}</strong></span>
-                      <button className={"btn min-w-24 justify-center " + (tier === "standard" ? "btn-standard" : "btn-premium")}>
+                      <button
+                        disabled={parent && !beneficiaireId}
+                        className={"btn min-w-24 justify-center " + (tier === "standard" ? "btn-standard" : "btn-premium")}
+                      >
                         Payer
                       </button>
                     </form>
@@ -136,8 +228,10 @@ export default async function OffresContenu({
       <p className="mt-6 text-xs text-slate-500">
         Paiement par Wave, Orange Money, MTN ou Moov, avec ton numéro ou celui d'un proche.
         {parent
-          ? " L'abonnement s'applique à tous vos enfants, dans la limite de l'offre."
-          : " Si tu es lié à un parent, tu profites aussi de son abonnement : c'est la meilleure offre qui compte."}
+          ? enfantChoisi
+            ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`
+            : " Choisis un enfant lié pour continuer."
+          : " Une offre achetée par ton parent est attribuée à un enfant précis. Si une offre a été choisie pour toi, elle apparaît ici."}
       </p>
 
       {!parent && paiements && paiements.length > 0 && (
@@ -161,7 +255,7 @@ export default async function OffresContenu({
           </ul>
         </section>
       )}
-    </main>
+    </Wrapper>
   );
 }
 

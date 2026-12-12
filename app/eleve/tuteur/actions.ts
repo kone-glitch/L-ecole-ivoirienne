@@ -10,6 +10,10 @@ function retour(c: string | null, message: string): never {
   redirect(`${base}erreur=${encodeURIComponent(message)}`);
 }
 
+function retourQuota(): never {
+  redirect("/eleve/offres?quota=atteint");
+}
+
 export async function poserQuestion(formData: FormData) {
   const question = String(formData.get("question") ?? "").trim().slice(0, 600);
   let conversationId: string | null = String(formData.get("c") ?? "") || null;
@@ -41,8 +45,7 @@ export async function poserQuestion(formData: FormData) {
   // Limite de questions selon l'offre
   const admin = createAdminClient();
   const { data: statut } = await admin.rpc("consume_ai_question", { p_student: user.id });
-  if (statut === "limit")
-    retour(conversationId, "Tu as atteint ta limite de questions pour aujourd'hui. Reviens demain ou passe à une offre supérieure.");
+  if (statut === "limit") retourQuota();
   if (statut === "global_limit")
     retour(conversationId, "Le tuteur est très sollicité aujourd'hui. Réessaie plus tard.");
   if (statut !== "ok") retour(conversationId, "Le tuteur est indisponible pour le moment.");
