@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ajouterFiche, basculerFiche, supprimerFiche } from "./actions";
@@ -9,8 +8,14 @@ const GENRES: Record<string, string> = {
   formule: "Formule",
   exercice: "Exercice corrigé",
   erreurs: "Erreurs fréquentes",
-  programme: "Extrait du programme officiel",
+  programme: "Programme / repères",
   consignes: "Consignes pour la classe",
+};
+
+const OFFRES: Record<string, string> = {
+  gratuit: "Gratuit",
+  standard: "Standard",
+  premium: "Premium",
 };
 
 export default async function Page({
@@ -26,7 +31,7 @@ export default async function Page({
   const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
   const { data: fiches } = await supabase
     .from("ai_knowledge")
-    .select("id, title, kind, chapter, level_id, subject_id, active")
+    .select("id, title, kind, chapter, level_id, subject_id, access_tier, active")
     .order("created_at", { ascending: false });
 
   const nomNiveau = (id: number) => niveaux?.find((n) => n.id === id)?.name ?? "";
@@ -37,9 +42,9 @@ export default async function Page({
       <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Connaissances de l'IA</h1></header>
 
       <p className="mb-6 rounded-lg border bg-white p-4 text-sm text-slate-700">
-        Ces fiches ne sont jamais visibles par les élèves. Le tuteur les consulte en priorité pour
-        répondre selon le programme ivoirien. Écris une fiche par chapitre ou par exercice, et
-        ajoute des mots-clés : les mots que les élèves emploient dans leurs questions.
+        Ces fiches sont réservées au tuteur. Leur offre détermine quels élèves peuvent les utiliser :
+        Gratuit voit les fiches gratuites, Standard voit Gratuit et Standard, et Premium voit les trois.
+        Écris une fiche par chapitre ou exercice et ajoute les mots employés par les élèves.
       </p>
 
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
@@ -65,11 +70,16 @@ export default async function Page({
               <option key={valeur} value={valeur}>{nom}</option>
             ))}
           </select>
+          <select name="access_tier" defaultValue="gratuit" className="rounded border p-3">
+            {Object.entries(OFFRES).map(([valeur, nom]) => (
+              <option key={valeur} value={valeur}>{`Accès : ${nom}`}</option>
+            ))}
+          </select>
           <input name="chapter" placeholder="Chapitre (comme dans le programme)" className="rounded border p-3" />
           <input name="title" placeholder="Titre (ex : Forme canonique d'un trinôme)" required className="rounded border p-3 sm:col-span-2" />
           <input name="keywords" placeholder="Mots-clés séparés par des espaces (ex : trinôme second degré parabole sommet alpha beta)" className="rounded border p-3 sm:col-span-2" />
           <textarea name="body" rows={14} required placeholder="Texte de la fiche : règle, méthode, exemple résolu, erreurs fréquentes, exercice corrigé. 12 000 caractères maximum." className="rounded border p-3 sm:col-span-2" />
-          <input name="source" placeholder="Source / auteur (droits)" className="rounded border p-3 sm:col-span-2" />
+          <input name="source" defaultValue="L’École Ivoirienne" placeholder="Source / auteur (droits)" className="rounded border p-3 sm:col-span-2" />
           <button className="rounded-lg bg-emerald-600 p-3 font-semibold text-white hover:bg-emerald-700 sm:col-span-2">
             Ajouter la fiche
           </button>
@@ -86,6 +96,7 @@ export default async function Page({
                   <p className="font-medium">{f.title}</p>
                   <p className="text-sm text-slate-600">
                     {GENRES[f.kind] ?? f.kind} · {nomNiveau(f.level_id)}
+                    {` · ${OFFRES[f.access_tier] ?? f.access_tier}`}
                     {f.subject_id ? ` · ${nomMatiere(f.subject_id)}` : ""}
                     {f.chapter ? ` · ${f.chapter}` : ""}
                   </p>

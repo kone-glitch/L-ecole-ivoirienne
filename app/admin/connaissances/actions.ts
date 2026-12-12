@@ -7,6 +7,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const GENRES = ["cours", "methode", "formule", "exercice", "erreurs", "programme", "consignes"];
+const OFFRES = ["gratuit", "standard", "premium"] as const;
 
 function retour(message: string, ok = false): never {
   redirect(`/admin/connaissances?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
@@ -21,13 +22,15 @@ export async function ajouterFiche(formData: FormData) {
   const chapitre = String(formData.get("chapter") ?? "").trim() || null;
   const titre = String(formData.get("title") ?? "").trim();
   const genre = String(formData.get("kind") ?? "cours");
+  const offre = String(formData.get("access_tier") ?? "gratuit");
   const motsCles = String(formData.get("keywords") ?? "").trim() || null;
   const texte = String(formData.get("body") ?? "").trim();
-  const source = String(formData.get("source") ?? "").trim() || null;
+  const source = String(formData.get("source") ?? "").trim() || "L’École Ivoirienne";
 
   if (!niveau) retour("Choisissez un niveau ou une série.");
   if (!titre) retour("Le titre est obligatoire.");
   if (!GENRES.includes(genre)) retour("Type de fiche invalide.");
+  if (!OFFRES.includes(offre as (typeof OFFRES)[number])) retour("Niveau d'accès invalide.");
   if (texte.length < 30) retour("Le texte est trop court : écris au moins quelques phrases.");
   if (texte.length > 12000)
     retour("Texte trop long (12 000 caractères maximum). Découpe en plusieurs fiches, une par chapitre.");
@@ -38,6 +41,7 @@ export async function ajouterFiche(formData: FormData) {
     chapter: chapitre,
     title: titre,
     kind: genre,
+    access_tier: offre,
     keywords: motsCles,
     body: texte,
     source,
@@ -47,7 +51,7 @@ export async function ajouterFiche(formData: FormData) {
     actorId: acces.userId,
     action: "ai_knowledge.created",
     resourceType: "ai_knowledge",
-    details: { title: titre, level_id: niveau, kind: genre },
+    details: { title: titre, level_id: niveau, kind: genre, access_tier: offre },
   });
 
   revalidatePath("/admin/connaissances");

@@ -74,6 +74,21 @@ export default async function Page({
       </header>
 
       <BandeauAbonnement userId={user.id} role="eleve" />
+      {offre !== "premium" ? (
+        <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <div>
+            <p className="font-bold">
+              {offre === "standard" ? "Passe à Premium pour débloquer toutes les fiches." : "Débloque les fiches Standard et Premium."}
+            </p>
+            <p className="text-sm text-slate-700">
+              Tu peux souscrire toi-même ou demander à ton parent de choisir une offre pour ton compte. L’accès payant s’active après confirmation du paiement.
+            </p>
+          </div>
+          <Link href="/eleve/offres" className="student-button student-button-primary shrink-0">
+            {offre === "standard" ? "Voir Premium" : "Choisir un abonnement"}
+          </Link>
+        </section>
+      ) : null}
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
       {info ? <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 

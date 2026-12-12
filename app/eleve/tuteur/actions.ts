@@ -103,10 +103,17 @@ export async function poserQuestion(formData: FormData) {
   }));
 
   // Connaissances de l'IA (base réservée), puis cours de la bibliothèque
-  const { data: fiches } = await admin.rpc("search_knowledge", {
+  const { data: offreData } = await admin.rpc("current_tier", { p_user: user.id });
+  const tiersAutorises = ["gratuit", "standard", "premium"] as const;
+  const tier = tiersAutorises.includes(offreData as (typeof tiersAutorises)[number])
+    ? (offreData as (typeof tiersAutorises)[number])
+    : "gratuit";
+
+  const { data: fiches } = await admin.rpc("search_knowledge_for_tier", {
     p_level_id: moi.level_id,
     p_question: question,
     p_limit: 3,
+    p_tier: tier,
   });
   const { data: extraits } = await admin.rpc("search_course_passages", {
     p_level_id: moi.level_id,
