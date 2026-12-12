@@ -158,3 +158,69 @@ export async function lireDemande(id: string): Promise<DemandeJeko> {
   }
   return demande;
 }
+
+export type LienPaiementJeko = {
+  id: string;
+  storeId: string;
+  title: string;
+  amount: { amount: number; currency: string };
+  allowMultiplePayments: boolean;
+  canReceivePayments: boolean;
+  link: string;
+};
+
+// Les liens Jèko ouvrent leur checkout hébergé, qui laisse le payeur choisir
+// un moyen disponible pour le magasin, notamment une carte bancaire.
+export async function creerLienPaiement(p: {
+  montantFcfa: number;
+  titre: string;
+}): Promise<LienPaiementJeko> {
+  if (
+    !Number.isSafeInteger(p.montantFcfa) ||
+    p.montantFcfa < 100 ||
+    p.montantFcfa > Math.floor(Number.MAX_SAFE_INTEGER / 100) ||
+    p.titre.trim().length < 10 ||
+    p.titre.length > 255
+  ) {
+    throw new Error("JEKO_PARAMETRES_INVALIDES");
+  }
+
+  const idMagasin = storeId();
+  const reponse = await appelerJeko(`${BASE}/payment_links`, {
+    method: "POST",
+    headers: entetes(),
+    body: JSON.stringify({
+      storeId: idMagasin,
+      title: p.titre.trim(),
+      amountCents: p.montantFcfa * 100,
+      currency: "XOF",
+      allowMultiplePayments: false,
+    }),
+  });
+  const contenu = await jsonJeko(reponse);
+  const lien = contenu as unknown as LienPaiementJeko;
+
+  if (
+    typeof lien.id !== "string" ||
+    lien.storeId !== idMagasin ||
+    lien.amount?.amount !== p.montantFcfa * 100 ||
+    lien.amount.currency !== "XOF" ||
+    lien.allowMultiplePayments !== false ||
+    lien.canReceivePayments !== true ||
+    typeof lien.link !== "string"
+  ) {
+    throw new Error("JEKO_REPONSE_INVALIDE");
+  }
+
+  let urlPaiement: URL;
+  try {
+    urlPaiement = new URL(lien.link);
+  } catch {
+    throw new Error("JEKO_URL_INVALIDE");
+  }
+  if (urlPaiement.protocol !== "https:" || urlPaiement.hostname !== "pay.jeko.africa") {
+    throw new Error("JEKO_URL_INVALIDE");
+  }
+
+  return lien;
+}

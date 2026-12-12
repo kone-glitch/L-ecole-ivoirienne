@@ -226,7 +226,7 @@ export default async function OffresContenu({
       </div>
 
       <p className="mt-6 text-xs text-slate-500">
-        Paiement par Wave, Orange Money, MTN ou Moov, avec ton numéro ou celui d'un proche.
+        Paiement par Wave, Orange Money, MTN, Moov, Djamo ou carte bancaire via le checkout Jèko. Les moyens disponibles dépendent de l’activation du magasin.
         {parent
           ? enfantChoisi
             ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`

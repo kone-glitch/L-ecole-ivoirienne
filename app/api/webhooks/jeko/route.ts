@@ -10,7 +10,7 @@ type TransactionWebhook = {
   status?: string;
   storeId?: string;
   transactionType?: string;
-  transactionDetails?: { id?: string; reference?: string };
+  transactionDetails?: { id?: string; reference?: string; paymentLinkId?: string };
 };
 
 function reponse(status: number, body: Record<string, unknown>) {
@@ -71,12 +71,16 @@ export async function POST(request: Request) {
   if (typeof montant !== "number" || !Number.isSafeInteger(montant)) {
     return reponse(200, { received: true, ignored: true });
   }
-  if (!details?.id && !reference) return reponse(200, { received: true, ignored: true });
+  if (!details?.id && !details?.paymentLinkId && !reference) {
+    return reponse(200, { received: true, ignored: true });
+  }
 
   try {
     const admin = createAdminClient();
     const { data: resultat, error } = await admin.rpc("process_jeko_payment_webhook", {
-      p_request_id: details?.id ?? null,
+      p_request_id: details?.paymentLinkId
+        ? "lien:" + details.paymentLinkId
+        : details?.id ?? null,
       p_reference: reference,
       p_amount_cents: montant,
       p_currency: transaction.amount?.currency ?? null,

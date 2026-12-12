@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { creerDemande, type MethodeJeko } from "@/lib/jeko";
+import { creerDemande, creerLienPaiement, type MethodeJeko } from "@/lib/jeko";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
 const METHODES: MethodeJeko[] = ["wave", "orange", "mtn", "moov", "djamo"];
@@ -21,7 +21,9 @@ export async function payer(formData: FormData) {
     redirect(`/paiement/choisir?${plan}retour=${encodeURIComponent(retour)}${beneficiaire}&erreur=${encodeURIComponent(message)}`);
   }
 
-  if (!(METHODES as readonly string[]).includes(methode)) echec("Choisis un moyen de paiement.");
+  if (!(METHODES as readonly string[]).includes(methode) && methode !== "carte") {
+    echec("Choisis un moyen de paiement.");
+  }
   if (!planId) echec("Le forfait choisi est invalide.");
 
   const supabase = await createClient();
@@ -94,7 +96,7 @@ export async function payer(formData: FormData) {
     .insert({
       parent_id: user.id,
       student_id: studentId,
-      payment_method: methode,
+      payment_method: methode === "carte" ? null : methode,
       plan_id: plan.id,
       provider: "jeko",
       amount_xof: plan.price_xof,
@@ -106,17 +108,30 @@ export async function payer(formData: FormData) {
 
   let adresse = "";
   try {
-    const demande = await creerDemande({
-      montantFcfa: plan.price_xof,
-      reference: paiement.id,
-      methode: methode as MethodeJeko,
-      urlSucces: `${site}/paiement/retour?p=${paiement.id}`,
-      urlEchec: `${site}/paiement/retour?p=${paiement.id}&echec=1`,
-    });
-    if (!demande.id || !demande.redirectUrl) throw new Error("REPONSE_INCOMPLETE");
+    let referenceJeko: string;
+    let adressePaiement: string;
+    if (methode === "carte") {
+      const lien = await creerLienPaiement({
+        montantFcfa: plan.price_xof,
+        titre: "Abonnement École Ivoirienne",
+      });
+      referenceJeko = "lien:" + lien.id;
+      adressePaiement = lien.link;
+    } else {
+      const demande = await creerDemande({
+        montantFcfa: plan.price_xof,
+        reference: paiement.id,
+        methode: methode as MethodeJeko,
+        urlSucces: `${site}/paiement/retour?p=${paiement.id}`,
+        urlEchec: `${site}/paiement/retour?p=${paiement.id}&echec=1`,
+      });
+      referenceJeko = demande.id;
+      adressePaiement = demande.redirectUrl ?? "";
+    }
+    if (!referenceJeko || !adressePaiement) throw new Error("REPONSE_INCOMPLETE");
     const { data: referenceEnregistree, error: erreurReference } = await admin
       .from("payments")
-      .update({ provider_ref: demande.id })
+      .update({ provider_ref: referenceJeko })
       .eq("id", paiement.id)
       .eq("parent_id", user.id)
       .select("id")
@@ -124,7 +139,7 @@ export async function payer(formData: FormData) {
     if (erreurReference || !referenceEnregistree) {
       throw new Error("PAYMENT_REFERENCE_NOT_SAVED");
     }
-    adresse = demande.redirectUrl;
+    adresse = adressePaiement;
   } catch (e) {
     await admin.rpc("fail_payment", { p_payment: paiement.id });
     const code = e instanceof Error ? e.message : "ERREUR";

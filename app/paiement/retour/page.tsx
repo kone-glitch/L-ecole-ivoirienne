@@ -51,10 +51,14 @@ export default async function Page({
 
   let statut: string = paiement.status;
   let recu = "";
-  let prochainDelai = 60;
+  let prochainDelai = paiement.provider_ref?.startsWith("lien:") ? 10 : 60;
 
   // L'état est relu chez Jèko avec l'identifiant enregistré dans notre base
-  if (statut === "pending" && paiement.provider_ref) {
+  if (
+    statut === "pending" &&
+    paiement.provider_ref &&
+    !paiement.provider_ref.startsWith("lien:")
+  ) {
     try {
       const demande = await lireDemande(paiement.provider_ref);
       recu = demande.status ?? "";

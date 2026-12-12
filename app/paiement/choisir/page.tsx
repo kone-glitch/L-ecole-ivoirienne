@@ -16,7 +16,45 @@ const METHODES = [
   { id: "mtn", nom: "Payer avec MTN Mobile Money", style: "bg-yellow-300 text-slate-950 hover:bg-yellow-400" },
   { id: "moov", nom: "Payer avec Moov Money", style: "bg-blue-700 text-white hover:bg-blue-800" },
   { id: "djamo", nom: "Payer avec Djamo", style: "bg-slate-950 text-white hover:bg-slate-800" },
+  {
+    id: "carte",
+    nom: "Payer par carte bancaire",
+    detail: "Visa · Mastercard · GIM-UEMOA",
+    style: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50",
+  },
 ];
+
+function MarquePaiement({ id }: { id: string }) {
+  if (id === "carte") {
+    return (
+      <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
+        <span className="rounded bg-white px-1.5 py-1 text-xs font-black italic text-blue-800">VISA</span>
+        <span className="flex -space-x-2">
+          <span className="size-5 rounded-full bg-red-500" />
+          <span className="size-5 rounded-full bg-amber-400/90" />
+        </span>
+        <span className="rounded border border-emerald-700 px-1 py-1 text-[9px] font-extrabold leading-none text-emerald-800">GIM</span>
+      </span>
+    );
+  }
+
+  const marques: Record<string, { nom: string; style: string }> = {
+    wave: { nom: "wave", style: "bg-white text-sky-700" },
+    orange: { nom: "OM", style: "bg-white text-orange-600" },
+    mtn: { nom: "MTN", style: "bg-slate-950 text-yellow-300" },
+    moov: { nom: "moov", style: "bg-white text-blue-700" },
+    djamo: { nom: "djamo", style: "bg-white text-slate-950" },
+  };
+  const marque = marques[id] ?? { nom: id, style: "bg-white text-slate-900" };
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-8 min-w-14 shrink-0 items-center justify-center rounded-md px-2 text-xs font-black tracking-tight ${marque.style}`}
+    >
+      {marque.nom}
+    </span>
+  );
+}
 
 export default async function Page({
   searchParams,
@@ -114,6 +152,10 @@ export default async function Page({
         Montant : <strong>{prix(offre.price_xof)}</strong>
       </p>
 
+      <p className="mb-4 text-sm text-slate-600">
+        Pour la carte bancaire, le paiement s’ouvre sur la page sécurisée Jèko. Les moyens affichés dépendent de ceux activés pour le magasin.
+      </p>
+
       <form action={payer} className="flex flex-col gap-3">
         <input type="hidden" name="plan_id" value={offre.id} />
         <input type="hidden" name="retour" value={retourSur} />
@@ -126,7 +168,13 @@ export default async function Page({
             disabled={!paiementConfigure}
             className={`rounded-lg p-4 font-semibold transition-colors ${methode.style}`}
           >
-            {methode.nom}
+            <span className="flex items-center gap-3 text-left">
+              <MarquePaiement id={methode.id} />
+              <span>
+                <span className="block">{methode.nom}</span>
+                {"detail" in methode ? <span className="mt-0.5 block text-xs font-medium opacity-75">{methode.detail}</span> : null}
+              </span>
+            </span>
           </button>
         ))}
       </form>
