@@ -32,6 +32,16 @@ export async function poserQuestion(formData: FormData) {
     .single();
   if (moi?.role !== "student" || !moi.level_id) redirect("/parent");
 
+  if (conversationId) {
+    const { data: conversation } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("id", conversationId)
+      .eq("student_id", user.id)
+      .maybeSingle();
+    if (!conversation) retour(null, "Conversation introuvable.");
+  }
+
   // Salutations : accueil sans appeler l'IA et sans décompter de question
   if (!conversationId && /^(salut|bonjour|bonsoir|coucou|hello|hey|slt|bjr|merci|ok)[\s!.?,]*$/i.test(question)) {
     const suite = conversationId ? `c=${conversationId}&` : "";

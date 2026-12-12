@@ -30,7 +30,8 @@ export async function inscrireEleve(formData: FormData) {
   if (telephone.length < 8) echec("Écris un numéro de téléphone valide.", planId);
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
     echec("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).", planId);
-  if (motDePasse.length < 6) echec("Mot de passe : 6 caractères minimum.", planId);
+  if (motDePasse.length < 8 || motDePasse.length > 72)
+    echec("Mot de passe : entre 8 et 72 caractères.", planId);
   if (!accord) echec("Tu dois avoir 18 ans ou l'accord de tes parents pour t'inscrire.", planId);
 
   const supabase = await createClient();

@@ -42,13 +42,23 @@ export default async function Page({
   const utilisees = usage?.ai_questions ?? 0;
   const quotaAtteint = quota === "atteint" || (limite !== null && utilisees >= limite);
 
-  const { data: messages } = c
-    ? await supabase
+  let messages: { id: string | number; role: string; content: string }[] | null = null;
+  if (c) {
+    const { data: conversation } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("id", c)
+      .eq("student_id", user.id)
+      .maybeSingle();
+    if (conversation) {
+      const resultat = await supabase
         .from("messages")
         .select("id, role, content")
-        .eq("conversation_id", c)
-        .order("created_at")
-    : { data: null };
+        .eq("conversation_id", conversation.id)
+        .order("created_at");
+      messages = resultat.data;
+    }
+  }
 
   return (
     <main className="student-tutor-page mx-auto max-w-3xl">

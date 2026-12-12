@@ -63,7 +63,8 @@ export async function ajouterEnfant(formData: FormData) {
   if (!nom) retour("Le nom de l'enfant est obligatoire.");
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
     retour("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");
-  if (motDePasse.length < 6) retour("Mot de passe : 6 caractères minimum.");
+  if (motDePasse.length < 8 || motDePasse.length > 72)
+    retour("Mot de passe : entre 8 et 72 caractères.");
   if (!niveau) retour("Choisissez un niveau.");
 
   // La capacité de la famille suit sa meilleure offre active, même si celle-ci
@@ -152,7 +153,8 @@ export async function reinitialiserMotDePasseEnfant(formData: FormData) {
   const confirmation = String(formData.get("confirmation") ?? "");
 
   if (!studentId) retour("Compte élève introuvable.");
-  if (motDePasse.length < 6) retour("Le nouveau mot de passe doit contenir au moins 6 caractères.");
+  if (motDePasse.length < 8 || motDePasse.length > 72)
+    retour("Le nouveau mot de passe doit contenir entre 8 et 72 caractères.");
   if (motDePasse.length > 72) retour("Le nouveau mot de passe est trop long.");
   if (motDePasse !== confirmation) retour("Les deux mots de passe ne correspondent pas.");
 

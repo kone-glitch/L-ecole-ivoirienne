@@ -37,12 +37,38 @@ export default async function Page({
   }
 
   // La sécurité de la base ne renvoie que les messages de l'élève (ou de ses enfants pour un parent)
+  const identifiantMessage = (m ?? "").slice(0, 128);
   const { data: message } = await supabase
     .from("messages")
     .select("content, role, created_at, conversation_id")
-    .eq("id", m ?? "")
-    .single();
+    .eq("id", identifiantMessage)
+    .maybeSingle();
   if (!message || message.role !== "assistant") {
+    return (
+      <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
+        <p className="text-slate-700">Réponse introuvable.</p>
+        <a href="/eleve/tuteur" className="mt-4 inline-block text-emerald-700 underline">Retour au tuteur</a>
+      </main>
+    );
+  }
+
+  const { data: conversation } = await supabase
+    .from("conversations")
+    .select("student_id")
+    .eq("id", message.conversation_id)
+    .maybeSingle();
+  let autorise = conversation?.student_id === user.id;
+  if (!autorise && moi?.role === "parent" && conversation?.student_id) {
+    const { data: enfantLie } = await supabase
+      .from("profiles")
+      .select("id")
+      .eq("id", conversation.student_id)
+      .eq("parent_id", user.id)
+      .eq("role", "student")
+      .maybeSingle();
+    autorise = Boolean(enfantLie);
+  }
+  if (!estAdminPrincipal && !autorise) {
     return (
       <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
         <p className="text-slate-700">Réponse introuvable.</p>

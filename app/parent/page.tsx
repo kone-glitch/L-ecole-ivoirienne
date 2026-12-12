@@ -158,11 +158,11 @@ export default async function Page({
                     <input type="hidden" name="student_id" value={e.id} />
                     <label>
                       Nouveau mot de passe
-                      <input name="password" type="password" required minLength={6} maxLength={72} autoComplete="new-password" />
+                      <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
                     </label>
                     <label>
                       Confirmer le mot de passe
-                      <input name="confirmation" type="password" required minLength={6} maxLength={72} autoComplete="new-password" />
+                      <input name="confirmation" type="password" required minLength={8} maxLength={72} autoComplete="new-password" />
                     </label>
                     <button type="submit" className="parent-button parent-button-primary">Définir le mot de passe</button>
                     <small>Transmets le nouveau mot de passe directement à ton enfant.</small>
@@ -212,7 +212,7 @@ export default async function Page({
             </label>
             <label className="block text-sm font-bold">
               Mot de passe de l'enfant
-              <input name="password" type="password" required className={CHAMP} />
+              <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={CHAMP} />
             </label>
             <button type="submit" className="parent-button parent-button-primary w-full">
               <UserRoundPlus size={17} aria-hidden="true" /> Créer le compte

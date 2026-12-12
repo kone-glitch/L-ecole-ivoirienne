@@ -66,8 +66,8 @@ export default async function Page({
           <input name="username" required autoComplete="username" placeholder="ex : kouame.a" className={CHAMP} />
         </label>
         <label className="block text-sm font-bold">
-          Mot de passe (6 caractères minimum)
-          <input name="password" type="password" required minLength={6} autoComplete="new-password" className={CHAMP} />
+          Mot de passe (8 caractères minimum)
+          <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={CHAMP} />
         </label>
         <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-700">
           <input name="accord" type="checkbox" required className="mt-1 h-4 w-4 shrink-0" />
