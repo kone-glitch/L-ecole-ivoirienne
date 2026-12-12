@@ -149,13 +149,15 @@ export async function payer(formData: FormData) {
         ? "Le paiement n'est pas encore configuré."
         : code === "JEKO_API_ACCESS_DISABLED"
           ? "L'accès API Jèko n'est pas activé. Le titulaire doit compléter « Création du compte » dans « Augmenter votre plafond » sur Jèko Business."
-        : code === "PAYMENT_REFERENCE_NOT_SAVED"
-          ? "Le suivi du paiement n’a pas pu être enregistré. Aucun lien de paiement n’a été ouvert."
-          : code.startsWith("JEKO_HTTP_401")
-            ? "Les identifiants du service de paiement sont invalides."
-            : code.startsWith("JEKO_HTTP_403") || code.startsWith("JEKO_HTTP_404") || code.startsWith("JEKO_HTTP_422")
-              ? "Ce moyen de paiement n’est pas disponible pour le magasin."
-              : "Le paiement n'a pas pu démarrer. Vérifie les informations et réessaie."
+          : code === "JEKO_PARTNER_API_DISABLED"
+            ? "Jèko répond que l'API Partner est désactivée (503). Si « Création du compte » est déjà complété, contacte Jèko pour vérifier l'activation technique de ton magasin."
+            : code === "PAYMENT_REFERENCE_NOT_SAVED"
+              ? "Le suivi du paiement n’a pas pu être enregistré. Aucun lien de paiement n’a été ouvert."
+              : code.startsWith("JEKO_HTTP_401")
+                ? "Les identifiants du service de paiement sont invalides."
+                : code.startsWith("JEKO_HTTP_403") || code.startsWith("JEKO_HTTP_404") || code.startsWith("JEKO_HTTP_422")
+                  ? "Ce moyen de paiement n’est pas disponible pour le magasin."
+                  : "Le paiement n'a pas pu démarrer. Vérifie les informations et réessaie."
     );
   }
   redirect(adresse);
