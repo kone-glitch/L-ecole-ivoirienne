@@ -256,6 +256,7 @@ body::before {
     gap: 0.5rem;
     border: 1px solid transparent;
     border-radius: var(--theme-radius-control);
+    min-height: 2.75rem;
     padding: 0.65rem 1.15rem;
     font-weight: 700;
     line-height: 1.2;
@@ -292,6 +293,14 @@ body::before {
   .puce-orange { background: #FFF4E5; color: #8F4400; }
   .puce-rouge { background: #FDECEF; color: #831525; }
   .puce-gris { background: #E8EDF5; color: #36425C; }
+}
+
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Les pages existantes passent en verre sans etre reecrites */

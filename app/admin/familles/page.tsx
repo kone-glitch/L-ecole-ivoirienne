@@ -71,10 +71,10 @@ export default async function Page({
   const orphelins = sansParent.filter(correspond);
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10">
       <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Familles : parents et élèves</h1></header>
 
-      <div className="mb-6 grid grid-cols-3 gap-3 text-center text-sm">
+      <div className="mb-6 grid grid-cols-1 gap-3 text-center text-sm sm:grid-cols-3">
         <div className="rounded-lg border bg-white p-3">
           <p className="text-2xl font-bold">{adultes.length}</p>
           <p className="text-slate-600">Parents et admins</p>
@@ -94,7 +94,7 @@ export default async function Page({
           name="q"
           defaultValue={rech}
           placeholder="Chercher un parent ou un élève (nom ou téléphone)"
-          className="flex-1 rounded border p-3"
+          className="min-w-0 flex-1 rounded border p-3"
         />
         <button className="rounded-lg bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-700">
           Chercher

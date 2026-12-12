@@ -1,6 +1,6 @@
 import "./globals.css";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
 import { Bricolage_Grotesque, Atkinson_Hyperlegible } from "next/font/google";
 import AvisWidget from "./AvisWidget";
@@ -23,6 +23,12 @@ export const metadata: Metadata = {
   title: "École Ivoirienne : réussis ton BEPC et ton BAC",
   description:
     "Cours, exercices, annales corrigées et tuteur IA alignés sur le programme ivoirien.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({

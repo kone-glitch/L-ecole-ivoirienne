@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, CreditCard, History, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
 import { seDeconnecter } from "../actions";
 
@@ -20,8 +20,27 @@ export default function NavEleve({
 }) {
   const chemin = usePathname();
   const [ouvert, setOuvert] = useState(false);
+  const boutonMenu = useRef<HTMLButtonElement>(null);
+  const panneauMenu = useRef<HTMLElement>(null);
 
   useEffect(() => setOuvert(false), [chemin]);
+
+  useEffect(() => {
+    if (!ouvert) return;
+    const overflowPrecedent = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panneauMenu.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const fermerAvecEchap = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOuvert(false);
+      boutonMenu.current?.focus();
+    };
+    window.addEventListener("keydown", fermerAvecEchap);
+    return () => {
+      document.body.style.overflow = overflowPrecedent;
+      window.removeEventListener("keydown", fermerAvecEchap);
+    };
+  }, [ouvert]);
 
   const actif = (href: string) => chemin.startsWith(href);
   const tuteurActif = chemin.startsWith("/eleve/tuteur");
@@ -31,7 +50,9 @@ export default function NavEleve({
       <button
         type="button"
         className="student-menu-toggle"
+        ref={boutonMenu}
         aria-label={ouvert ? "Fermer la navigation" : "Ouvrir la navigation"}
+        aria-controls="student-sidebar"
         aria-expanded={ouvert}
         onClick={() => setOuvert((value) => !value)}
       >
@@ -43,11 +64,19 @@ export default function NavEleve({
           type="button"
           className="student-nav-backdrop"
           aria-label="Fermer la navigation"
-          onClick={() => setOuvert(false)}
+          onClick={() => {
+            setOuvert(false);
+            boutonMenu.current?.focus();
+          }}
         />
       ) : null}
 
-      <aside className={`student-sidebar${ouvert ? " is-open" : ""}`} aria-label="Espace élève">
+      <aside
+        id="student-sidebar"
+        ref={panneauMenu}
+        className={`student-sidebar${ouvert ? " is-open" : ""}`}
+        aria-label="Espace élève"
+      >
         <Link href="/eleve" className="student-brand">
           <Image src="/logo.png" alt="École Ivoirienne" width={160} height={80} priority />
           <span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -50,10 +50,29 @@ export default function NavAdmin({
   const chemin = usePathname();
   const [compacte, setCompacte] = useState(false);
   const [mobileOuvert, setMobileOuvert] = useState(false);
+  const boutonMenu = useRef<HTMLButtonElement>(null);
+  const panneauMenu = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setMobileOuvert(false);
   }, [chemin]);
+
+  useEffect(() => {
+    if (!mobileOuvert) return;
+    const overflowPrecedent = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panneauMenu.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const fermerAvecEchap = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMobileOuvert(false);
+      boutonMenu.current?.focus();
+    };
+    window.addEventListener("keydown", fermerAvecEchap);
+    return () => {
+      document.body.style.overflow = overflowPrecedent;
+      window.removeEventListener("keydown", fermerAvecEchap);
+    };
+  }, [mobileOuvert]);
 
   function estActive(href: string) {
     return href === "/admin" ? chemin === href : chemin.startsWith(href);
@@ -64,7 +83,9 @@ export default function NavAdmin({
       <button
         type="button"
         className="admin-mobile-trigger"
+        ref={boutonMenu}
         aria-label={mobileOuvert ? "Fermer le menu" : "Ouvrir le menu"}
+        aria-controls="admin-sidebar"
         aria-expanded={mobileOuvert}
         onClick={() => setMobileOuvert((ouvert) => !ouvert)}
       >
@@ -76,11 +97,16 @@ export default function NavAdmin({
           type="button"
           className="admin-sidebar-backdrop"
           aria-label="Fermer le menu"
-          onClick={() => setMobileOuvert(false)}
+          onClick={() => {
+            setMobileOuvert(false);
+            boutonMenu.current?.focus();
+          }}
         />
       )}
 
       <aside
+        id="admin-sidebar"
+        ref={panneauMenu}
         className={
           "admin-sidebar" +
           (compacte ? " is-compact" : "") +

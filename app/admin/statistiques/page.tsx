@@ -168,7 +168,29 @@ export default async function Page({
         <Carte titre={`Revenus (${nb} j)`} valeur={fcfa(somme("revenus"))} />
       </div>
 
-      <div className="mb-8 overflow-x-auto rounded-lg border bg-white">
+      <div className="mb-8 space-y-3 md:hidden">
+        {liste.map((j) => (
+          <article key={j.jour} className="rounded-2xl border bg-white p-3 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold">{jourFr(j.jour)}</h3>
+            <dl className="grid grid-cols-2 gap-2">
+              {[
+                ["Visiteurs", nombre(j.visiteurs)],
+                ["Inscriptions", nombre(j.inscriptions)],
+                ["Élèves actifs", nombre(j.eleves_actifs)],
+                ["Messages IA", nombre(messagesEstimesPourEchanges(j.questions_ia))],
+                ["Revenus", fcfa(j.revenus)],
+              ].map(([label, valeur]) => (
+                <div key={label} className="min-w-0 rounded-xl bg-slate-50 p-2.5">
+                  <dt className="text-xs leading-snug text-slate-600">{label}</dt>
+                  <dd className="mt-1 break-words text-sm font-semibold text-slate-900">{valeur}</dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+
+      <div className="mb-8 hidden overflow-x-auto rounded-lg border bg-white md:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b bg-slate-50 text-left text-slate-600">
