@@ -20,8 +20,20 @@ export default function NavEleve({
 }) {
   const chemin = usePathname();
   const [ouvert, setOuvert] = useState(false);
+  const [estMobile, setEstMobile] = useState(false);
   const boutonMenu = useRef<HTMLButtonElement>(null);
   const panneauMenu = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const mettreAJour = () => {
+      setEstMobile(media.matches);
+      if (!media.matches) setOuvert(false);
+    };
+    mettreAJour();
+    media.addEventListener("change", mettreAJour);
+    return () => media.removeEventListener("change", mettreAJour);
+  }, []);
 
   useEffect(() => setOuvert(false), [chemin]);
 
@@ -30,15 +42,33 @@ export default function NavEleve({
     const overflowPrecedent = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     panneauMenu.current?.querySelector<HTMLElement>("a, button")?.focus();
-    const fermerAvecEchap = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOuvert(false);
-      boutonMenu.current?.focus();
+    const gererClavier = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOuvert(false);
+        boutonMenu.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab" || !panneauMenu.current) return;
+      const elements = Array.from(
+        panneauMenu.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.offsetParent !== null);
+      const premier = elements[0];
+      const dernier = elements[elements.length - 1];
+      if (!premier || !dernier) return;
+      if (event.shiftKey && document.activeElement === premier) {
+        event.preventDefault();
+        dernier.focus();
+      } else if (!event.shiftKey && document.activeElement === dernier) {
+        event.preventDefault();
+        premier.focus();
+      }
     };
-    window.addEventListener("keydown", fermerAvecEchap);
+    window.addEventListener("keydown", gererClavier);
     return () => {
       document.body.style.overflow = overflowPrecedent;
-      window.removeEventListener("keydown", fermerAvecEchap);
+      window.removeEventListener("keydown", gererClavier);
     };
   }, [ouvert]);
 
@@ -76,7 +106,20 @@ export default function NavEleve({
         ref={panneauMenu}
         className={`student-sidebar${ouvert ? " is-open" : ""}`}
         aria-label="Espace élève"
+        aria-hidden={estMobile && !ouvert ? true : undefined}
+        inert={estMobile && !ouvert ? true : undefined}
       >
+        <button
+          type="button"
+          className="student-sidebar-close"
+          aria-label="Fermer la navigation"
+          onClick={() => {
+            setOuvert(false);
+            boutonMenu.current?.focus();
+          }}
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
         <Link href="/eleve" className="student-brand">
           <Image src="/logo.png" alt="École Ivoirienne" width={160} height={80} priority />
           <span>

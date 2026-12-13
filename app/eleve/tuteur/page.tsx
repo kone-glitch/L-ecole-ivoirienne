@@ -146,7 +146,11 @@ export default async function Page({
       ) : (
         <form action={poserQuestion} className="student-composer verre-fort sticky bottom-3 flex flex-col gap-3 p-3">
           <input type="hidden" name="c" value={c ?? ""} />
+          <label htmlFor="student-question" className="sr-only">
+            Ta question ou ta réponse à l’exercice
+          </label>
           <textarea
+            id="student-question"
             name="question"
             rows={2}
             maxLength={600}

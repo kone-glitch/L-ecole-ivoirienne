@@ -2,8 +2,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteConfig } from "@/lib/site-config";
-import { avantagesOffre, NOMS_OFFRES, type LimitesOffre } from "@/lib/abonnements-affichage";
+import {
+  avantagesOffre,
+  dureeForfait,
+  NOMS_OFFRES,
+  NOMS_PERIODES,
+  type LimitesOffre,
+} from "@/lib/abonnements-affichage";
 import "./home.css";
+
+type ForfaitAccueil = {
+  id: number;
+  tier: string;
+  period: string;
+  price_xof: number;
+  duration_days: number;
+};
+
+const prix = (montant: number) => new Intl.NumberFormat("fr-FR").format(montant) + " FCFA";
 
 const TYPES_RESSOURCE: Record<string, string> = {
   cours: "Cours",
@@ -21,7 +37,13 @@ export default async function Home() {
     createClient(),
   ]);
 
-  const [{ data: limites }, { data: ressources }, { data: niveaux }, { data: matieres }] = await Promise.all([
+  const [
+    { data: limites },
+    { data: ressources },
+    { data: niveaux },
+    { data: matieres },
+    { data: forfaits },
+  ] = await Promise.all([
     supabase
       .from("tier_limits")
       .select("tier, ai_questions_per_day, quizzes_per_day, max_children, can_download, detailed_ai, full_dashboard"),
@@ -33,8 +55,15 @@ export default async function Home() {
       .limit(6),
     supabase.from("levels").select("id, name").in("exam", ["BEPC", "BAC"]),
     supabase.from("subjects").select("id, name"),
+    supabase
+      .from("plans")
+      .select("id, tier, period, price_xof, duration_days")
+      .in("tier", ["standard", "premium"])
+      .eq("active", true)
+      .order("duration_days", { ascending: true }),
   ]);
   const parOffre = (limites ?? []) as LimitesOffre[];
+  const forfaitsActifs = (forfaits ?? []) as ForfaitAccueil[];
   const nomNiveau = (id: number) => niveaux?.find((niveau) => niveau.id === id)?.name ?? "";
   const nomMatiere = (id: number | null) => matieres?.find((matiere) => matiere.id === id)?.name ?? "";
 
@@ -54,7 +83,7 @@ export default async function Home() {
             <span>L’École Ivoirienne</span>
           </Link>
           <nav className="home-nav" aria-label="Navigation principale">
-            <Link href="/eleve" className="home-nav-link">Accéder aux cours</Link>
+            <Link href="/eleve" className="home-nav-link home-nav-courses">Accéder aux cours</Link>
             <Link href="#home-offers" className="home-nav-link">Découvrir les offres</Link>
             <Link href="/connexion" className="home-nav-login">Connexion</Link>
             <Link href="/inscription-eleve" className="home-button home-button-primary home-nav-cta">
@@ -144,16 +173,22 @@ export default async function Home() {
             <ul className="home-resource-list">
               {ressources.map((ressource) => (
                 <li className="home-resource-row" key={ressource.id}>
-                  <div>
-                    <p className="home-resource-title">{ressource.title}</p>
-                    <p className="home-resource-meta">
-                      {TYPES_RESSOURCE[ressource.type] ?? ressource.type}
-                      {ressource.level_id ? ` · ${nomNiveau(ressource.level_id)}` : ""}
-                      {ressource.subject_id ? ` · ${nomMatiere(ressource.subject_id)}` : ""}
-                      {ressource.exam_year ? ` · ${ressource.exam_year}` : ""}
-                    </p>
-                  </div>
-                  <span className="home-resource-open">Disponible après inscription</span>
+                  <Link
+                    href="/eleve/bibliotheque"
+                    className="home-resource-row-link"
+                    aria-label={`Consulter « ${ressource.title} » dans la bibliothèque`}
+                  >
+                    <div>
+                      <p className="home-resource-title">{ressource.title}</p>
+                      <p className="home-resource-meta">
+                        {TYPES_RESSOURCE[ressource.type] ?? ressource.type}
+                        {ressource.level_id ? ` · ${nomNiveau(ressource.level_id)}` : ""}
+                        {ressource.subject_id ? ` · ${nomMatiere(ressource.subject_id)}` : ""}
+                        {ressource.exam_year ? ` · ${ressource.exam_year}` : ""}
+                      </p>
+                    </div>
+                    <span className="home-resource-open">Ouvrir la bibliothèque <span aria-hidden="true">↗</span></span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -163,11 +198,11 @@ export default async function Home() {
           </section>
         ) : null}
 
-        <section className="home-offers" aria-labelledby="home-offers-title">
+        <section id="home-offers" className="home-offers" aria-labelledby="home-offers-title">
           <div className="home-section-heading home-offers-heading">
             <p className="home-eyebrow">OFFRES</p>
             <h2 id="home-offers-title">{copy.plansTitle}</h2>
-            <p>Les tarifs Standard et Premium sont présentés sur leurs pages dédiées, après le choix de la formule.</p>
+            <p>Compare les avantages, prix et durées des forfaits actifs avant de choisir.</p>
           </div>
           <div className="home-plan-list">
             {[
@@ -195,6 +230,7 @@ export default async function Home() {
             ].map(({ tier, suffixe, description, href, action }, index) => {
               const nom = NOMS_OFFRES[tier] ?? tier;
               const limite = parOffre.find((offre) => offre.tier === tier);
+              const forfaitsTier = forfaitsActifs.filter((forfait) => forfait.tier === tier);
               return (
                 <article className={`home-plan home-plan-${tier}`} key={tier}>
                   <div className="home-plan-main">
@@ -207,6 +243,23 @@ export default async function Home() {
                     </div>
                     <p className="home-plan-description">{description}</p>
                   </div>
+                  {tier === "gratuit" ? (
+                    <p className="home-plan-price-note">0 FCFA · accès gratuit</p>
+                  ) : forfaitsTier.length > 0 ? (
+                    <ul className="home-plan-prices" aria-label={`Prix de l’offre ${nom}`}>
+                      {forfaitsTier.map((forfait) => (
+                        <li key={forfait.id}>
+                          <span>
+                            {NOMS_PERIODES[forfait.period] ?? forfait.period}
+                            <small>{dureeForfait(forfait.duration_days)}</small>
+                          </span>
+                          <strong>{prix(forfait.price_xof)}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="home-plan-price-note">Aucun forfait actif pour le moment.</p>
+                  )}
                   <ul className="home-plan-benefits">
                     {avantagesOffre(limite).map((benefice) => (
                       <li key={benefice}>{benefice}</li>

@@ -97,6 +97,7 @@
 
 .home-button:focus-visible,
 .home-nav a:focus-visible,
+.home-resource-row-link:focus-visible,
 .home-footer a:focus-visible {
   outline: 3px solid var(--brand-secondary, var(--theme-accent));
   outline-offset: 3px;
@@ -287,6 +288,65 @@
   line-height: 1.6;
 }
 
+.home-resources {
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+  border-bottom: 1px solid var(--theme-border);
+}
+
+.home-resource-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-resource-row {
+  overflow: hidden;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-card);
+  background: var(--theme-surface);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.home-resource-row:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 55%, var(--theme-border));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-text) 8%, transparent);
+}
+
+.home-resource-row-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  min-height: 4.6rem;
+  padding: 0.9rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-resource-title {
+  margin: 0;
+  color: var(--theme-text);
+  font-weight: 750;
+  line-height: 1.4;
+}
+
+.home-resource-meta {
+  margin: 0.25rem 0 0;
+  color: var(--theme-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.home-resource-open {
+  color: var(--theme-link);
+  font-size: 0.84rem;
+  font-weight: 750;
+  text-align: right;
+}
+
 .home-offers {
   padding-block: clamp(3rem, 6vw, 5.5rem);
   border-bottom: 1px solid var(--theme-border);
@@ -385,6 +445,54 @@
   color: var(--theme-muted);
   font-size: 0.88rem;
   line-height: 1.5;
+}
+
+.home-plan-price-note {
+  margin: 0.85rem 0 0;
+  color: var(--theme-primary-strong);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.home-plan-prices {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-plan-prices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 0.75rem;
+  color: var(--theme-text);
+  background: color-mix(in srgb, var(--theme-surface-alt) 62%, var(--theme-surface));
+  font-size: 0.83rem;
+}
+
+.home-plan-prices li span {
+  color: var(--theme-muted);
+  font-weight: 700;
+}
+
+.home-plan-prices li small {
+  display: block;
+  margin-top: 0.12rem;
+  color: var(--theme-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.home-plan-prices li strong {
+  color: var(--theme-primary-strong);
+  font-weight: 850;
+  text-align: right;
 }
 
 .home-plan-benefits {
@@ -635,6 +743,35 @@ html[data-theme="bleu-safran"] .home-plan-standard {
 }
 
 @media (max-width: 780px) {
+  .home-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .home-nav {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .home-nav-link,
+  .home-nav-login,
+  .home-nav-cta {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 2.8rem;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.5rem;
+    text-align: center;
+  }
+
+  .home-nav-cta {
+    display: none;
+  }
+
   .home-hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
@@ -702,6 +839,10 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     gap: 0.45rem;
   }
 
+  .home-nav-courses {
+    display: none;
+  }
+
   .home-nav-link,
   .home-nav-login,
   .home-nav-cta {
@@ -717,6 +858,15 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   .home-nav-cta {
     width: 100%;
     min-width: 0;
+  }
+
+  .home-resource-row-link {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .home-resource-open {
+    text-align: left;
   }
 
   .home-actions {

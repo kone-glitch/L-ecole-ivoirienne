@@ -1216,7 +1216,12 @@
   display: none;
 }
 
+.student-sidebar-close {
+  display: none;
+}
+
 .student-menu-toggle:focus-visible,
+.student-sidebar-close:focus-visible,
 .student-nav-link:focus-visible,
 .student-logout:focus-visible,
 .student-resource-open:focus-visible {
@@ -1266,6 +1271,26 @@
     border-radius: 0 var(--theme-radius-card) var(--theme-radius-card) 0;
     transform: translateX(-105%);
     transition: transform 220ms ease;
+  }
+
+  .student-sidebar-close {
+    position: absolute;
+    z-index: 2;
+    top: 0.75rem;
+    right: 0.75rem;
+    display: grid;
+    width: 2.5rem;
+    height: 2.5rem;
+    place-items: center;
+    border: 1px solid color-mix(in srgb, #fff 25%, transparent);
+    border-radius: 0.7rem;
+    color: #fff;
+    background: color-mix(in srgb, #fff 10%, transparent);
+    cursor: pointer;
+  }
+
+  .student-brand {
+    padding-right: 3rem;
   }
 
   .student-sidebar.is-open {
