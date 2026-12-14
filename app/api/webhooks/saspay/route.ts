@@ -14,6 +14,12 @@ function reponse(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status });
 }
 
+// SasPay checks that the configured webhook URL is reachable before saving it.
+// Keep GET side-effect free; payment notifications are handled only by POST.
+export async function GET() {
+  return reponse(200, { ok: true, provider: "saspay" });
+}
+
 export async function POST(request: Request) {
   const mode = modeSasPay();
   if (!mode) return reponse(503, { error: "Webhook SasPay non configuré." });
