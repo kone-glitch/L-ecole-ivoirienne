@@ -247,6 +247,27 @@ export async function lireUrlCheckoutSasPay(sessionId: string, paymentIdAttendu:
   return urlCheckout(session.checkout_url, config.mode);
 }
 
+/** Annule une session encore en attente ; sans effet si elle est déjà payée, expirée ou annulée. */
+export async function annulerSessionSasPay(sessionId: string): Promise<void> {
+  if (!uuid(sessionId)) throw new Error("SASPAY_REFERENCE_INVALIDE");
+  const config = configuration();
+  let response: Response;
+  try {
+    response = await fetch(`${config.base}/api/v1/checkout-sessions/${encodeURIComponent(sessionId)}/cancel/`, {
+      method: "POST",
+      headers: headers(config),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new Error("SASPAY_RESEAU");
+  }
+  // 409 = la session n'est plus en attente : rien à annuler.
+  if (!response.ok && response.status !== 409 && response.status !== 404) {
+    throw new Error(`SASPAY_HTTP_${response.status}`);
+  }
+}
+
 export async function creerSessionSasPay(p: {
   paymentId: string;
   amount: number;
@@ -277,53 +298,6 @@ export async function creerSessionSasPay(p: {
   });
   if (!uuid(session.id)) throw new Error("SASPAY_SESSION_INVALIDE");
   return { sessionId: session.id, checkoutUrl: urlCheckout(session.checkout_url, config.mode) };
-}
-
-/** Crée une initiation SoftPay avec un réseau choisi et un montant venant du serveur. */
-export async function creerPaiementSoftPaySasPay(p: {
-  paymentId: string;
-  amount: number;
-  network: string;
-  customer: { email: string; firstName: string; lastName: string; phone: string };
-  otp?: string;
-}): Promise<{ paymentRef: string; checkoutUrl: string | null }> {
-  if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
-    throw new Error("SASPAY_PARAMETRES_INVALIDES");
-  }
-  if (!/^[a-z0-9_-]{1,80}$/i.test(p.network)) throw new Error("SASPAY_RESEAU_INVALIDE");
-  if (!p.customer.email.trim() || !p.customer.firstName.trim() || !p.customer.lastName.trim() || !/^\+225\d{10}$/.test(p.customer.phone)) {
-    throw new Error("SASPAY_CLIENT_INVALIDE");
-  }
-  if (p.otp && !/^\d{4,8}$/.test(p.otp)) throw new Error("SASPAY_OTP_INVALIDE");
-
-  const config = configuration();
-  const site = origineSite();
-  const retour = new URL(`/paiement/retour?p=${encodeURIComponent(p.paymentId)}`, site).toString();
-  const body = {
-    amount: p.amount.toFixed(2),
-    currency: "XOF",
-    country: "CI",
-    network: p.network,
-    customer: {
-      email: p.customer.email.trim().slice(0, 254),
-      first_name: p.customer.firstName.trim().slice(0, 80),
-      last_name: p.customer.lastName.trim().slice(0, 80),
-      phone: p.customer.phone,
-    },
-    return_url: retour,
-    metadata: { payment_id: p.paymentId },
-    ...(p.otp ? { otp: p.otp } : {}),
-  };
-  const payment = await requete(`${config.base}/api/v1/payments/softpay/`, {
-    method: "POST",
-    headers: { ...headers(config), "Idempotency-Key": p.paymentId },
-    body: JSON.stringify(body),
-  });
-  if (!uuid(payment.id)) throw new Error("SASPAY_PAIEMENT_INVALIDE");
-  const checkoutUrl = typeof payment.checkout_url === "string" && payment.checkout_url.trim()
-    ? urlCheckout(payment.checkout_url, config.mode)
-    : null;
-  return { paymentRef: payment.id, checkoutUrl };
 }
 
 /** Vérifie un paiement SoftPay auprès de l'API avant que le webhook signé le traite. */
@@ -435,7 +409,13 @@ export function signatureWebhookSasPayValide(input: {
   }
 }
 
-export function lireEvenementSasPay(value: unknown): { event: string; paymentId?: string; sessionId?: string; paymentRef?: string } | null {
+export function lireEvenementSasPay(value: unknown): {
+  event: string;
+  paymentId?: string;
+  sessionId?: string;
+  paymentRef?: string;
+  amount?: number;
+} | null {
   if (!estObjet(value) || !estObjet(value.data)) return null;
   const event = typeof value.event === "string" ? value.event : "";
   const metadata = estObjet(value.data.metadata) ? value.data.metadata : null;
@@ -445,8 +425,11 @@ export function lireEvenementSasPay(value: unknown): { event: string; paymentId?
     ? sessionValue
     : estObjet(sessionValue) ? sessionValue.id : undefined;
   const paymentRef = uuid(value.data.id) ? value.data.id : undefined;
+  // Montant demandé (hors frais) : sert seulement à cibler les paiements à relire.
+  const amount = value.data.currency === "XOF" ? montantXof(value.data.amount) : NaN;
   return {
     event,
+    ...(Number.isSafeInteger(amount) && amount > 0 ? { amount } : {}),
     ...(uuid(paymentId) ? { paymentId } : {}),
     ...(uuid(sessionId) ? { sessionId } : {}),
     ...(paymentRef ? { paymentRef } : {}),

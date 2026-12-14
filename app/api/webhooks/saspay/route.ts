@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
+import { reconcilierPaiementsRecents } from "@/lib/paiement-saspay";
 import {
-  confirmerSessionSasPay,
   confirmerPaiementSoftPaySasPay,
   lireEvenementSasPay,
   modeSasPay,
@@ -54,58 +54,43 @@ export async function POST(request: Request) {
   if (!new Set(["transaction.success", "transaction.failed", "transaction.cancelled"]).has(evenement.event)) {
     return reponse(200, { received: true, ignored: true });
   }
-  if (mode === "sandbox") return reponse(200, { received: true, sandbox: true });
-
   try {
     const admin = createAdminClient();
-    let requetePaiement = admin
-      .from("payments")
-      .select("id, provider_ref, amount_xof, status, payment_method")
-      .eq("provider", "saspay")
-    if (evenement.paymentId) requetePaiement = requetePaiement.eq("id", evenement.paymentId);
-    else if (evenement.sessionId) requetePaiement = requetePaiement.eq("provider_ref", evenement.sessionId);
-    else if (evenement.paymentRef) requetePaiement = requetePaiement.eq("provider_ref", evenement.paymentRef);
-    else return reponse(200, { received: true, ignored: true });
 
-    const { data: paiement, error: erreurLecture } = await requetePaiement.maybeSingle();
-    if (erreurLecture) {
-      console.error("[saspay-webhook] Lecture du paiement impossible", erreurLecture.code);
-      return reponse(500, { error: "Lecture du paiement impossible." });
+    // Anciens paiements directs (SoftPay) : la transaction porte directement notre référence.
+    if (evenement.paymentRef && mode === "production") {
+      const { data: direct, error: erreurLecture } = await admin
+        .from("payments")
+        .select("id, provider_ref, amount_xof, status, payment_method")
+        .eq("provider", "saspay")
+        .eq("provider_ref", evenement.paymentRef)
+        .like("payment_method", "saspay_softpay:%")
+        .maybeSingle();
+      if (erreurLecture) {
+        console.error("[saspay-webhook] Lecture du paiement impossible", erreurLecture.code);
+        return reponse(500, { error: "Lecture du paiement impossible." });
+      }
+      if (direct) {
+        const facture = await confirmerPaiementSoftPaySasPay(evenement.paymentRef, direct.id, direct.amount_xof);
+        if (facture.status === "pending") return reponse(200, { received: true, pending: true });
+        const { data: resultat, error } = await admin.rpc("process_saspay_payment_webhook", {
+          p_provider_ref: evenement.paymentRef,
+          p_payment_id: direct.id,
+          p_amount_xof: direct.amount_xof,
+          p_status: facture.status === "success" ? "SUCCESS" : "FAILED",
+        });
+        if (error || !["processed", "already_processed", "ignored"].includes(String(resultat))) {
+          console.error("[saspay-webhook] Traitement impossible", error?.code ?? String(resultat));
+          return reponse(500, { error: "Traitement du paiement impossible." });
+        }
+        return reponse(200, { received: true, result: resultat });
+      }
     }
-    if (!paiement) return reponse(200, { received: true, ignored: true });
 
-    const softPay = typeof paiement.payment_method === "string" && paiement.payment_method.startsWith("saspay_softpay:");
-    const providerRef = softPay
-      ? paiement.provider_ref ?? evenement.paymentRef
-      : paiement.provider_ref;
-    if (!providerRef || (evenement.paymentRef && paiement.provider_ref && evenement.paymentRef !== paiement.provider_ref && softPay)) {
-      return reponse(200, { received: true, ignored: true });
-    }
-
-    const facture = softPay
-      ? await confirmerPaiementSoftPaySasPay(providerRef, paiement.id, paiement.amount_xof)
-      : await confirmerSessionSasPay(providerRef, paiement.id);
-    if (facture.paymentId !== paiement.id || facture.amount !== paiement.amount_xof || facture.currency !== "XOF") {
-      return reponse(200, { received: true, ignored: true });
-    }
-    if (facture.status === "pending") return reponse(200, { received: true, pending: true });
-    const statutEvenement = evenement.event === "transaction.success" ? "success" : "failed";
-    if (facture.status !== statutEvenement) return reponse(200, { received: true, ignored: true });
-
-    const { data: resultat, error } = await admin.rpc("process_saspay_payment_webhook", {
-      p_provider_ref: facture.sessionId,
-      p_payment_id: facture.paymentId,
-      p_amount_xof: facture.amount,
-      p_status: facture.status === "success" ? "SUCCESS" : "FAILED",
-    });
-    if (error) {
-      console.error("[saspay-webhook] Traitement impossible", error.code);
-      return reponse(500, { error: "Traitement du paiement impossible." });
-    }
-    if (["processed", "already_processed", "ignored"].includes(String(resultat))) {
-      return reponse(200, { received: true, result: resultat });
-    }
-    return reponse(500, { error: "Traitement du paiement non confirmé." });
+    // Checkout hébergé : SasPay n'envoie ni metadata ni session. On relit les sessions
+    // récentes en attente au même montant ; chaque statut est revérifié via l'API.
+    const regles = await reconcilierPaiementsRecents(evenement.amount ?? null);
+    return reponse(200, { received: true, reconciled: regles });
   } catch (error) {
     console.error("[saspay-webhook] Confirmation impossible", error instanceof Error ? error.message : "ERREUR");
     return reponse(502, { error: "Confirmation SasPay momentanément indisponible." });

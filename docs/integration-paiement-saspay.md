@@ -29,6 +29,19 @@ Dans Vercel, ajouter ces variables côté serveur pour les environnements concer
 
 Ne pas mettre les clés dans le code, un commit ou le chat. La clé sandbox ne protège pas contre un débit si le code appelle l'hôte de production; l'application sélectionne l'hôte par `SASPAY_MODE` et impose la correspondance du préfixe de clé.
 
+## Confirmation du paiement
+
+Le client paie sur le checkout hébergé SasPay (choix de l'opérateur, code OTP, carte et frais y sont gérés). L'identifiant de session est enregistré dans `payments.provider_ref` avant la redirection.
+
+Le paiement est confirmé de deux façons indépendantes, toutes deux vérifiées côté serveur auprès de l'API (`GET /checkout-sessions/{id}/status/` puis `GET /payments/{id}/verify/`) :
+
+1. **Au retour du client** sur `/paiement/retour` : la page relit l'état chez SasPay à chaque actualisation.
+2. **Par webhook** : SasPay n'envoie ni `metadata` ni identifiant de session. Le webhook relit donc les checkouts en attente des dernières 48 h ayant le même montant.
+
+Un paiement abandonné ne bloque plus le payeur : au paiement suivant, l'ancienne session est relue (activée si elle a été payée), sinon annulée.
+
+En sandbox, l'issue est enregistrée pour le suivi, mais aucun abonnement n'est jamais activé.
+
 ## Webhook
 
 Créer le webhook dans le tableau de bord du marchand et abonner les événements `transaction.success`, `transaction.failed` et `transaction.cancelled` à :
@@ -37,7 +50,7 @@ Créer le webhook dans le tableau de bord du marchand et abonner les événement
 https://<domaine-du-site>/api/webhooks/saspay
 ```
 
-Enregistrer le secret de signature dans `SASPAY_WEBHOOK_SECRET`. L'endpoint vérifie le HMAC-SHA256 du corps brut avec l'horodatage et rejette les notifications de plus de cinq minutes. Il reconfirme ensuite la session et la transaction via l'API SasPay. Les callbacks sandbox ne peuvent jamais activer un abonnement.
+Enregistrer le secret de signature dans `SASPAY_WEBHOOK_SECRET`. L'endpoint vérifie le HMAC-SHA256 de `horodatage + "." + corps brut` et rejette les notifications de plus de cinq minutes.
 
 ## Base de données
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Actualiser from "./Actualiser";
+import { reconcilierPaiementSasPay } from "@/lib/paiement-saspay";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +18,23 @@ export default async function Page({
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   let retour = moi?.role === "student" ? "/eleve/offres" : "/parent/offres";
-  const { data: paiement } = await supabase
+  const { data: paiementLu } = await supabase
     .from("payments")
     .select("id, status, provider, student_id")
     .eq("id", p ?? "")
     .eq("parent_id", user.id)
     .in("provider", ["saspay", "saspay_sandbox", "jeko"])
     .maybeSingle();
+
+  let paiement = paiementLu;
+  if (paiement && paiement.status === "pending" && paiement.provider !== "jeko") {
+    // Le retour navigateur ne prouve rien : on relit l'état réel chez SasPay, côté serveur.
+    try {
+      paiement = { ...paiement, status: await reconcilierPaiementSasPay(paiement.id) };
+    } catch (cause) {
+      console.error("[paiement] Vérification au retour impossible", cause instanceof Error ? cause.message : "ERREUR");
+    }
+  }
 
   if (!paiement) {
     return (
@@ -48,7 +59,12 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-12">
-      {paiement.status === "success" ? (
+      {paiement.status === "success" && paiement.provider === "saspay_sandbox" ? (
+        <>
+          <h1 className="mb-3 text-2xl font-bold text-sky-900">Paiement de test réussi</h1>
+          <p className="mb-6">Mode test : aucune somme n’a été débitée et aucun abonnement n’a été activé.</p>
+        </>
+      ) : paiement.status === "success" ? (
         <>
           <h1 className="mb-3 text-2xl font-bold text-emerald-800">Paiement confirmé ✓</h1>
           <p className="mb-6">{nomBeneficiaire ? `L’abonnement de ${nomBeneficiaire} est activé. Merci !` : "Ton abonnement est activé. Merci !"}</p>
@@ -56,13 +72,13 @@ export default async function Page({
       ) : paiement.status === "failed" ? (
         <>
           <h1 className="mb-3 text-2xl font-bold text-red-800">Paiement non abouti</h1>
-          <p className="mb-6">Le fournisseur a confirmé l’échec du paiement. Tu peux réessayer depuis les offres.</p>
+          <p className="mb-6">Le paiement a été annulé ou refusé. Aucun abonnement n’a été activé ; tu peux réessayer depuis les offres.</p>
         </>
       ) : (
         <>
           <Actualiser secondes={12} />
           <h1 className="mb-3 text-2xl font-bold text-amber-900">Paiement en cours de vérification</h1>
-          <p className="mb-3">Nous attendons la confirmation sécurisée du fournisseur. Cette page s’actualise automatiquement ; garde-la ouverte quelques instants.</p>
+          <p className="mb-3">Nous vérifions ton paiement. Cette page s’actualise automatiquement ; garde-la ouverte quelques instants. Si tu as quitté la page de paiement sans payer, tu peux simplement relancer un paiement depuis les offres.</p>
           {paiement.provider === "saspay_sandbox" ? (
             <p className="mb-5 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950">Mode test : aucun débit réel et aucun abonnement ne sera activé.</p>
           ) : null}

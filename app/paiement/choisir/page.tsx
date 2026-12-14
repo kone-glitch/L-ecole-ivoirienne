@@ -5,7 +5,6 @@ import {
   lireMoyensPaiementSasPay,
   modeSasPay,
   saspayEstConfigure,
-  type MoyenPaiementSasPay,
 } from "@/lib/saspay";
 import {
   dureeForfait,
@@ -84,16 +83,15 @@ export default async function Page({
   }
 
   const configure = saspayEstConfigure();
-  let moyens: MoyenPaiementSasPay[] = [];
+  let moyens: string[] = [];
   if (configure) {
     try {
-      moyens = await lireMoyensPaiementSasPay("CI");
+      moyens = [...new Set((await lireMoyensPaiementSasPay("CI")).map((moyen) => moyen.nom))];
     } catch (cause) {
       console.error("[paiement] Lecture des moyens disponibles impossible", cause instanceof Error ? cause.message : "ERREUR");
     }
   }
   const modeTest = modeSasPay() === "sandbox";
-  const premierNomCompte = profil?.full_name?.trim().split(/\s+/)[0] ?? "";
 
   return (
     <main className="mx-auto max-w-md px-4 py-7 sm:px-6 sm:py-12">
@@ -116,11 +114,11 @@ export default async function Page({
         studentId={studentId}
         moyens={moyens}
         configure={configure}
-        premierNom={premierNomCompte}
+        montant={prix(offre.price_xof)}
       />
 
       <p className="mt-4 text-xs text-slate-700">
-        L’abonnement s’active uniquement après confirmation du webhook de paiement signé. Les offres et montants sont revérifiés sur le serveur.
+        Le paiement se fait sur la page sécurisée de notre prestataire. L’abonnement s’active dès que le paiement est confirmé.
       </p>
       <Link href={retour} className="mt-4 inline-block min-h-12 py-3 text-sm font-semibold text-slate-800 underline underline-offset-2">← Annuler</Link>
     </main>

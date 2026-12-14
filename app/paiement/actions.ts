@@ -3,51 +3,31 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  creerPaiementSoftPaySasPay,
-  lireMoyensPaiementSasPay,
+  annulerSessionSasPay,
+  creerSessionSasPay,
+  lireUrlCheckoutSasPay,
   modeSasPay,
   saspayEstConfigure,
   variablesSasPayManquantes,
 } from "@/lib/saspay";
+import { fournisseurSasPay, libererPaiementEnAttente } from "@/lib/paiement-saspay";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
-export type DemandePaiementSoftPay = {
+export type DemandePaiement = {
   planId: number;
   studentId: string;
-  network: string;
-  phone: string;
-  firstName?: string;
-  lastName?: string;
-  otp?: string;
 };
 
-export type ResultatPaiementSoftPay =
+export type ResultatPaiement =
   | { ok: true; url: string }
   | { ok: false; error: string };
 
-function telephoneIvoirien(value: string): string | null {
-  const compact = value.trim().replace(/[\s().-]/g, "");
-  if (/^\+225(?:01|05|07)\d{8}$/.test(compact)) return compact;
-  if (/^(?:01|05|07)\d{8}$/.test(compact)) return `+225${compact}`;
-  return null;
-}
-
-function nomSecurise(value: string | undefined, maximum = 80): string {
-  return (value ?? "").trim().replace(/[<>\u0000-\u001f]/g, "").slice(0, maximum);
-}
-
-export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Promise<ResultatPaiementSoftPay> {
+export async function initierPaiement(input: DemandePaiement): Promise<ResultatPaiement> {
   const planId = lireIdForfait(input?.planId);
   const studentIdParam = typeof input?.studentId === "string" ? input.studentId.trim() : "";
-  const network = typeof input?.network === "string" ? input.network.trim() : "";
-  const phone = telephoneIvoirien(typeof input?.phone === "string" ? input.phone : "");
-  const firstNameInput = nomSecurise(input?.firstName);
-  const lastNameInput = nomSecurise(input?.lastName);
-  const otp = typeof input?.otp === "string" ? input.otp.trim() : "";
-  const error = (message: string): ResultatPaiementSoftPay => ({ ok: false, error: message });
+  const error = (message: string): ResultatPaiement => ({ ok: false, error: message });
 
   if (!planId) return error("Le forfait choisi est invalide. Reviens aux offres et réessaie.");
-  if (!phone) return error("Saisis un numéro ivoirien valide à 10 chiffres, par exemple 0700000000.");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user?.email) return error("Connecte-toi avec une adresse e-mail avant de payer.");
@@ -58,7 +38,6 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
     .eq("id", user.id)
     .maybeSingle();
   let studentId: string;
-  let retour = "/eleve/offres";
   if (profil?.role === "parent") {
     const { data: enfant } = await supabase
       .from("profiles")
@@ -69,7 +48,6 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
       .maybeSingle();
     if (!enfant) return error("Choisis un enfant lié à ton compte parent.");
     studentId = enfant.id;
-    retour = `/parent/offres?enfant=${encodeURIComponent(enfant.id)}`;
   } else if (profil?.role === "student") {
     studentId = user.id;
   } else {
@@ -87,27 +65,13 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
     return error("Cette offre n’est plus disponible. Actualise la page des offres.");
   }
 
-  const mode = modeSasPay();
-  if (!mode || !saspayEstConfigure()) {
-    const missing = variablesSasPayManquantes();
-    console.error("[paiement] Configuration SasPay incomplète", missing.join(", ") || "SASPAY_MODE");
+  const fournisseur = fournisseurSasPay();
+  if (!modeSasPay() || !fournisseur || !saspayEstConfigure()) {
+    console.error("[paiement] Configuration SasPay incomplète", variablesSasPayManquantes().join(", ") || "SASPAY_MODE");
     return error("Le paiement est temporairement indisponible. Réessaie plus tard.");
   }
 
-  let moyen: Awaited<ReturnType<typeof lireMoyensPaiementSasPay>>[number] | undefined;
-  try {
-    moyen = (await lireMoyensPaiementSasPay("CI")).find((item) => item.code === network);
-  } catch (cause) {
-    console.error("[paiement] Vérification du réseau SasPay impossible", cause instanceof Error ? cause.message : "ERREUR");
-    return error("Impossible de vérifier ce moyen de paiement. Réessaie dans quelques instants.");
-  }
-  if (!moyen) return error("Ce moyen de paiement n’est plus disponible. Actualise la page et choisis-en un autre.");
-  if (moyen.otpRequired && !/^\d{4,8}$/.test(otp)) {
-    return error(moyen.otpInstructions || "Saisis le code de prépaiement demandé par cet opérateur.");
-  }
-
   const admin = createAdminClient();
-  const fournisseur = mode === "sandbox" ? "saspay_sandbox" : "saspay";
   const { data: enCours, error: lectureErreur } = await admin
     .from("payments")
     .select("id, plan_id, student_id, provider_ref, payment_method")
@@ -119,10 +83,31 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
     .maybeSingle();
   if (lectureErreur) return error("Impossible de vérifier les paiements en attente. Réessaie.");
   if (enCours) {
-    if (enCours.plan_id === plan.id && enCours.student_id === studentId && enCours.provider_ref) {
-      return { ok: true, url: `/paiement/retour?p=${encodeURIComponent(enCours.id)}` };
+    // Même offre, même enfant : on renvoie vers la page de règlement déjà ouverte.
+    if (
+      enCours.plan_id === plan.id &&
+      enCours.student_id === studentId &&
+      enCours.provider_ref &&
+      enCours.payment_method === "saspay_checkout"
+    ) {
+      try {
+        return { ok: true, url: await lireUrlCheckoutSasPay(enCours.provider_ref, enCours.id) };
+      } catch {
+        // Session expirée ou illisible : on la libère et on en ouvre une nouvelle.
+      }
     }
-    return error("Un autre paiement est déjà en attente. Vérifie son statut avant d’en démarrer un nouveau.");
+    try {
+      const statut = await libererPaiementEnAttente(enCours.id);
+      if (statut === "success") {
+        return { ok: true, url: `/paiement/retour?p=${encodeURIComponent(enCours.id)}` };
+      }
+      if (statut === "pending") {
+        return error("Un paiement précédent est encore en cours de confirmation. Réessaie dans quelques minutes.");
+      }
+    } catch (cause) {
+      console.error("[paiement] Libération du paiement en attente impossible", cause instanceof Error ? cause.message : "ERREUR");
+      return error("Un paiement précédent est encore en cours de vérification. Réessaie dans quelques instants.");
+    }
   }
 
   const { data: paiement, error: insertionErreur } = await admin
@@ -130,7 +115,7 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
     .insert({
       parent_id: user.id,
       student_id: studentId,
-      payment_method: `saspay_softpay:${network}`,
+      payment_method: "saspay_checkout",
       plan_id: plan.id,
       provider: fournisseur,
       amount_xof: plan.price_xof,
@@ -143,44 +128,42 @@ export async function initierPaiementSoftPay(input: DemandePaiementSoftPay): Pro
     return error("Le paiement n’a pas pu démarrer. Réessaie dans quelques instants.");
   }
 
-  const morceauxNom = (profil?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
-  const firstName = firstNameInput || morceauxNom[0] || "Client";
-  const lastName = lastNameInput || morceauxNom.slice(1).join(" ") || "École Ivoirienne";
   try {
-    const session = await creerPaiementSoftPaySasPay({
+    const session = await creerSessionSasPay({
       paymentId: paiement.id,
       amount: plan.price_xof,
-      network,
-      customer: { email: user.email, firstName, lastName, phone },
-      ...(moyen.otpRequired ? { otp } : {}),
+      customerName: (profil?.full_name ?? "").trim() || "Client École Ivoirienne",
+      customerEmail: user.email,
     });
     const { error: referenceErreur } = await admin
       .from("payments")
-      .update({ provider_ref: session.paymentRef })
+      .update({ provider_ref: session.sessionId })
       .eq("id", paiement.id)
-      .eq("parent_id", user.id)
       .eq("status", "pending");
     if (referenceErreur) {
-      // Signed webhooks can still correlate this initiation through metadata.payment_id.
-      console.error("[paiement] Référence SoftPay non enregistrée", referenceErreur.code);
+      // Sans référence, le paiement ne pourrait pas être rapproché : on n'envoie pas le client payer.
+      console.error("[paiement] Référence SasPay non enregistrée", referenceErreur.code);
+      await annulerSansErreur(session.sessionId);
+      await admin.from("payments").update({ status: "failed" }).eq("id", paiement.id).eq("status", "pending");
+      return error("Le paiement n’a pas pu démarrer. Réessaie dans quelques instants.");
     }
-    return {
-      ok: true,
-      url: session.checkoutUrl ?? `/paiement/retour?p=${encodeURIComponent(paiement.id)}`,
-    };
+    return { ok: true, url: session.checkoutUrl };
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "ERREUR";
-    console.error("[paiement] Création SoftPay impossible", code);
-    if (code === "SASPAY_RESEAU") {
-      // The provider may have accepted the request before the connection timed out.
-      return { ok: true, url: `/paiement/retour?p=${encodeURIComponent(paiement.id)}` };
-    }
+    console.error("[paiement] Création du checkout SasPay impossible", code);
+    // Aucune session enregistrée : rien ne peut être réglé sur ce paiement, on le clôt.
     await admin.from("payments").update({ status: "failed" }).eq("id", paiement.id).eq("status", "pending");
     const message = code === "SASPAY_HTTP_401" || code === "SASPAY_HTTP_403"
-      ? "SasPay a refusé l’accès au moyen choisi. Réessaie plus tard ou contacte le support."
-      : code === "SASPAY_HTTP_400" || code === "SASPAY_PARAMETRES_INVALIDES" || code === "SASPAY_CLIENT_INVALIDE"
-        ? "SasPay a refusé les informations du paiement. Vérifie le numéro et réessaie."
-        : "Le paiement n’a pas pu démarrer. Vérifie le numéro et réessaie.";
+      ? "Le paiement est temporairement indisponible. Réessaie plus tard ou contacte le support."
+      : "Le paiement n’a pas pu démarrer. Réessaie dans quelques instants.";
     return error(message);
+  }
+}
+
+async function annulerSansErreur(sessionId: string) {
+  try {
+    await annulerSessionSasPay(sessionId);
+  } catch {
+    // La session expirera d'elle-même côté SasPay.
   }
 }

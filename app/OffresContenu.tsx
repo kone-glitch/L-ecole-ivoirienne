@@ -231,7 +231,7 @@ export default async function OffresContenu({
       </div>
 
       <p className="mt-6 text-xs text-slate-500">
-        Paiement sécurisé via SasPay : Wave, Orange Money, MTN ou Moov. Le canal carte est annoncé en USD; vérifie la devise et les frais avant confirmation.
+        Paiement sécurisé : les moyens disponibles s’affichent à l’étape du paiement. Vérifie le montant total, la devise et les frais avant de confirmer.
         {parent
           ? enfantChoisi
             ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`
