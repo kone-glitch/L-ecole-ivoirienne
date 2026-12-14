@@ -102,7 +102,7 @@ export default async function Page({
               <span className="w-40 font-medium">
                 {NOMS[p.tier]} · {PERIODES[p.period] ?? p.period}
               </span>
-              <input name="price_xof" type="number" min={100} step={100} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
+              <input name="price_xof" type="number" min={100} step={1} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
               <span className="text-slate-500">FCFA</span>
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="active" defaultChecked={p.active} /> En vente

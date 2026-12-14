@@ -131,7 +131,7 @@ export default async function Home() {
             {[
               {
                 tier: "gratuit",
-                suffixe: "Gratuit",
+                suffixe: "Sans frais",
                 description: "Découvrir les ressources et le tuteur avec les limites de l’offre gratuite.",
                 href: "/inscription-eleve",
                 action: "Commencer gratuitement",
@@ -167,7 +167,7 @@ export default async function Home() {
                     <p className="home-plan-description">{description}</p>
                   </div>
                   {tier === "gratuit" ? (
-                    <p className="home-plan-price-note">0 FCFA · accès gratuit</p>
+                    <p className="home-plan-price-note">0 FCFA</p>
                   ) : forfaitsTier.length > 0 ? (
                     <ul className="home-plan-prices" aria-label={`Prix de l’offre ${nom}`}>
                       {forfaitsTier.map((forfait) => (

@@ -115,7 +115,7 @@ export async function lierEnfant(formData: FormData) {
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role !== "parent") retour("Action réservée aux parents.");
-  if (!/^[A-Z0-9]{6}$/.test(code)) retour("Code invalide : il contient 6 caractères.");
+  if (!/^[A-HJ-NP-Z2-9]{16}$/.test(code)) retour("Code invalide : il contient 16 caractères.");
 
   // Une offre enfant peut aussi augmenter la capacité de liaison familiale.
   const maxEnfants = await limiteEnfants(user.id);
@@ -127,6 +127,13 @@ export async function lierEnfant(formData: FormData) {
     retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
 
   const admin = createAdminClient();
+  const { data: tentativeAutorisee, error: erreurLimite } = await admin.rpc(
+    "enregistrer_tentative_liaison_famille",
+    { p_parent_id: user.id },
+  );
+  if (erreurLimite || tentativeAutorisee !== true)
+    retour("Trop de tentatives. Réessaie dans une heure.");
+
   const { data: eleve } = await admin
     .from("profiles")
     .select("id, full_name")

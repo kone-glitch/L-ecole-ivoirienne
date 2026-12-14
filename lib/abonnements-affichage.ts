@@ -32,7 +32,9 @@ export function avantagesOffre(limites?: LimitesOffre | null): string[] {
 
   return [
     `${limites.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(limites.ai_questions_per_day)} messages question + réponse)`,
-    limites.quizzes_per_day == null
+    limites.tier === "gratuit"
+      ? "1 quiz par jour"
+      : limites.quizzes_per_day == null
       ? "Quiz illimités"
       : `${limites.quizzes_per_day} quiz par jour`,
     limites.can_download ? "Cours et réponses à télécharger" : "Lecture en ligne",

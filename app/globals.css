@@ -83,13 +83,15 @@
   --theme-surface: #FFFDF8;
   --theme-surface-alt: #EEF4F0;
   --theme-text: #20332E;
-  --theme-muted: #60716B;
+  --theme-muted: #4F5D57;
   --theme-border: #D6E3DC;
   --theme-primary: #0B7A4B;
   --theme-primary-strong: #075B38;
   --theme-accent: #20B486;
   --theme-accent-soft: #E4F4ED;
   --theme-link: #0B7A4B;
+  --brand-secondary: #F77F00;
+  --brand-secondary-ink: #8F4400;
   --theme-sidebar: #123D31;
   --theme-on-accent: #FFFFFF;
   --theme-radius-card: 1.15rem;
