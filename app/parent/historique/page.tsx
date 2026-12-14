@@ -7,6 +7,11 @@ import { messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 const STATUTS: Record<string, string> = { success: "Réussi", pending: "En attente", failed: "Échoué" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
+const FOURNISSEURS: Record<string, string> = {
+  saspay: "SasPay",
+  saspay_sandbox: "SasPay · test (aucun débit)",
+  jeko: "Jèko · ancien paiement",
+};
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 const date = (d: string) =>
   new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
@@ -86,13 +91,13 @@ export default async function Page() {
                 <div>
                   <p className="font-medium">{nomPlan(p.plan_id)}</p>
                   <p className="text-slate-600">
-                    {p.student_id ? `Pour ${nomEnfant(p.student_id) ?? "un enfant lié"} · ` : ""}{heure(p.created_at)} · {p.provider}
+                    {p.student_id ? `Pour ${nomEnfant(p.student_id) ?? "un enfant lié"} · ` : ""}{heure(p.created_at)} · {FOURNISSEURS[p.provider] ?? p.provider}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="font-semibold">{prix(p.amount_xof)}</p>
-                  <p className={p.status === "success" ? "text-emerald-700" : p.status === "failed" ? "text-red-700" : "text-orange-700"}>
-                    {STATUTS[p.status] ?? p.status}
+                  <p className={p.provider === "saspay_sandbox" ? "text-sky-800" : p.status === "success" ? "text-emerald-700" : p.status === "failed" ? "text-red-700" : "text-orange-700"}>
+                    {p.provider === "saspay_sandbox" ? "Test (sans débit réel)" : STATUTS[p.status] ?? p.status}
                   </p>
                 </div>
               </li>

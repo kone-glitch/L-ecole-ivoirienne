@@ -15,11 +15,15 @@ export async function GET(request: NextRequest) {
   const type = request.nextUrl.searchParams.get("type");
   const next = request.nextUrl.searchParams.get("next") ?? "";
   const target = next ? new URL(next, request.url) : null;
-  const emailChange = target?.pathname === "/eleve/parametres";
+  const cheminChangementEmail = target?.pathname === "/parent/parametres"
+    ? "/parent/parametres"
+    : target?.pathname === "/eleve/parametres"
+      ? "/eleve/parametres"
+      : null;
   const allowedTarget = Boolean(
     target
       && target.origin === request.nextUrl.origin
-      && ["/reinitialiser-mot-de-passe", "/eleve/parametres"].includes(target.pathname),
+      && ["/reinitialiser-mot-de-passe", "/eleve/parametres", "/parent/parametres", "/parent", "/parent/offres"].includes(target.pathname),
   );
   const destination = allowedTarget && target
     ? target
@@ -36,8 +40,10 @@ export async function GET(request: NextRequest) {
   }
 
   if (error) {
-    const failurePath = emailChange
-      ? "/eleve/parametres?erreur=email"
+    const failurePath = cheminChangementEmail
+      ? `${cheminChangementEmail}?erreur=email`
+      : target?.pathname === "/parent" || target?.pathname === "/parent/offres"
+        ? `/inscription?erreur=${encodeURIComponent("Le lien de confirmation a expiré. Demande un nouveau lien.")}${target.searchParams.get("plan") ? `&plan=${encodeURIComponent(target.searchParams.get("plan")!)}` : ""}`
       : "/mot-de-passe-oublie?erreur=lien";
     return redirectionPrivee(new URL(failurePath, request.url));
   }

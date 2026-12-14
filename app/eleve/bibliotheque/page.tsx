@@ -4,12 +4,21 @@ import { createClient } from "@/lib/supabase/server";
 import BibliothequeEleve from "../BibliothequeEleve";
 import { ArrowLeft } from "lucide-react";
 
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ ressource?: string }>;
+}) {
+  const { ressource } = await searchParams;
+  const ressourceSelectionnee = ressource && /^[1-9]\d*$/.test(ressource) ? ressource : undefined;
+  const cheminBibliotheque = ressourceSelectionnee
+    ? `/eleve/bibliotheque?ressource=${ressourceSelectionnee}#ressource-${ressourceSelectionnee}`
+    : "/eleve/bibliotheque";
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/connexion");
+  if (!user) redirect(`/connexion?retour=${encodeURIComponent(cheminBibliotheque)}`);
 
   const { data: moi } = await supabase
     .from("profiles")
@@ -56,7 +65,7 @@ export default async function Page() {
           La bibliothèque n’a pas pu être chargée. Recharge la page ; si le problème continue, contacte l’administration.
         </p>
       ) : (
-        <BibliothequeEleve classes={classes} />
+        <BibliothequeEleve classes={classes} ressourceId={ressourceSelectionnee} />
       )}
     </main>
   );

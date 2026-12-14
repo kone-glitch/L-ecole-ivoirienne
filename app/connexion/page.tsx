@@ -8,9 +8,9 @@ const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 p
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; succes?: string; plan?: string }>;
+  searchParams: Promise<{ erreur?: string; succes?: string; plan?: string; retour?: string }>;
 }) {
-  const { erreur, succes, plan } = await searchParams;
+  const { erreur, succes, plan, retour } = await searchParams;
   const planId = lireIdForfait(plan);
   const queryPlan = planId ? `?plan=${planId}` : "";
   return (
@@ -42,6 +42,7 @@ export default async function Page({
       ) : null}
       <form action={seConnecter} className="mt-4 flex flex-col gap-4">
         {planId ? <input type="hidden" name="plan_id" value={planId} /> : null}
+        {retour ? <input type="hidden" name="retour" value={retour} /> : null}
         <label className="block text-sm font-bold">
           Email ou identifiant élève
           <input name="identifiant" required autoComplete="username" className={CHAMP} />

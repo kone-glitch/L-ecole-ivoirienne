@@ -8,9 +8,9 @@ const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 p
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; plan?: string }>;
+  searchParams: Promise<{ erreur?: string; plan?: string; succes?: string }>;
 }) {
-  const { erreur, plan } = await searchParams;
+  const { erreur, plan, succes } = await searchParams;
   const planId = lireIdForfait(plan);
   const queryPlan = planId ? `?plan=${planId}` : "";
   return (
@@ -26,6 +26,12 @@ export default async function Page({
       }
     >
       <h2 className="font-display text-xl font-bold leading-tight">Compte parent</h2>
+      {succes === "confirmation" ? (
+        <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950">
+          Ton compte est créé. Confirme ton adresse avec le lien reçu par email avant de te connecter. Pense à vérifier les courriers indésirables.
+          {" "}<Link href={`/connexion${queryPlan}`} className="font-bold underline">Aller à la connexion</Link>
+        </p>
+      ) : null}
       {erreur ? (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p>
       ) : null}

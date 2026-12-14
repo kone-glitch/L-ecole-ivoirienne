@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, KeyRound, Mail, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { changerMotDePasseParent } from "./actions";
+import { changerEmailParent, changerMotDePasseParent } from "./actions";
 
 export default async function Page({
   searchParams,
@@ -33,6 +33,49 @@ export default async function Page({
           <h1>Paramètres</h1>
         </div>
       </header>
+
+      <section className="parent-form-card mb-6" aria-labelledby="parent-email-title">
+        <div className="parent-form-heading">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+            <Mail size={19} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="parent-email-title">Adresse email du compte</h2>
+            <p>Adresse actuelle : <strong>{user.email ?? "Aucune adresse configurée"}</strong></p>
+          </div>
+        </div>
+
+        {erreur === "email" ? (
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            Impossible de modifier l’adresse. Vérifie-la et réessaie.
+          </p>
+        ) : null}
+        {erreur === "identique" ? (
+          <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Cette adresse est déjà celle de ton compte.
+          </p>
+        ) : null}
+        {etat === "confirmation" ? (
+          <p role="status" className="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+            Ouvre le lien de confirmation envoyé à la nouvelle adresse pour terminer le changement.
+          </p>
+        ) : null}
+        {etat === "confirme" ? (
+          <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+            Ton adresse email a été modifiée.
+          </p>
+        ) : null}
+
+        <form action={changerEmailParent} className="grid gap-4">
+          <label>
+            Nouvelle adresse email
+            <input name="email" type="email" required maxLength={254} autoComplete="email" />
+          </label>
+          <button type="submit" className="parent-button parent-button-primary justify-self-start">
+            <Mail size={16} aria-hidden="true" /> Envoyer le lien de confirmation
+          </button>
+        </form>
+      </section>
 
       <section className="parent-form-card" aria-labelledby="parent-password-title">
         <div className="parent-form-heading">

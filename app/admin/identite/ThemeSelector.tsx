@@ -47,6 +47,7 @@ export default function ThemeSelector({
             "--theme-border": theme.border,
             "--theme-primary": theme.primary,
             "--theme-primary-strong": theme.primaryStrong,
+            "--theme-link": theme.link,
             "--theme-accent": theme.accent,
             "--theme-accent-soft": theme.accentSoft,
             "--theme-sidebar": theme.sidebar,

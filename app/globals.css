@@ -63,6 +63,19 @@
   --font-display: var(--font-titres), ui-sans-serif, system-ui, sans-serif;
 }
 
+.site-brand-mark {
+  display: inline-grid;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: 0 0 2.8rem;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--theme-on-accent) 22%, transparent);
+  border-radius: 0.9rem;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--theme-primary) 20%, transparent);
+}
+
 /* Palette par défaut : Ivoire & Émeraude. Les autres valeurs sont pilotées
    par data-theme sur la racine HTML et utilisées par les anciennes pages Tailwind. */
 :root {
@@ -204,7 +217,7 @@ body::before {
     line-height: 1.2;
   }
   :focus-visible {
-    outline: 3px solid var(--brand-secondary, var(--theme-accent));
+    outline: 3px solid var(--theme-link);
     outline-offset: 2px;
   }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
@@ -390,9 +403,9 @@ tr.bg-white {
 :root {
   --bouton-principal: var(--theme-primary);
   --texte-bouton-principal: var(--theme-on-accent);
-  --bouton-standard: #f77f00;
-  --texte-bouton-standard: #14213d;
-  --bouton-premium: #6d28d9;
+  --bouton-standard: var(--theme-primary);
+  --texte-bouton-standard: var(--theme-on-accent);
+  --bouton-premium: var(--theme-sidebar);
   --texte-bouton-premium: #ffffff;
 }
 

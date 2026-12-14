@@ -28,7 +28,7 @@
 
 .offer-breadcrumb a:hover,
 .offer-page-footer a:hover {
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
 }
 
 .offer-page-header {
@@ -38,7 +38,7 @@
 
 .offer-eyebrow {
   margin: 0 0 0.55rem;
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   font-size: 0.72rem;
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -92,7 +92,7 @@
 
 .offer-benefits li::before {
   margin-right: 0.55rem;
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   content: "✓";
   font-weight: 900;
 }
@@ -188,7 +188,7 @@
 .offer-period-button:focus-visible,
 .offer-breadcrumb a:focus-visible,
 .offer-page-footer a:focus-visible {
-  outline: 3px solid var(--brand-secondary, var(--theme-accent));
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 

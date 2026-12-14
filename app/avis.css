@@ -19,6 +19,13 @@
   transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
+.avis-floating-button.is-home-page {
+  position: static;
+  display: flex;
+  width: fit-content;
+  margin: 0 max(1rem, calc((100vw - 72rem) / 2)) calc(1rem + env(safe-area-inset-bottom)) auto;
+}
+
 .avis-floating-button svg {
   color: #f59e0b;
 }
@@ -64,7 +71,7 @@
 
 .avis-eyebrow {
   margin: 0 0 0.4rem;
-  color: var(--theme-accent);
+  color: var(--theme-link);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.11em;
@@ -171,9 +178,9 @@
 
 .avis-field input:focus,
 .avis-field textarea:focus {
-  border-color: var(--theme-accent);
+  border-color: var(--theme-link);
   outline: none;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-accent) 12%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-link) 16%, transparent);
 }
 
 .avis-field small {
@@ -241,7 +248,7 @@
 }
 
 .avis-submit-button:hover:not(:disabled) {
-  background: var(--theme-accent);
+  background: var(--theme-primary-strong);
   transform: translateY(-1px);
 }
 

@@ -13,6 +13,7 @@ export default async function BandeauPaiement() {
     .select("id")
     .eq("parent_id", user.id)
     .eq("status", "pending")
+    .neq("provider", "saspay_sandbox")
     .not("provider_ref", "is", null)
     .gte("created_at", new Date(Date.now() - 48 * 3600000).toISOString())
     .order("created_at", { ascending: false })

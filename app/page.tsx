@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteConfig } from "@/lib/site-config";
+import MarqueEcole from "./MarqueEcole";
 import {
   avantagesOffre,
   dureeForfait,
@@ -72,23 +72,21 @@ export default async function Home() {
       <div className="home-shell">
         <header className="home-header">
           <Link href="/" className="home-brand" aria-label="L’École Ivoirienne, accueil">
-            <Image
-              src="/logo.png"
-              alt=""
-              width={320}
-              height={160}
-              priority
-              className="home-logo"
-            />
+            <MarqueEcole />
             <span>L’École Ivoirienne</span>
           </Link>
           <nav className="home-nav" aria-label="Navigation principale">
             <Link href="/eleve" className="home-nav-link home-nav-courses">Accéder aux cours</Link>
             <Link href="#home-offers" className="home-nav-link">Découvrir les offres</Link>
             <Link href="/connexion" className="home-nav-login">Connexion</Link>
-            <Link href="/inscription-eleve" className="home-button home-button-primary home-nav-cta">
-              {copy.studentCta}
-            </Link>
+            <div className="home-nav-audiences" aria-label="Créer un compte">
+              <Link href="/inscription-eleve" className="home-button home-button-primary home-nav-cta" aria-label="Créer un compte élève">
+                Élève
+              </Link>
+              <Link href="/inscription" className="home-button home-button-secondary home-nav-parent" aria-label="Créer un compte parent">
+                Parent
+              </Link>
+            </div>
           </nav>
         </header>
 
@@ -123,81 +121,6 @@ export default async function Home() {
           </aside>
         </section>
 
-        {citations.length > 0 ? (
-          <section className="home-citations" aria-labelledby="home-citations-title">
-            <div className="home-citation-heading">
-              <p className="home-eyebrow">REPÈRES POUR APPRENDRE</p>
-              <h2 id="home-citations-title">Des paroles qui accompagnent le travail</h2>
-            </div>
-            <div className="home-citation-list">
-              {citations.map((item) => (
-                <figure className="home-citation" key={item.id}>
-                  <blockquote>{item.citation}</blockquote>
-                  {item.attribution ? <figcaption>{item.attribution}</figcaption> : null}
-                </figure>
-              ))}
-            </div>
-            <span className="home-math-motif" aria-hidden="true">∑ · √ · π · ∞</span>
-          </section>
-        ) : null}
-
-        <section className="home-services" aria-labelledby="home-services-title">
-          <div className="home-section-heading">
-            <p className="home-eyebrow">POUR LES ÉLÈVES ET LES FAMILLES</p>
-            <h2 id="home-services-title">Des outils pour apprendre et suivre les progrès</h2>
-          </div>
-          <div className="home-service-list">
-            {[
-              { title: copy.tutorTitle, text: copy.tutorText },
-              { title: copy.coursesTitle, text: copy.coursesText },
-              { title: copy.familyTitle, text: copy.familyText },
-            ].map((service, index) => (
-              <article className="home-service" key={service.title}>
-                <span className="home-service-index" aria-hidden="true">0{index + 1}</span>
-                <div>
-                  <h3>{service.title}</h3>
-                  <p>{service.text}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        {ressources && ressources.length > 0 ? (
-          <section className="home-resources" aria-labelledby="home-resources-title">
-            <div className="home-section-heading">
-              <p className="home-eyebrow">RESSOURCES PUBLIÉES</p>
-              <h2 id="home-resources-title">Des cours et annales pour les classes d’examen</h2>
-              <p>Voici une sélection des ressources actuellement publiées dans la bibliothèque.</p>
-            </div>
-            <ul className="home-resource-list">
-              {ressources.map((ressource) => (
-                <li className="home-resource-row" key={ressource.id}>
-                  <Link
-                    href="/eleve/bibliotheque"
-                    className="home-resource-row-link"
-                    aria-label={`Consulter « ${ressource.title} » dans la bibliothèque`}
-                  >
-                    <div>
-                      <p className="home-resource-title">{ressource.title}</p>
-                      <p className="home-resource-meta">
-                        {TYPES_RESSOURCE[ressource.type] ?? ressource.type}
-                        {ressource.level_id ? ` · ${nomNiveau(ressource.level_id)}` : ""}
-                        {ressource.subject_id ? ` · ${nomMatiere(ressource.subject_id)}` : ""}
-                        {ressource.exam_year ? ` · ${ressource.exam_year}` : ""}
-                      </p>
-                    </div>
-                    <span className="home-resource-open">Ouvrir la bibliothèque <span aria-hidden="true">↗</span></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <Link href="/inscription-eleve" className="home-button home-button-secondary">
-              Créer un compte pour accéder aux ressources
-            </Link>
-          </section>
-        ) : null}
-
         <section id="home-offers" className="home-offers" aria-labelledby="home-offers-title">
           <div className="home-section-heading home-offers-heading">
             <p className="home-eyebrow">OFFRES</p>
@@ -208,7 +131,7 @@ export default async function Home() {
             {[
               {
                 tier: "gratuit",
-                suffixe: "Essai",
+                suffixe: "Gratuit",
                 description: "Découvrir les ressources et le tuteur avec les limites de l’offre gratuite.",
                 href: "/inscription-eleve",
                 action: "Commencer gratuitement",
@@ -276,6 +199,81 @@ export default async function Home() {
             })}
           </div>
         </section>
+
+        {citations.length > 0 ? (
+          <section className="home-citations" aria-labelledby="home-citations-title">
+            <div className="home-citation-heading">
+              <p className="home-eyebrow">REPÈRES POUR APPRENDRE</p>
+              <h2 id="home-citations-title">Des paroles qui accompagnent le travail</h2>
+            </div>
+            <div className="home-citation-list">
+              {citations.map((item) => (
+                <figure className="home-citation" key={item.id}>
+                  <blockquote>{item.citation}</blockquote>
+                  {item.attribution ? <figcaption>{item.attribution}</figcaption> : null}
+                </figure>
+              ))}
+            </div>
+            <span className="home-math-motif" aria-hidden="true">∑ · √ · π · ∞</span>
+          </section>
+        ) : null}
+
+        <section className="home-services" aria-labelledby="home-services-title">
+          <div className="home-section-heading">
+            <p className="home-eyebrow">POUR LES ÉLÈVES ET LES FAMILLES</p>
+            <h2 id="home-services-title">Des outils pour apprendre et suivre les progrès</h2>
+          </div>
+          <div className="home-service-list">
+            {[
+              { title: copy.tutorTitle, text: copy.tutorText },
+              { title: copy.coursesTitle, text: copy.coursesText },
+              { title: copy.familyTitle, text: copy.familyText },
+            ].map((service, index) => (
+              <article className="home-service" key={service.title}>
+                <span className="home-service-index" aria-hidden="true">0{index + 1}</span>
+                <div>
+                  <h3>{service.title}</h3>
+                  <p>{service.text}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {ressources && ressources.length > 0 ? (
+          <section className="home-resources" aria-labelledby="home-resources-title">
+            <div className="home-section-heading">
+              <p className="home-eyebrow">RESSOURCES PUBLIÉES</p>
+              <h2 id="home-resources-title">Des cours et annales pour les classes d’examen</h2>
+              <p>Voici une sélection de cours et d’annales. Après connexion, le contenu choisi sera repéré dans la bibliothèque.</p>
+            </div>
+            <ul className="home-resource-list">
+              {ressources.map((ressource) => (
+                <li className="home-resource-row" key={ressource.id}>
+                  <Link
+                    href={`/eleve/bibliotheque?ressource=${ressource.id}#ressource-${ressource.id}`}
+                    className="home-resource-row-link"
+                    aria-label={`Consulter « ${ressource.title} » dans la bibliothèque`}
+                  >
+                    <div>
+                      <p className="home-resource-title">{ressource.title}</p>
+                      <p className="home-resource-meta">
+                        {TYPES_RESSOURCE[ressource.type] ?? ressource.type}
+                        {ressource.level_id ? ` · ${nomNiveau(ressource.level_id)}` : ""}
+                        {ressource.subject_id ? ` · ${nomMatiere(ressource.subject_id)}` : ""}
+                        {ressource.exam_year ? ` · ${ressource.exam_year}` : ""}
+                      </p>
+                    </div>
+                    <span className="home-resource-open">Voir dans la bibliothèque <span aria-hidden="true">↗</span></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link href="/inscription-eleve" className="home-button home-button-secondary">
+              Créer un compte pour accéder aux ressources
+            </Link>
+          </section>
+        ) : null}
 
         <section className="home-closing" aria-labelledby="home-closing-title">
           <div>

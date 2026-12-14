@@ -1,0 +1,278 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export type ModeSasPay = "sandbox" | "production";
+type Objet = Record<string, unknown>;
+
+type Configuration = {
+  mode: ModeSasPay;
+  apiKey: string;
+  webhookSecret: string;
+  base: string;
+};
+
+export type PaiementSasPay = {
+  sessionId: string;
+  paymentId: string;
+  amount: number;
+  currency: "XOF";
+  status: "pending" | "success" | "failed";
+};
+
+function estObjet(value: unknown): value is Objet {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function configuration(): Configuration {
+  const mode = process.env.SASPAY_MODE?.trim();
+  const apiKey = process.env.SASPAY_API_KEY?.trim();
+  const webhookSecret = process.env.SASPAY_WEBHOOK_SECRET?.trim();
+  if ((mode !== "sandbox" && mode !== "production") || !apiKey || !webhookSecret) {
+    throw new Error("SASPAY_NON_CONFIGURE");
+  }
+  // L'environnement est déterminé par l'hôte, pas seulement par le préfixe de clé.
+  if ((mode === "sandbox" && !apiKey.startsWith("sk_test_")) || (mode === "production" && !apiKey.startsWith("sk_live_"))) {
+    throw new Error("SASPAY_CLE_MODE_INVALIDE");
+  }
+  return {
+    mode,
+    apiKey,
+    webhookSecret,
+    base: mode === "sandbox" ? "https://sandbox-api.saspay.me" : "https://api.saspay.me",
+  };
+}
+
+export function modeSasPay(): ModeSasPay | null {
+  const mode = process.env.SASPAY_MODE?.trim();
+  return mode === "sandbox" || mode === "production" ? mode : null;
+}
+
+export function saspayEstConfigure(): boolean {
+  try {
+    configuration();
+    const rawSite = process.env.SITE_URL?.trim();
+    if (!rawSite) return false;
+    const site = new URL(rawSite);
+    const local = site.hostname === "localhost" || site.hostname === "127.0.0.1";
+    return (site.protocol === "https:" || (local && site.protocol === "http:")) && !site.username && !site.password;
+  } catch {
+    return false;
+  }
+}
+
+function origineSite(): string {
+  const rawSite = process.env.SITE_URL?.trim();
+  if (!rawSite) throw new Error("SITE_URL_NON_CONFIGURE");
+  let site: URL;
+  try {
+    site = new URL(rawSite);
+  } catch {
+    throw new Error("SITE_URL_NON_CONFIGURE");
+  }
+  const local = site.hostname === "localhost" || site.hostname === "127.0.0.1";
+  if ((site.protocol !== "https:" && !(local && site.protocol === "http:")) || site.username || site.password) {
+    throw new Error("SITE_URL_NON_CONFIGURE");
+  }
+  return site.origin;
+}
+
+async function requete(url: string, init: RequestInit): Promise<Objet> {
+  let response: Response;
+  try {
+    response = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(15000) });
+  } catch {
+    throw new Error("SASPAY_RESEAU");
+  }
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("SASPAY_REPONSE_INVALIDE");
+  }
+  if (!response.ok) throw new Error(`SASPAY_HTTP_${response.status}`);
+  if (!estObjet(body)) throw new Error("SASPAY_REPONSE_INVALIDE");
+  return estObjet(body.data) ? body.data : body;
+}
+
+function headers(config: Configuration): HeadersInit {
+  return { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" };
+}
+
+function uuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+function montantXof(value: unknown): number {
+  if (typeof value !== "string" && typeof value !== "number") return NaN;
+  const texte = String(value);
+  if (!/^\d+(?:\.\d{1,2})?$/.test(texte)) return NaN;
+  const nombre = Number(texte);
+  return Number.isSafeInteger(nombre) ? nombre : NaN;
+}
+
+function montantDecimalPositif(value: unknown): number {
+  if (typeof value !== "string" && typeof value !== "number") return NaN;
+  const texte = String(value);
+  if (!/^\d+(?:\.\d{1,2})?$/.test(texte)) return NaN;
+  const nombre = Number(texte);
+  return Number.isFinite(nombre) && nombre > 0 ? nombre : NaN;
+}
+
+function metadataCorrespond(session: Objet, paymentIdAttendu: string): boolean {
+  const metadata = estObjet(session.metadata) ? session.metadata : null;
+  const paymentId = metadata?.payment_id;
+  // L'identifiant de session conservé en base lie déjà cette session à ce paiement.
+  // Si SasPay renvoie les métadonnées, on rejette tout identifiant contradictoire.
+  return paymentId === undefined || paymentId === null || paymentId === "" || paymentId === paymentIdAttendu;
+}
+
+function urlCheckout(value: unknown, mode: ModeSasPay): string {
+  if (typeof value !== "string") throw new Error("SASPAY_URL_MANQUANTE");
+  let checkout: URL;
+  try {
+    checkout = new URL(value);
+  } catch {
+    throw new Error("SASPAY_URL_INVALIDE");
+  }
+  const domaine = mode === "sandbox" ? "sandbox-checkout.saspay.me" : "pay.saspay.me";
+  if (checkout.protocol !== "https:" || checkout.hostname !== domaine || !checkout.pathname.startsWith("/checkout/") || checkout.username || checkout.password) {
+    throw new Error("SASPAY_URL_INVALIDE");
+  }
+  return checkout.toString();
+}
+
+export async function lireUrlCheckoutSasPay(sessionId: string, paymentIdAttendu: string): Promise<string> {
+  if (!uuid(sessionId) || !uuid(paymentIdAttendu)) throw new Error("SASPAY_REFERENCE_INVALIDE");
+  const config = configuration();
+  const session = await requete(`${config.base}/api/v1/checkout-sessions/${encodeURIComponent(sessionId)}/`, {
+    method: "GET",
+    headers: headers(config),
+  });
+  if (session.id !== sessionId || !metadataCorrespond(session, paymentIdAttendu)) {
+    throw new Error("SASPAY_SESSION_INVALIDE");
+  }
+  return urlCheckout(session.checkout_url, config.mode);
+}
+
+export async function creerSessionSasPay(p: {
+  paymentId: string;
+  amount: number;
+  customerName: string;
+  customerEmail: string;
+}): Promise<{ sessionId: string; checkoutUrl: string }> {
+  if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
+    throw new Error("SASPAY_PARAMETRES_INVALIDES");
+  }
+  if (!p.customerName.trim() || !p.customerEmail.trim()) throw new Error("SASPAY_CLIENT_INVALIDE");
+
+  const config = configuration();
+  const site = origineSite();
+  const retour = new URL(`/paiement/retour?p=${encodeURIComponent(p.paymentId)}`, site).toString();
+  const session = await requete(`${config.base}/api/v1/checkout-sessions/`, {
+    method: "POST",
+    headers: headers(config),
+    body: JSON.stringify({
+      amount: p.amount.toFixed(2),
+      currency: "XOF",
+      country: "CI",
+      description: "Abonnement L’École Ivoirienne",
+      customer_email: p.customerEmail.trim().slice(0, 254),
+      customer_name: p.customerName.trim().slice(0, 120),
+      return_url: retour,
+      metadata: { payment_id: p.paymentId },
+    }),
+  });
+  if (!uuid(session.id)) throw new Error("SASPAY_SESSION_INVALIDE");
+  return { sessionId: session.id, checkoutUrl: urlCheckout(session.checkout_url, config.mode) };
+}
+
+export async function confirmerSessionSasPay(sessionId: string, paymentIdAttendu: string): Promise<PaiementSasPay> {
+  if (!uuid(sessionId) || !uuid(paymentIdAttendu)) throw new Error("SASPAY_REFERENCE_INVALIDE");
+  const config = configuration();
+
+  const [session, statut] = await Promise.all([
+    requete(`${config.base}/api/v1/checkout-sessions/${encodeURIComponent(sessionId)}/`, {
+      method: "GET",
+      headers: headers(config),
+    }),
+    requete(`${config.base}/api/v1/checkout-sessions/${encodeURIComponent(sessionId)}/status/`, {
+      method: "GET",
+      headers: headers(config),
+    }),
+  ]);
+
+  const amount = montantXof(session.amount);
+  if (
+    session.id !== sessionId || !metadataCorrespond(session, paymentIdAttendu) ||
+    amount <= 0 || session.currency !== "XOF"
+  ) {
+    throw new Error("SASPAY_SESSION_INVALIDE");
+  }
+
+  const statusSession = typeof statut.status === "string" ? statut.status.toUpperCase() : "";
+  const statusTransaction = typeof statut.transaction_status === "string" ? statut.transaction_status.toUpperCase() : "";
+  if (statusSession === "CANCELLED" || statusSession === "EXPIRED" || statusTransaction === "FAILED" || statusTransaction === "CANCELLED") {
+    return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "failed" };
+  }
+  if (statusSession !== "PAID" || statusTransaction !== "SUCCESS") {
+    return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "pending" };
+  }
+
+  if (!uuid(statut.transaction_id)) throw new Error("SASPAY_TRANSACTION_INVALIDE");
+  const transaction = await requete(
+    `${config.base}/api/v1/payments/${encodeURIComponent(statut.transaction_id)}/verify/`,
+    { method: "GET", headers: headers(config) },
+  );
+  const montantTransactionValide = transaction.currency === "XOF"
+    ? montantXof(transaction.requested_amount) === amount
+    // SasPay converts card sessions to USD; the checkout session remains the XOF source amount.
+    : transaction.currency === "USD" && Number.isFinite(montantDecimalPositif(transaction.requested_amount));
+  if (
+    transaction.id !== statut.transaction_id ||
+    typeof statut.transaction_reference !== "string" || transaction.reference !== statut.transaction_reference ||
+    String(transaction.status).toUpperCase() !== "SUCCESS" ||
+    String(transaction.transaction_type).toUpperCase() !== "PAIEMENT" ||
+    String(transaction.flow_direction).toUpperCase() !== "INBOUND" ||
+    !montantTransactionValide
+  ) {
+    if (["FAILED", "CANCELLED"].includes(String(transaction.status).toUpperCase())) {
+      return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "failed" };
+    }
+    throw new Error("SASPAY_TRANSACTION_INVALIDE");
+  }
+  return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "success" };
+}
+
+export function signatureWebhookSasPayValide(input: {
+  rawBody: string;
+  signature: string | null;
+  timestamp: string | null;
+  nowSeconds?: number;
+}): boolean {
+  try {
+    const config = configuration();
+    if (!input.signature || !/^[a-f0-9]{64}$/.test(input.signature) || !input.timestamp || !/^\d{10}$/.test(input.timestamp)) return false;
+    const timestamp = Number(input.timestamp);
+    const now = input.nowSeconds ?? Math.floor(Date.now() / 1000);
+    if (Math.abs(now - timestamp) > 300) return false;
+    const expected = createHmac("sha256", config.webhookSecret)
+      .update(`${input.timestamp}.${input.rawBody}`, "utf8")
+      .digest("hex");
+    return timingSafeEqual(Buffer.from(input.signature, "ascii"), Buffer.from(expected, "ascii"));
+  } catch {
+    return false;
+  }
+}
+
+export function lireEvenementSasPay(value: unknown): { event: string; paymentId?: string; sessionId?: string } | null {
+  if (!estObjet(value) || !estObjet(value.data)) return null;
+  const event = typeof value.event === "string" ? value.event : "";
+  const metadata = estObjet(value.data.metadata) ? value.data.metadata : null;
+  const paymentId = metadata?.payment_id;
+  const sessionValue = value.data.checkout_session_id ?? value.data.session_id ?? value.data.checkout_session;
+  const sessionId = typeof sessionValue === "string"
+    ? sessionValue
+    : estObjet(sessionValue) ? sessionValue.id : undefined;
+  if (uuid(paymentId)) return { event, paymentId, ...(uuid(sessionId) ? { sessionId } : {}) };
+  if (uuid(sessionId)) return { event, sessionId };
+  return { event };
+}

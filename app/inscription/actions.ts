@@ -32,7 +32,13 @@ export async function inscrireParent(formData: FormData) {
     if (!forfait) echec("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.", null);
   }
 
-  const { data, error } = await supabase.auth.signUp({ email, password: motDePasse });
+  const callback = new URL("/auth/callback", process.env.SITE_URL || "http://localhost:3000");
+  callback.searchParams.set("next", planId ? `/parent/offres?plan=${planId}` : "/parent");
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password: motDePasse,
+    options: { emailRedirectTo: callback.toString() },
+  });
   if (error || !data.user) echec("Inscription impossible. Cet email est peut-être déjà utilisé.", planId);
 
   // Le profil est créé côté serveur
@@ -50,8 +56,9 @@ export async function inscrireParent(formData: FormData) {
     if (data.session) {
       redirect(`/parent/offres?plan=${planId}`);
     }
-    redirect(`/connexion?plan=${planId}`);
+    redirect(`/inscription?succes=confirmation&plan=${planId}`);
   }
 
-  redirect("/parent");
+  if (data.session) redirect("/parent");
+  redirect("/inscription?succes=confirmation");
 }

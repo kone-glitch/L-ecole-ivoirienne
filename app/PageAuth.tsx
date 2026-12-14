@@ -1,6 +1,6 @@
-﻿import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import MarqueEcole from "./MarqueEcole";
 
 export default function PageAuth({
   titre,
@@ -16,9 +16,9 @@ export default function PageAuth({
   return (
     <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-4 sm:px-6">
       <header className="verre-nav flex items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-3">
-          <Image src="/logo.png" alt="École Ivoirienne" width={320} height={160} priority className="h-12 w-auto" />
-          <span className="hidden font-display text-lg font-bold sm:block">École Ivoirienne</span>
+        <Link href="/" className="flex items-center gap-3" aria-label="Accueil — École Ivoirienne">
+          <MarqueEcole />
+          <span className="font-display text-base font-bold sm:text-lg">École Ivoirienne</span>
         </Link>
         <Link href="/" className="btn btn-verre">Retour à l'accueil</Link>
       </header>

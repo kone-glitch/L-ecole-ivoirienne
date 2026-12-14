@@ -1,4 +1,5 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
@@ -33,7 +34,7 @@ export default async function Page({
         <p className="mb-4 text-slate-700">
           Ce contenu est introuvable ou n'est pas inclus dans ton offre.
         </p>
-        <a href="/eleve" className="text-emerald-700 underline">Retour à la bibliothèque</a>
+        <Link href="/eleve/bibliotheque" className="text-emerald-700 underline">Retour à la bibliothèque</Link>
       </main>
     );
   }
@@ -52,7 +53,7 @@ export default async function Page({
 
   return (
     <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
-      <a href="/eleve" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</a>
+      <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</Link>
       <h1 className="mb-1 mt-4 text-2xl font-bold">{contenu.title}</h1>
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 

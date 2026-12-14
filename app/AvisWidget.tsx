@@ -82,7 +82,11 @@ export default function AvisWidget() {
 
   return (
     <>
-      <button type="button" className="avis-floating-button" onClick={ouvrir}>
+      <button
+        type="button"
+        className={`avis-floating-button${pathname === "/" ? " is-home-page" : ""}`}
+        onClick={ouvrir}
+      >
         <MessageSquareText size={18} aria-hidden="true" />
         <span>Donner un avis</span>
       </button>

@@ -172,7 +172,7 @@
 .student-nav-link.is-active {
   border-color: color-mix(in srgb, var(--student-accent) 44%, transparent);
   color: var(--theme-on-accent, #fff);
-  background: var(--student-accent);
+  background: var(--student-primary);
 }
 
 .student-nav-dot {
@@ -294,7 +294,7 @@
 }
 
 .student-plan-pill:focus-visible {
-  outline: 3px solid var(--student-accent);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -398,7 +398,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--student-accent);
+  background: var(--student-primary);
   transition: width 180ms ease;
 }
 
@@ -551,7 +551,7 @@
 }
 
 .student-family-copy-button:focus-visible {
-  outline: 3px solid var(--student-accent);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -704,7 +704,7 @@
 .student-welcome-links a:first-child {
   border-color: var(--student-accent);
   color: var(--theme-on-accent, #fff);
-  background: var(--student-accent);
+  background: var(--student-primary);
 }
 
 .student-welcome-links a:hover {
@@ -713,7 +713,7 @@
 }
 
 .student-welcome-links a:first-child:hover {
-  background: color-mix(in srgb, var(--student-accent) 86%, #000);
+  background: var(--theme-primary-strong);
 }
 
 .student-question-box {
@@ -879,6 +879,23 @@
   transform: translateY(-1px);
 }
 
+.student-resource-row.is-selected {
+  border-color: var(--student-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--student-primary) 14%, transparent);
+  scroll-margin-top: 1.5rem;
+}
+
+.student-resource-selected-label {
+  display: inline-flex;
+  margin-top: 0.28rem;
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  color: var(--student-primary);
+  background: var(--theme-accent-soft);
+  font-size: 0.67rem;
+  font-weight: 800;
+}
+
 .student-resource-icon {
   display: grid;
   width: 2.7rem;
@@ -1013,7 +1030,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--student-accent);
+  background: var(--student-primary);
   transition: width 220ms ease;
 }
 
@@ -1225,7 +1242,7 @@
 .student-nav-link:focus-visible,
 .student-logout:focus-visible,
 .student-resource-open:focus-visible {
-  outline: 3px solid var(--student-accent);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -1383,12 +1400,12 @@
   }
 
   .student-tutor-page > div.flex.flex-col {
-    padding-bottom: 0.5rem;
+    padding-bottom: 2rem;
   }
 
   .student-composer {
     position: sticky;
-    bottom: 0.5rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
 
   .student-history-row {
@@ -1595,7 +1612,7 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
 }
 
 .student-app :is(a, button, input, textarea, select):focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--student-accent) 72%, #fff);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 

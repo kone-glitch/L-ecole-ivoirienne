@@ -3,6 +3,43 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function changerEmailParent(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (email.length > 254 || !EMAIL.test(email)) {
+    redirect("/parent/parametres?erreur=email");
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/connexion");
+
+  const { data: profil } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profil?.role !== "parent") redirect("/eleve");
+  if (user.email?.toLowerCase() === email) {
+    redirect("/parent/parametres?erreur=identique");
+  }
+
+  const siteUrl = process.env.SITE_URL || "http://localhost:3000";
+  const callback = new URL("/auth/callback", siteUrl);
+  callback.searchParams.set("next", "/parent/parametres?etat=confirme");
+  const { data, error } = await supabase.auth.updateUser(
+    { email },
+    { emailRedirectTo: callback.toString() },
+  );
+  if (error) {
+    console.error("[parent-parametres] Changement d'email impossible", error.code);
+    redirect("/parent/parametres?erreur=email");
+  }
+  redirect(data.user?.email?.toLowerCase() === email
+    ? "/parent/parametres?etat=confirme"
+    : "/parent/parametres?etat=confirmation");
+}
 export async function changerMotDePasseParent(formData: FormData) {
   const motDePasseActuel = String(formData.get("current_password") ?? "");
   const nouveauMotDePasse = String(formData.get("new_password") ?? "");

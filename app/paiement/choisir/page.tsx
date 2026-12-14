@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { modeSasPay, saspayEstConfigure } from "@/lib/saspay";
 import { payer } from "../actions";
 import {
   dureeForfait,
@@ -11,18 +12,12 @@ import {
 } from "@/lib/abonnements-affichage";
 
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
-const METHODES = [
-  { id: "wave", nom: "Payer avec Wave", style: "bg-sky-600 text-white hover:bg-sky-700" },
-  { id: "orange", nom: "Payer avec Orange Money", style: "bg-orange-500 text-white hover:bg-orange-600" },
-  { id: "mtn", nom: "Payer avec MTN Mobile Money", style: "bg-yellow-300 text-slate-950 hover:bg-yellow-400" },
-  { id: "moov", nom: "Payer avec Moov Money", style: "bg-blue-700 text-white hover:bg-blue-800" },
-  { id: "djamo", nom: "Payer avec Djamo", style: "bg-slate-950 text-white hover:bg-slate-800" },
-  {
-    id: "carte",
-    nom: "Payer par carte bancaire",
-    detail: "Visa · Mastercard · GIM-UEMOA",
-    style: "border border-slate-300 bg-white text-slate-900 hover:bg-slate-50",
-  },
+const MOYENS = [
+  { id: "wave", nom: "Wave" },
+  { id: "orange", nom: "Orange Money" },
+  { id: "mtn", nom: "MTN MoMo" },
+  { id: "moov", nom: "Moov Money" },
+  { id: "carte", nom: "Carte Visa / Mastercard", detail: "USD sur le canal carte" },
 ];
 
 function MarquePaiement({ id }: { id: string }) {
@@ -38,7 +33,6 @@ function MarquePaiement({ id }: { id: string }) {
             <span className="size-6 rounded-full bg-amber-400/95" />
           </span>
         </span>
-        <span className="flex h-9 items-center rounded-md border border-emerald-700 bg-white px-2 text-[10px] font-extrabold leading-none text-emerald-800">GIM</span>
       </span>
     );
   }
@@ -73,12 +67,6 @@ function MarquePaiement({ id }: { id: string }) {
         <span className="text-sm">moov</span>
       </span>
     ),
-    djamo: (
-      <span className="flex items-center gap-1.5 font-black tracking-tight text-slate-950">
-        <span className="flex size-6 items-center justify-center rounded-full bg-emerald-500 text-sm text-white">d</span>
-        <span className="text-sm">djamo</span>
-      </span>
-    ),
   };
   return (
     <span aria-hidden="true" className={tuile}>
@@ -102,7 +90,7 @@ export default async function Page({
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, full_name")
     .eq("id", user.id)
     .maybeSingle();
   let studentId: string;
@@ -157,21 +145,22 @@ export default async function Page({
     );
   }
 
-  const paiementConfigure = Boolean(
-    process.env.JEKO_API_KEY &&
-    process.env.JEKO_API_KEY_ID &&
-    process.env.JEKO_STORE_ID &&
-    process.env.JEKO_WEBHOOK_SECRET &&
-    process.env.SITE_URL,
-  );
+  const paiementConfigure = saspayEstConfigure();
+  const modePaiement = modeSasPay();
+  const morceauxNom = (profil?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
 
   return (
     <main className="mx-auto max-w-md px-6 py-12">
-      <h1 className="mb-2 text-2xl font-bold">Choisis ton moyen de paiement</h1>
+      <h1 className="mb-2 text-2xl font-bold">Récapitulatif avant paiement</h1>
       {erreur ? <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{erreur}</p> : null}
       {!paiementConfigure ? (
         <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          Le paiement sécurisé est en cours de configuration. Les moyens de paiement seront activés dès que la notification Jèko sera configurée.
+          Le paiement SasPay sera disponible dès que la clé API, le secret du webhook et l'adresse du site seront configurés.
+        </p>
+      ) : null}
+      {paiementConfigure && modePaiement === "sandbox" ? (
+        <p role="status" className="mb-4 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950">
+          Mode test : aucune somme réelle ne sera débitée et aucun abonnement ne sera activé.
         </p>
       ) : null}
       <p className="mb-6 rounded-lg border bg-white p-4">
@@ -184,34 +173,56 @@ export default async function Page({
       </p>
 
       <p className="mb-4 text-sm text-slate-600">
-        Pour la carte bancaire, le paiement s’ouvre sur la page sécurisée Jèko. Les moyens affichés dépendent de ceux activés pour le magasin.
+        Le checkout sécurisé SasPay affichera les moyens réellement disponibles pour cette transaction. Les logos ci-dessous sont indicatifs ; choisis ton moyen de paiement sur la page SasPay.
       </p>
 
       <form action={payer} className="flex flex-col gap-3">
         <input type="hidden" name="plan_id" value={offre.id} />
         <input type="hidden" name="retour" value={retourSur} />
         <input type="hidden" name="student_id" value={studentId} />
-        {METHODES.map((methode) => (
-          <button
-            key={methode.id}
-            name="methode"
-            value={methode.id}
-            disabled={!paiementConfigure}
-            className={`rounded-lg p-4 font-semibold transition-colors ${methode.style}`}
-          >
-            <span className="flex items-center gap-3 text-left">
-              <MarquePaiement id={methode.id} />
-              <span>
-                <span className="block">{methode.nom}</span>
-                {"detail" in methode ? <span className="mt-0.5 block text-xs font-medium opacity-75">{methode.detail}</span> : null}
-              </span>
-            </span>
-          </button>
-        ))}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-semibold text-slate-800">
+            Prénom <span className="font-normal text-slate-500">(facultatif)</span>
+            <input
+              name="first_name"
+              autoComplete="given-name"
+              defaultValue={morceauxNom[0] ?? ""}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 font-normal outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+            />
+          </label>
+          <label className="text-sm font-semibold text-slate-800">
+            Nom <span className="font-normal text-slate-500">(facultatif)</span>
+            <input
+              name="last_name"
+              autoComplete="family-name"
+              defaultValue={morceauxNom.slice(1).join(" ")}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-3 font-normal outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+            />
+          </label>
+        </div>
+        <div role="list" aria-label="Réseaux de paiement indicatifs" className="grid grid-cols-2 gap-3">
+          {MOYENS.map((moyen) => (
+            <div role="listitem" key={moyen.id} className="flex min-h-24 flex-col items-start justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+              <MarquePaiement id={moyen.id} />
+              <span className="text-xs font-semibold text-slate-800">{moyen.nom}</span>
+              {"detail" in moyen ? <span className="text-[11px] text-amber-800">{moyen.detail}</span> : null}
+            </div>
+          ))}
+        </div>
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+          Djamo n’est pas listé comme canal séparé dans le catalogue SasPay. Une carte Djamo Visa pourrait passer par le canal carte si elle est acceptée; la documentation annonce ce canal en USD, donc vérifie le montant affiché avant de payer.
+        </p>
+        <button
+          type="submit"
+          disabled={!paiementConfigure}
+          className="rounded-xl bg-emerald-700 px-5 py-4 text-center font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Continuer vers le paiement sécurisé SasPay
+        </button>
       </form>
 
       <p className="mt-4 text-xs text-slate-500">
-        Tu seras redirigé vers une page de paiement sécurisée. Ton abonnement s'active dès que le paiement est confirmé, ce qui peut prendre quelques minutes.
+        SasPay est une couche technique reliant votre paiement à des prestataires tiers. L'abonnement s'active uniquement après vérification du statut de la transaction côté serveur.
       </p>
       <Link href={retourSur} className="mt-4 inline-block text-sm text-slate-600 underline">← Annuler</Link>
     </main>

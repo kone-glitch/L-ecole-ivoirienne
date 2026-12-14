@@ -5,10 +5,29 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
+function retourBibliothequeEleve(retour: string): string | null {
+  try {
+    const url = new URL(retour, "https://ecole-ivoirienne.invalid");
+    const identifiants = [...url.searchParams.entries()];
+    if (
+      url.origin !== "https://ecole-ivoirienne.invalid" ||
+      url.pathname !== "/eleve/bibliotheque" ||
+      identifiants.length !== 1
+    ) return null;
+
+    const [cle, id] = identifiants[0];
+    if (cle !== "ressource" || !/^[1-9]\d*$/.test(id) || url.hash !== `#ressource-${id}`) return null;
+    return `/eleve/bibliotheque?ressource=${id}#ressource-${id}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function seConnecter(formData: FormData) {
   const identifiant = String(formData.get("identifiant") ?? "").trim().toLowerCase();
   const motDePasse = String(formData.get("password") ?? "");
   const planId = lireIdForfait(formData.get("plan_id"));
+  const retour = String(formData.get("retour") ?? "");
   const suitePlan = planId ? `&plan=${planId}` : "";
 
   // Un élève peut toujours utiliser son identifiant même après avoir ajouté un email de récupération.
@@ -37,7 +56,8 @@ export async function seConnecter(formData: FormData) {
     password: motDePasse,
   });
   if (error || !data.user) {
-    redirect(`/connexion?erreur=${encodeURIComponent("Identifiants incorrects.")}${suitePlan}`);
+    const suiteRetour = retour ? `&retour=${encodeURIComponent(retour)}` : "";
+    redirect(`/connexion?erreur=${encodeURIComponent("Identifiants incorrects.")}${suitePlan}${suiteRetour}`);
   }
 
   const { data: profil } = await supabase
@@ -64,6 +84,14 @@ export async function seConnecter(formData: FormData) {
 
     redirect(`${espaceOffres}?erreur=${encodeURIComponent("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.")}`);
   }
+
+  const retoursEleve = ["/eleve", "/eleve/bibliotheque", "/eleve/historique", "/eleve/offres"];
+  const retoursParent = ["/parent", "/parent/offres", "/parent/historique", "/parent/parametres"];
+  const retourRessource = retourBibliothequeEleve(retour);
+  if (profil?.role === "student" && (retoursEleve.includes(retour) || retourRessource)) {
+    redirect(retourRessource ?? retour);
+  }
+  if (profil?.role === "parent" && retoursParent.includes(retour)) redirect(retour);
 
   redirect(profil?.role === "admin" ? "/admin" : profil?.role === "student" ? "/eleve" : "/parent");
 }

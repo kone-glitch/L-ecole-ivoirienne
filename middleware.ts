@@ -2,8 +2,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
-  // Endpoint public, authentifié par la signature HMAC de Jèko.
-  if (request.nextUrl.pathname === "/api/webhooks/jeko") {
+  // Webhooks publics, authentifiés par leurs secrets dédiés.
+  if (
+    request.nextUrl.pathname === "/api/webhooks/jeko" ||
+    request.nextUrl.pathname === "/api/webhooks/saspay"
+  ) {
     return NextResponse.next();
   }
 

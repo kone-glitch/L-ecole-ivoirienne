@@ -1,6 +1,79 @@
-﻿import Maths from "./Maths";
+import type { ReactNode } from "react";
+import Maths from "./Maths";
 
-// Schémas dans un cadre à police fixe, formules dessinées par KaTeX
+function TexteEnLigne({ texte }: { texte: string }) {
+  const morceaux = texte.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
+  return (
+    <>
+      {morceaux.map((morceau, index) => {
+        if (morceau.startsWith("**") && morceau.endsWith("**")) {
+          return <strong key={index}><Maths texte={morceau.slice(2, -2)} /></strong>;
+        }
+        if (morceau.startsWith("*") && morceau.endsWith("*")) {
+          return <em key={index}><Maths texte={morceau.slice(1, -1)} /></em>;
+        }
+        if (morceau.startsWith("`") && morceau.endsWith("`")) {
+          return <code key={index} className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.92em]">{morceau.slice(1, -1)}</code>;
+        }
+        return <Maths key={index} texte={morceau} />;
+      })}
+    </>
+  );
+}
+
+function TexteStructure({ texte }: { texte: string }) {
+  const lignes = texte.trim().split(/\r?\n/);
+  const blocs: ReactNode[] = [];
+  let index = 0;
+
+  while (index < lignes.length) {
+    const ligne = lignes[index].trim();
+    if (!ligne) {
+      index += 1;
+      continue;
+    }
+
+    const titre = ligne.match(/^#{1,3}\s+(.+)$/);
+    if (titre) {
+      blocs.push(<h3 key={index} className="text-base font-bold text-slate-900"><TexteEnLigne texte={titre[1]} /></h3>);
+      index += 1;
+      continue;
+    }
+
+    const premierElement = ligne.match(/^(?:[-*•]\s+|\d+[.)]\s+)/);
+    if (premierElement) {
+      const ordonnee = /^\d/.test(ligne);
+      const items: string[] = [];
+      while (index < lignes.length) {
+        const element = lignes[index].trim().match(/^(?:[-*•]\s+|\d+[.)]\s+)(.+)$/);
+        if (!element || /^\d/.test(lignes[index].trim()) !== ordonnee) break;
+        items.push(element[1]);
+        index += 1;
+      }
+      const Liste = ordonnee ? "ol" : "ul";
+      blocs.push(
+        <Liste key={`liste-${index}`} className={`${ordonnee ? "list-decimal" : "list-disc"} space-y-1 pl-6`}>
+          {items.map((item, itemIndex) => <li key={itemIndex}><TexteEnLigne texte={item} /></li>)}
+        </Liste>,
+      );
+      continue;
+    }
+
+    const paragraphe = [ligne];
+    index += 1;
+    while (index < lignes.length) {
+      const suivante = lignes[index].trim();
+      if (!suivante || /^#{1,3}\s+/.test(suivante) || /^(?:[-*•]\s+|\d+[.)]\s+)/.test(suivante)) break;
+      paragraphe.push(suivante);
+      index += 1;
+    }
+    blocs.push(<p key={`paragraphe-${index}`} className="leading-relaxed"><TexteEnLigne texte={paragraphe.join(" ")} /></p>);
+  }
+
+  return <div className="space-y-3">{blocs}</div>;
+}
+
+// Présente les formules et les schémas, puis met en forme les titres et les listes du tuteur.
 export default function Contenu({ texte }: { texte: string }) {
   const morceaux = texte.split(/\[SCHEMA\]([\s\S]*?)\[\/SCHEMA\]/);
   return (
@@ -14,7 +87,7 @@ export default function Contenu({ texte }: { texte: string }) {
             {m.trim()}
           </pre>
         ) : (
-          <Maths key={i} texte={m.replace(/^\n+|\n+$/g, "")} />
+          <TexteStructure key={i} texte={m} />
         )
       )}
     </>

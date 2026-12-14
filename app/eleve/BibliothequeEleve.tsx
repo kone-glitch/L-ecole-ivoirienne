@@ -27,7 +27,13 @@ type Classe = {
   ressources: Ressource[];
 };
 
-export default function BibliothequeEleve({ classes }: { classes: Classe[] }) {
+export default function BibliothequeEleve({
+  classes,
+  ressourceId,
+}: {
+  classes: Classe[];
+  ressourceId?: string;
+}) {
   const classesAvecDocuments = classes.filter((classe) => classe.ressources.length > 0);
 
   if (classesAvecDocuments.length === 0) {
@@ -45,10 +51,17 @@ export default function BibliothequeEleve({ classes }: { classes: Classe[] }) {
           <h3 id={`niveau-${classe.id}`}>{classe.name}</h3>
           <ul className="student-resource-list">
             {classe.ressources.map((ressource) => (
-              <li key={ressource.id} className="student-resource-row">
+              <li
+                key={ressource.id}
+                id={`ressource-${ressource.id}`}
+                className={`student-resource-row${ressourceId === String(ressource.id) ? " is-selected" : ""}`}
+              >
                 <span className="student-resource-icon"><FileText size={19} aria-hidden="true" /></span>
                 <div className="student-resource-copy">
                   <strong>{ressource.title}</strong>
+                  {ressourceId === String(ressource.id) ? (
+                    <span className="student-resource-selected-label">Ressource choisie</span>
+                  ) : null}
                   <span className="student-resource-meta">
                     <span>{TYPES[ressource.type] ?? ressource.type}</span>
                     {ressource.exam_year ? <span>{ressource.exam_year}</span> : null}

@@ -232,7 +232,7 @@
 
 .parent-button:focus-visible,
 .parent-app :is(a, button, input, select):focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--theme-accent) 70%, #fff);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 

@@ -1,11 +1,12 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { MessageCirclePlus, Send } from "lucide-react";
+import { MessageCirclePlus } from "lucide-react";
 import BandeauAbonnement from "../../BandeauAbonnement";
 import QuotaUtilise from "../QuotaUtilise";
 import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
+import BoutonEnvoyer from "./BoutonEnvoyer";
 
 export default async function Page({
   searchParams,
@@ -90,7 +91,7 @@ export default async function Page({
         </section>
       ) : null}
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
-      {info ? <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
+      {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
       <div className="mb-6 flex flex-col gap-4">
         {messages && messages.length > 0 ? (
@@ -98,14 +99,14 @@ export default async function Page({
             m.role === "user" ? (
               <div
                 key={m.id}
-                className="student-message-user ml-auto max-w-[88%] whitespace-pre-wrap rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
+                className="student-message-user ml-auto max-w-[88%] rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
               >
                 <Contenu texte={m.content} />
               </div>
             ) : (
               <div
                 key={m.id}
-                className="student-message-assistant mr-auto w-full max-w-[96%] whitespace-pre-wrap rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
+                className="student-message-assistant mr-auto w-full max-w-[96%] rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
               >
                 <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-700">Tuteur</p>
                 <Contenu texte={m.content} />
@@ -162,12 +163,10 @@ export default async function Page({
             <div className="min-w-0 flex-1">
               <QuotaUtilise utilisees={utilisees} limite={limite} />
               <p className="mt-2 text-xs text-slate-600">
-                Les réponses sont reformulées par un professeur pour t’aider à mieux comprendre.
+                Le tuteur IA prépare une explication adaptée à ta question pour t’aider à comprendre.
               </p>
             </div>
-            <button type="submit" className="student-button student-button-primary student-compose-submit shrink-0">
-              <Send size={17} aria-hidden="true" /> Envoyer
-            </button>
+            <BoutonEnvoyer />
           </div>
         </form>
       )}

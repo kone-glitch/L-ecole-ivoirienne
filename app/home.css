@@ -33,17 +33,18 @@
   text-decoration: none;
 }
 
-.home-logo {
-  display: block;
-  width: auto;
-  height: 3.35rem;
-  object-fit: contain;
-}
-
 .home-nav {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex: 1;
   gap: 0.55rem;
+}
+
+.home-nav-audiences {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .home-nav-link,
@@ -68,7 +69,7 @@
 
 .home-nav-login:hover,
 .home-footer a:hover {
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -99,7 +100,7 @@
 .home-nav a:focus-visible,
 .home-resource-row-link:focus-visible,
 .home-footer a:focus-visible {
-  outline: 3px solid var(--brand-secondary, var(--theme-accent));
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -136,7 +137,7 @@
 .home-eyebrow,
 .home-example-label {
   margin: 0 0 0.8rem;
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   font-size: 0.72rem;
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -268,7 +269,7 @@
 
 .home-service-index {
   padding-top: 0.15rem;
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   font-size: 0.78rem;
   font-weight: 850;
   letter-spacing: 0.08em;
@@ -435,7 +436,7 @@
 }
 
 .home-plan-badge.is-recommended {
-  color: var(--theme-primary-strong);
+  color: var(--theme-link);
   background: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 18%, var(--theme-surface));
 }
 
@@ -449,7 +450,7 @@
 
 .home-plan-price-note {
   margin: 0.85rem 0 0;
-  color: var(--theme-primary-strong);
+  color: var(--theme-link);
   font-size: 0.9rem;
   font-weight: 800;
 }
@@ -490,7 +491,7 @@
 }
 
 .home-plan-prices li strong {
-  color: var(--theme-primary-strong);
+  color: var(--theme-link);
   font-weight: 850;
   text-align: right;
 }
@@ -509,7 +510,7 @@
 
 .home-plan-benefits li::before {
   margin-right: 0.55rem;
-  color: var(--brand-secondary, var(--theme-accent));
+  color: var(--theme-link);
   content: "•";
   font-weight: 900;
 }
@@ -526,31 +527,32 @@
 
 .home-plan-standard .home-plan-number {
   border-color: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 40%, var(--theme-border));
-  color: var(--theme-primary-strong);
+  color: var(--theme-link);
   background: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 14%, var(--theme-surface));
 }
 
 .home-plan-premium .home-plan-number {
-  color: #5b21b6;
-  background: #f3e8ff;
+  color: var(--theme-link);
+  background: var(--theme-accent-soft);
 }
 
 .home-button-standard {
-  color: var(--theme-text);
-  background: #f59e0b;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
 }
 
 .home-button-standard:hover {
-  background: #e88b00;
+  background: var(--theme-primary-strong);
 }
 
 .home-button-premium {
   color: #fff;
-  background: #6d28d9;
+  background: var(--theme-sidebar);
 }
 
 .home-button-premium:hover {
-  background: #5b21b6;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
 }
 
 /* Noir & Or : boutons dorés et cartes sombres, avec les mêmes destinations. */
@@ -742,7 +744,7 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   pointer-events: none;
 }
 
-@media (max-width: 780px) {
+@media (max-width: 1080px) {
   .home-header {
     align-items: flex-start;
     flex-direction: column;
@@ -756,9 +758,18 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     gap: 0.45rem;
   }
 
+  .home-nav-audiences {
+    display: grid;
+    width: 100%;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
   .home-nav-link,
   .home-nav-login,
-  .home-nav-cta {
+  .home-nav-cta,
+  .home-nav-parent {
     display: inline-flex;
     min-width: 0;
     min-height: 2.8rem;
@@ -766,10 +777,6 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     justify-content: center;
     padding-inline: 0.5rem;
     text-align: center;
-  }
-
-  .home-nav-cta {
-    display: none;
   }
 
   .home-hero {
@@ -828,10 +835,6 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     gap: 0.6rem;
   }
 
-  .home-logo {
-    height: 2.8rem;
-  }
-
   .home-nav {
     display: grid;
     width: 100%;
@@ -843,9 +846,14 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     display: none;
   }
 
+  .home-nav-audiences {
+    grid-column: 1 / -1;
+  }
+
   .home-nav-link,
   .home-nav-login,
-  .home-nav-cta {
+  .home-nav-cta,
+  .home-nav-parent {
     display: inline-flex;
     min-width: 0;
     min-height: 2.8rem;
@@ -855,7 +863,8 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     text-align: center;
   }
 
-  .home-nav-cta {
+  .home-nav-cta,
+  .home-nav-parent {
     width: 100%;
     min-width: 0;
   }

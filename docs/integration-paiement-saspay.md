@@ -1,0 +1,40 @@
+# Paiements SasPay
+
+Le site crée une session de checkout SasPay depuis le serveur puis redirige le client vers le checkout hébergé. Le retour navigateur ne suffit pas à confirmer un paiement : le serveur relit la session, vérifie le statut de la transaction auprès de SasPay, puis contrôle le montant et la devise avant d'activer l'abonnement.
+
+## Prérequis du compte
+
+- Le marchand de production doit terminer le KYC et être activé.
+- Créer une clé API avec le scope `PAYIN`.
+- Les comptes et clés sandbox sont séparés de la production.
+- La production utilise `https://api.saspay.me`; le sandbox utilise `https://sandbox-api.saspay.me`. Le mode est choisi par l'hôte, pas seulement par le préfixe de la clé.
+- SasPay se décrit comme une couche technique d'intégration; les conditions et l'éligibilité des prestataires de paiement sous-jacents s'appliquent aussi.
+
+## Moyens documentés pour la Côte d'Ivoire
+
+Le catalogue public liste Wave, Orange Money, MTN MoMo et Moov Money en XOF. Il ne liste pas Djamo comme canal séparé pour la Côte d’Ivoire. Le canal carte Visa/Mastercard est global, passe par Stripe et la transaction carte est créée en USD; SasPay indique une conversion automatique depuis le montant XOF demandé. Une carte Djamo Visa peut éventuellement passer par ce canal si elle est acceptée, mais ce comportement n'est pas confirmé comme un moyen Djamo dédié. Toujours vérifier le montant final, les frais et la devise présentés avant paiement.
+
+## Variables d'environnement
+
+Dans Vercel, ajouter ces variables côté serveur pour les environnements concernés :
+
+- `SASPAY_MODE` : `sandbox` pour le test ou `production` pour l'encaissement réel.
+- `SASPAY_API_KEY` : clé SasPay autorisée pour `PAYIN`, du même environnement.
+- `SASPAY_WEBHOOK_SECRET` : secret de signature configuré dans le tableau de bord SasPay.
+- `SITE_URL` : origine HTTPS du site, par exemple `https://l-ecole-ivoirienne.vercel.app`.
+
+Ne pas mettre les clés dans le code, un commit ou le chat. La clé sandbox ne protège pas contre un débit si le code appelle l'hôte de production; l'application sélectionne l'hôte par `SASPAY_MODE` et impose la correspondance du préfixe de clé.
+
+## Webhook
+
+Créer le webhook dans le tableau de bord du marchand et abonner les événements `transaction.success`, `transaction.failed` et `transaction.cancelled` à :
+
+```text
+https://<domaine-du-site>/api/webhooks/saspay
+```
+
+Enregistrer le secret de signature dans `SASPAY_WEBHOOK_SECRET`. L'endpoint vérifie le HMAC-SHA256 du corps brut avec l'horodatage et rejette les notifications de plus de cinq minutes. Il reconfirme ensuite la session et la transaction via l'API SasPay. Les callbacks sandbox ne peuvent jamais activer un abonnement.
+
+## Base de données
+
+Exécuter `supabase/migrations/20261227_process_saspay_webhooks.sql` dans l'éditeur SQL Supabase avant le déploiement. Cette migration réserve le rapprochement aux paiements SasPay en production, rend le traitement idempotent et limite l'exécution de la fonction à `service_role`.

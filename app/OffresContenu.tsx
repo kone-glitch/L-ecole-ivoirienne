@@ -4,7 +4,7 @@ import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
-import { lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
+import { dureeForfait, lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -87,6 +87,7 @@ export default async function OffresContenu({
     : await supabase
         .from("payments")
         .select("id, plan_id, amount_xof, status, created_at")
+        .neq("provider", "saspay_sandbox")
         .order("created_at", { ascending: false })
         .limit(10);
   const nomPlan = (id: number) => {
@@ -205,16 +206,20 @@ export default async function OffresContenu({
               ) : (
                 <div className="flex flex-col gap-2">
                   {lesPlans.map((p) => (
-                    <form key={p.id} action={commander} className="flex items-center justify-between gap-2 rounded border p-2 text-sm">
+                    <form key={p.id} action={commander} className="grid gap-2 rounded border p-2 text-sm sm:flex sm:items-center sm:justify-between">
                       <input type="hidden" name="plan_id" value={p.id} />
                       <input type="hidden" name="retour" value={retour} />
                       {parent && beneficiaireId ? <input type="hidden" name="student_id" value={beneficiaireId} /> : null}
-                      <span>{PERIODES[p.period] ?? p.period} : <strong>{prix(p.price_xof)}</strong></span>
+                      <span>
+                        {PERIODES[p.period] ?? p.period} · {dureeForfait(p.duration_days)} : <strong>{prix(p.price_xof)}</strong>
+                      </span>
                       <button
+                        type="submit"
                         disabled={parent && !beneficiaireId}
-                        className={"btn min-w-24 justify-center " + (tier === "standard" ? "btn-standard" : "btn-premium")}
+                        aria-label={`Continuer vers le paiement ${NOMS[tier]} ${PERIODES[p.period] ?? p.period}${parent && enfantChoisi ? ` pour ${enfantChoisi.full_name}` : ""}`}
+                        className={"btn w-full justify-center sm:w-auto " + (tier === "standard" ? "btn-standard" : "btn-premium")}
                       >
-                        Payer
+                        Continuer
                       </button>
                     </form>
                   ))}
@@ -226,7 +231,7 @@ export default async function OffresContenu({
       </div>
 
       <p className="mt-6 text-xs text-slate-500">
-        Paiement par Wave, Orange Money, MTN, Moov, Djamo ou carte bancaire via le checkout Jèko. Les moyens disponibles dépendent de l’activation du magasin.
+        Paiement sécurisé via SasPay : Wave, Orange Money, MTN ou Moov. Le canal carte est annoncé en USD; vérifie la devise et les frais avant confirmation.
         {parent
           ? enfantChoisi
             ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`

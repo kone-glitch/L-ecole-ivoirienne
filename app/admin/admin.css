@@ -1,11 +1,11 @@
 :root {
   --admin-sidebar-bg: var(--theme-sidebar);
-  --admin-accent: var(--brand-secondary, var(--theme-accent));
+  --admin-accent: var(--theme-primary);
   --admin-accent-text: var(--theme-on-accent);
   --admin-shell-bg: var(--theme-page-bg);
   --admin-sidebar-glow: color-mix(in srgb, var(--admin-accent) 18%, transparent);
   --admin-accent-soft: var(--theme-accent-soft);
-  --admin-accent-border: color-mix(in srgb, var(--admin-accent) 35%, var(--theme-border));
+  --admin-accent-border: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 35%, var(--theme-border));
 }
 
 /* Shell administratif, isolé du reste du site */
@@ -346,9 +346,9 @@
 .admin-zone input:focus,
 .admin-zone select:focus,
 .admin-zone textarea:focus {
-  border-color: var(--theme-accent);
+  border-color: var(--theme-link);
   outline: none;
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-accent) 16%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-link) 16%, transparent);
 }
 
 .admin-zone input[type="file"] {
@@ -396,7 +396,7 @@
 .admin-footer-link:focus-visible,
 .admin-sidebar-toggle:focus-visible,
 .admin-mobile-trigger:focus-visible {
-  outline: 3px solid var(--theme-accent);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -640,8 +640,8 @@
 }
 
 .identity-theme-card.is-selected {
-  border-color: var(--theme-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-accent) 25%, transparent);
+  border-color: var(--theme-link);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-link) 25%, transparent);
 }
 
 .identity-theme-card > input {
@@ -654,7 +654,7 @@
 }
 
 .identity-theme-card:has(input:focus-visible) {
-  outline: 3px solid var(--theme-accent);
+  outline: 3px solid var(--theme-link);
   outline-offset: 3px;
 }
 
@@ -951,7 +951,7 @@
 
 .site-config-preview-label {
   margin: 2rem 0 0.45rem;
-  color: var(--apercu-secondaire, #20b486);
+  color: var(--theme-link);
   font-size: 0.7rem;
   font-weight: 850;
   letter-spacing: 0.12em;
