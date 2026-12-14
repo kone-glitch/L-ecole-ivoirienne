@@ -208,8 +208,21 @@ function urlCheckout(value: unknown, mode: ModeSasPay): string {
   } catch {
     throw new Error("SASPAY_URL_INVALIDE");
   }
-  const domaine = mode === "sandbox" ? "sandbox-checkout.saspay.me" : "pay.saspay.me";
-  if (checkout.protocol !== "https:" || checkout.hostname !== domaine || !checkout.pathname.startsWith("/checkout/") || checkout.username || checkout.password) {
+  // SasPay documente aussi `pay.saspay.me` comme checkout_url dans sa réponse
+  // d'exemple à l'endpoint sandbox. L'API choisit l'environnement de la session;
+  // l'hôte reste limité aux domaines de checkout SasPay connus.
+  const domainesAutorises = mode === "sandbox"
+    ? ["sandbox-checkout.saspay.me", "pay.saspay.me"]
+    : ["pay.saspay.me"];
+  const cheminCheckout = /^\/checkout(?:\/|$)/.test(checkout.pathname);
+  if (
+    checkout.protocol !== "https:" ||
+    !domainesAutorises.includes(checkout.hostname) ||
+    !cheminCheckout ||
+    checkout.username ||
+    checkout.password ||
+    checkout.port
+  ) {
     throw new Error("SASPAY_URL_INVALIDE");
   }
   return checkout.toString();
@@ -351,3 +364,4 @@ export function lireEvenementSasPay(value: unknown): { event: string; paymentId?
   if (uuid(sessionId)) return { event, sessionId };
   return { event };
 }
+
