@@ -46,17 +46,42 @@ export function modeSasPay(): ModeSasPay | null {
   return mode === "sandbox" || mode === "production" ? mode : null;
 }
 
-export function saspayEstConfigure(): boolean {
-  try {
-    configuration();
-    const rawSite = process.env.SITE_URL?.trim();
-    if (!rawSite) return false;
-    const site = new URL(rawSite);
-    const local = site.hostname === "localhost" || site.hostname === "127.0.0.1";
-    return (site.protocol === "https:" || (local && site.protocol === "http:")) && !site.username && !site.password;
-  } catch {
-    return false;
+/** Noms des réglages à corriger, sans jamais exposer leur contenu. */
+export function variablesSasPayManquantes(): string[] {
+  const mode = process.env.SASPAY_MODE?.trim();
+  const apiKey = process.env.SASPAY_API_KEY?.trim();
+  const webhookSecret = process.env.SASPAY_WEBHOOK_SECRET?.trim();
+  const rawSite = process.env.SITE_URL?.trim();
+  const manquantes: string[] = [];
+
+  if (mode !== "sandbox" && mode !== "production") manquantes.push("SASPAY_MODE");
+  if (!apiKey) manquantes.push("SASPAY_API_KEY");
+  else if (
+    (mode === "sandbox" && !apiKey.startsWith("sk_test_")) ||
+    (mode === "production" && !apiKey.startsWith("sk_live_"))
+  ) {
+    manquantes.push("SASPAY_API_KEY (préfixe incompatible avec SASPAY_MODE)");
   }
+  if (!webhookSecret) manquantes.push("SASPAY_WEBHOOK_SECRET");
+
+  let siteValide = false;
+  try {
+    const site = new URL(rawSite ?? "");
+    const local = site.hostname === "localhost" || site.hostname === "127.0.0.1";
+    siteValide =
+      (site.protocol === "https:" || (local && site.protocol === "http:")) &&
+      !site.username &&
+      !site.password;
+  } catch {
+    // L'adresse absente ou mal formée est signalée sans révéler sa valeur.
+  }
+  if (!siteValide) manquantes.push("SITE_URL (URL HTTPS publique)");
+
+  return manquantes;
+}
+
+export function saspayEstConfigure(): boolean {
+  return variablesSasPayManquantes().length === 0;
 }
 
 function origineSite(): string {

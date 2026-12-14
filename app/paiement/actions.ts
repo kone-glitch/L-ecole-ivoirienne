@@ -9,6 +9,7 @@ import {
   lireUrlCheckoutSasPay,
   modeSasPay,
   saspayEstConfigure,
+  variablesSasPayManquantes,
 } from "@/lib/saspay";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
@@ -72,7 +73,11 @@ export async function payer(formData: FormData) {
   if (!plan) echec("Offre introuvable.");
 
   const mode = modeSasPay();
-  if (!mode || !saspayEstConfigure()) echec("Le paiement SasPay n'est pas encore configuré pour ce site.");
+  if (!mode || !saspayEstConfigure()) {
+    const manquantes = variablesSasPayManquantes();
+    console.error("[paiement] Configuration SasPay incomplète", manquantes.join(", ") || "SASPAY_MODE");
+    echec(`Paiement désactivé : configure dans Vercel ${manquantes.join(", ") || "SASPAY_MODE"}, puis redéploie.`);
+  }
   const fournisseur = mode === "sandbox" ? "saspay_sandbox" : "saspay";
   const admin = createAdminClient();
 
@@ -163,7 +168,9 @@ export async function payer(formData: FormData) {
     const code = error instanceof Error ? error.message : "ERREUR";
     console.error("[paiement] Création de session SasPay impossible", code);
     echec(
-      code === "SASPAY_CLE_MODE_INVALIDE"
+      code === "SASPAY_NON_CONFIGURE"
+        ? `Configuration SasPay incomplète : ${variablesSasPayManquantes().join(", ") || "vérifie les réglages Vercel"}.`
+        : code === "SASPAY_CLE_MODE_INVALIDE"
         ? "La clé SasPay ne correspond pas au mode sandbox ou production configuré."
         : code === "SASPAY_HTTP_401" || code === "SASPAY_HTTP_403"
           ? "SasPay a refusé l'accès. Vérifie le KYC du marchand et le droit PAYIN de la clé API."

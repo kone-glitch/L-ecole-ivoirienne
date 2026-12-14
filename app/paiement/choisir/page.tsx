@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { modeSasPay, saspayEstConfigure } from "@/lib/saspay";
+import { modeSasPay, saspayEstConfigure, variablesSasPayManquantes } from "@/lib/saspay";
 import { payer } from "../actions";
 import {
   dureeForfait,
@@ -147,6 +147,7 @@ export default async function Page({
 
   const paiementConfigure = saspayEstConfigure();
   const modePaiement = modeSasPay();
+  const configurationManquante = variablesSasPayManquantes();
   const morceauxNom = (profil?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
 
   return (
@@ -155,7 +156,7 @@ export default async function Page({
       {erreur ? <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{erreur}</p> : null}
       {!paiementConfigure ? (
         <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          Le paiement SasPay sera disponible dès que la clé API, le secret du webhook et l'adresse du site seront configurés.
+          Paiement désactivé : dans Vercel → Settings → Environment Variables, configure {configurationManquante.join(", ") || "les réglages SasPay"}, puis redéploie le site. Ne partage pas les clés dans le chat.
         </p>
       ) : null}
       {paiementConfigure && modePaiement === "sandbox" ? (
