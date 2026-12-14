@@ -21,6 +21,8 @@ export type PaiementSasPay = {
 export type MoyenPaiementSasPay = {
   code: string;
   nom: string;
+  otpRequired: boolean;
+  otpInstructions: string;
 };
 
 function estObjet(value: unknown): value is Objet {
@@ -166,7 +168,14 @@ export async function lireMoyensPaiementSasPay(pays = "CI"): Promise<MoyenPaieme
     const code = ligne.network_code.trim().slice(0, 80);
     const nom = ligne.network_name.trim().slice(0, 60);
     if (!/^[a-z0-9_-]+$/i.test(code) || !nom) continue;
-    uniques.set(code, { code, nom });
+    uniques.set(code, {
+      code,
+      nom,
+      otpRequired: ligne.payin.otp_required === true,
+      otpInstructions: typeof ligne.payin.otp_instructions === "string"
+        ? ligne.payin.otp_instructions.trim().slice(0, 240)
+        : "",
+    });
   }
 
   return [...uniques.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
@@ -208,17 +217,14 @@ function urlCheckout(value: unknown, mode: ModeSasPay): string {
   } catch {
     throw new Error("SASPAY_URL_INVALIDE");
   }
-  // SasPay documente aussi `pay.saspay.me` comme checkout_url dans sa réponse
-  // d'exemple à l'endpoint sandbox. L'API choisit l'environnement de la session;
-  // l'hôte reste limité aux domaines de checkout SasPay connus.
+  // SasPay documents pay.saspay.me for hosted sessions; softpay can return
+  // provider-owned paths other than /checkout, so validate the origin instead.
   const domainesAutorises = mode === "sandbox"
-    ? ["sandbox-checkout.saspay.me", "pay.saspay.me"]
-    : ["pay.saspay.me"];
-  const cheminCheckout = /^\/checkout(?:\/|$)/.test(checkout.pathname);
+    ? new Set(["pay.saspay.me", "sandbox-checkout.saspay.me"])
+    : new Set(["pay.saspay.me"]);
   if (
     checkout.protocol !== "https:" ||
-    !domainesAutorises.includes(checkout.hostname) ||
-    !cheminCheckout ||
+    !domainesAutorises.has(checkout.hostname) ||
     checkout.username ||
     checkout.password ||
     checkout.port
@@ -271,6 +277,84 @@ export async function creerSessionSasPay(p: {
   });
   if (!uuid(session.id)) throw new Error("SASPAY_SESSION_INVALIDE");
   return { sessionId: session.id, checkoutUrl: urlCheckout(session.checkout_url, config.mode) };
+}
+
+/** Crée une initiation SoftPay avec un réseau choisi et un montant venant du serveur. */
+export async function creerPaiementSoftPaySasPay(p: {
+  paymentId: string;
+  amount: number;
+  network: string;
+  customer: { email: string; firstName: string; lastName: string; phone: string };
+  otp?: string;
+}): Promise<{ paymentRef: string; checkoutUrl: string | null }> {
+  if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
+    throw new Error("SASPAY_PARAMETRES_INVALIDES");
+  }
+  if (!/^[a-z0-9_-]{1,80}$/i.test(p.network)) throw new Error("SASPAY_RESEAU_INVALIDE");
+  if (!p.customer.email.trim() || !p.customer.firstName.trim() || !p.customer.lastName.trim() || !/^\+225\d{10}$/.test(p.customer.phone)) {
+    throw new Error("SASPAY_CLIENT_INVALIDE");
+  }
+  if (p.otp && !/^\d{4,8}$/.test(p.otp)) throw new Error("SASPAY_OTP_INVALIDE");
+
+  const config = configuration();
+  const site = origineSite();
+  const retour = new URL(`/paiement/retour?p=${encodeURIComponent(p.paymentId)}`, site).toString();
+  const body = {
+    amount: p.amount.toFixed(2),
+    currency: "XOF",
+    country: "CI",
+    network: p.network,
+    customer: {
+      email: p.customer.email.trim().slice(0, 254),
+      first_name: p.customer.firstName.trim().slice(0, 80),
+      last_name: p.customer.lastName.trim().slice(0, 80),
+      phone: p.customer.phone,
+    },
+    return_url: retour,
+    metadata: { payment_id: p.paymentId },
+    ...(p.otp ? { otp: p.otp } : {}),
+  };
+  const payment = await requete(`${config.base}/api/v1/payments/softpay/`, {
+    method: "POST",
+    headers: { ...headers(config), "Idempotency-Key": p.paymentId },
+    body: JSON.stringify(body),
+  });
+  if (!uuid(payment.id)) throw new Error("SASPAY_PAIEMENT_INVALIDE");
+  const checkoutUrl = typeof payment.checkout_url === "string" && payment.checkout_url.trim()
+    ? urlCheckout(payment.checkout_url, config.mode)
+    : null;
+  return { paymentRef: payment.id, checkoutUrl };
+}
+
+/** Vérifie un paiement SoftPay auprès de l'API avant que le webhook signé le traite. */
+export async function confirmerPaiementSoftPaySasPay(
+  paymentRef: string,
+  paymentIdAttendu: string,
+  montantAttendu: number,
+): Promise<PaiementSasPay> {
+  if (!uuid(paymentRef) || !uuid(paymentIdAttendu) || !Number.isSafeInteger(montantAttendu) || montantAttendu <= 0) {
+    throw new Error("SASPAY_REFERENCE_INVALIDE");
+  }
+  const config = configuration();
+  const transaction = await requete(
+    `${config.base}/api/v1/payments/${encodeURIComponent(paymentRef)}/verify/`,
+    { method: "GET", headers: headers(config) },
+  );
+  const amount = montantXof(transaction.requested_amount);
+  const metadata = estObjet(transaction.metadata) ? transaction.metadata : null;
+  if (
+    transaction.id !== paymentRef ||
+    transaction.currency !== "XOF" ||
+    amount !== montantAttendu ||
+    (metadata?.payment_id !== undefined && metadata.payment_id !== paymentIdAttendu) ||
+    String(transaction.transaction_type).toUpperCase() !== "PAIEMENT" ||
+    String(transaction.flow_direction).toUpperCase() !== "INBOUND"
+  ) {
+    throw new Error("SASPAY_TRANSACTION_INVALIDE");
+  }
+  const status = String(transaction.status).toUpperCase();
+  const mapped = status === "SUCCESS" ? "success" : ["FAILED", "CANCELLED"].includes(status) ? "failed" : "pending";
+  return { sessionId: paymentRef, paymentId: paymentIdAttendu, amount, currency: "XOF", status: mapped };
 }
 
 export async function confirmerSessionSasPay(sessionId: string, paymentIdAttendu: string): Promise<PaiementSasPay> {
@@ -351,7 +435,7 @@ export function signatureWebhookSasPayValide(input: {
   }
 }
 
-export function lireEvenementSasPay(value: unknown): { event: string; paymentId?: string; sessionId?: string } | null {
+export function lireEvenementSasPay(value: unknown): { event: string; paymentId?: string; sessionId?: string; paymentRef?: string } | null {
   if (!estObjet(value) || !estObjet(value.data)) return null;
   const event = typeof value.event === "string" ? value.event : "";
   const metadata = estObjet(value.data.metadata) ? value.data.metadata : null;
@@ -360,8 +444,11 @@ export function lireEvenementSasPay(value: unknown): { event: string; paymentId?
   const sessionId = typeof sessionValue === "string"
     ? sessionValue
     : estObjet(sessionValue) ? sessionValue.id : undefined;
-  if (uuid(paymentId)) return { event, paymentId, ...(uuid(sessionId) ? { sessionId } : {}) };
-  if (uuid(sessionId)) return { event, sessionId };
-  return { event };
+  const paymentRef = uuid(value.data.id) ? value.data.id : undefined;
+  return {
+    event,
+    ...(uuid(paymentId) ? { paymentId } : {}),
+    ...(uuid(sessionId) ? { sessionId } : {}),
+    ...(paymentRef ? { paymentRef } : {}),
+  };
 }
-

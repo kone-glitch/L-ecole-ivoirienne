@@ -57,6 +57,10 @@
 }
 
 .home-nav-link {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
   padding: 0.65rem 0.75rem;
   border-radius: 999px;
   transition: color 160ms ease, background-color 160ms ease;
@@ -67,7 +71,27 @@
   background: var(--theme-surface-alt);
 }
 
-.home-nav-login:hover,
+.home-nav-login {
+  display: inline-flex;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--theme-primary);
+  border-radius: 999px;
+  color: var(--theme-on-accent);
+  background: var(--theme-primary);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.home-nav-login:hover {
+  border-color: var(--theme-primary-strong);
+  color: var(--theme-on-accent);
+  background: var(--theme-primary-strong);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
 .home-footer a:hover {
   color: var(--theme-link);
   text-decoration: underline;
@@ -436,7 +460,7 @@
 }
 
 .home-plan-badge.is-recommended {
-  color: var(--theme-link);
+  color: var(--brand-secondary-ink);
   background: color-mix(in srgb, var(--brand-secondary, var(--theme-accent)) 18%, var(--theme-surface));
 }
 
@@ -819,7 +843,7 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   }
 
   .home-plan-button {
-    width: min(100%, 22rem);
+    width: 100%;
   }
 }
 
@@ -838,12 +862,8 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   .home-nav {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem;
-  }
-
-  .home-nav-courses {
-    display: none;
   }
 
   .home-nav-audiences {
@@ -856,7 +876,7 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   .home-nav-parent {
     display: inline-flex;
     min-width: 0;
-    min-height: 2.8rem;
+    min-height: 3rem;
     align-items: center;
     justify-content: center;
     padding-inline: 0.5rem;
@@ -885,8 +905,9 @@ html[data-theme="bleu-safran"] .home-plan-standard {
 
   .home-actions .home-action-student {
     grid-column: 1 / -1;
-    width: min(100%, 17rem);
-    justify-self: center;
+    width: 100%;
+    min-height: 3rem;
+    justify-self: stretch;
   }
 
   .home-actions .home-action-parent,

@@ -26,7 +26,7 @@ type Limites = {
 function decrire(l: Limites, role: "parent" | "eleve"): string[] {
   const lignes = [
     `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
-    l.quizzes_per_day == null ? "Quiz illimités" : `${l.quizzes_per_day} quiz par jour`,
+    l.tier === "gratuit" ? "1 quiz par jour" : l.quizzes_per_day == null ? "Quiz illimités" : `${l.quizzes_per_day} quiz par jour`,
   ];
   if (role === "parent") {
     lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);
