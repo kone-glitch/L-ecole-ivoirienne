@@ -2,7 +2,12 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { modeSasPay, saspayEstConfigure, variablesSasPayManquantes } from "@/lib/saspay";
+import {
+  lireMoyensPaiementSasPay,
+  modeSasPay,
+  saspayEstConfigure,
+  type MoyenPaiementSasPay,
+} from "@/lib/saspay";
 import { payer } from "../actions";
 import {
   dureeForfait,
@@ -12,52 +17,32 @@ import {
 } from "@/lib/abonnements-affichage";
 
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
-const MOYENS = [
-  { id: "wave", nom: "Wave" },
-  { id: "orange", nom: "Orange Money" },
-  { id: "mtn", nom: "MTN MoMo" },
-  { id: "moov", nom: "Moov Money" },
-  { id: "carte", nom: "Carte Visa / Mastercard", detail: "USD sur le canal carte" },
-];
 
-function MarquePaiement({ id }: { id: string }) {
+function MarquePaiement({ moyen }: { moyen: MoyenPaiementSasPay }) {
   const tuile = "flex h-11 min-w-[76px] shrink-0 items-center justify-center rounded-lg border border-black/10 bg-white px-2.5 shadow-sm";
+  const identifiant = `${moyen.code} ${moyen.nom}`.toLocaleLowerCase("fr");
+  let marque: ReactNode;
 
-  if (id === "carte") {
-    return (
-      <span className="flex shrink-0 items-center gap-2" aria-hidden="true">
-        <span className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2 text-sm font-black italic tracking-tight text-blue-800">VISA</span>
-        <span className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2">
-          <span className="flex -space-x-2">
-            <span className="size-6 rounded-full bg-red-500" />
-            <span className="size-6 rounded-full bg-amber-400/95" />
-          </span>
-        </span>
-      </span>
-    );
-  }
-
-  const marques: Record<string, ReactNode> = {
-    wave: (
+  if (identifiant.includes("wave")) {
+    marque = (
       <span className="flex items-center gap-1.5 font-black tracking-tight text-sky-700">
         <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
           <path d="M4 8c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0M4 12c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0M4 16c2.4-2.4 5.6-2.4 8 0s5.6 2.4 8 0" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
         </svg>
         <span className="text-sm">wave</span>
       </span>
-    ),
-    orange: (
+    );
+  } else if (identifiant.includes("orange")) {
+    marque = (
       <span className="flex items-center gap-1.5 font-black text-orange-600">
         <span className="flex size-6 items-center justify-center rounded-full border-[3px] border-orange-500 text-[10px]">O</span>
         <span className="text-[10px] leading-[10px]">orange<br />money</span>
       </span>
-    ),
-    mtn: (
-      <span className="flex h-8 min-w-[58px] items-center justify-center rounded-xl bg-yellow-300 px-2 font-black italic tracking-tight text-slate-950">
-        MTN
-      </span>
-    ),
-    moov: (
+    );
+  } else if (identifiant.includes("mtn")) {
+    marque = <span className="flex h-8 min-w-[58px] items-center justify-center rounded-xl bg-yellow-300 px-2 font-black italic tracking-tight text-slate-950">MTN</span>;
+  } else if (identifiant.includes("moov")) {
+    marque = (
       <span className="flex items-center gap-1.5 font-black tracking-tight text-blue-700">
         <svg viewBox="0 0 24 24" className="size-6" fill="none" aria-hidden="true">
           <circle cx="6" cy="7" r="3" fill="currentColor" />
@@ -66,11 +51,16 @@ function MarquePaiement({ id }: { id: string }) {
         </svg>
         <span className="text-sm">moov</span>
       </span>
-    ),
-  };
+    );
+  } else if (identifiant.includes("djamo")) {
+    marque = <span className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-sm font-black tracking-tight text-emerald-800">djamo</span>;
+  } else {
+    marque = <span className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-sm font-black text-slate-700">{moyen.nom.slice(0, 1).toLocaleUpperCase("fr")}</span>;
+  }
+
   return (
     <span aria-hidden="true" className={tuile}>
-      {marques[id] ?? <span className="text-sm font-black text-slate-900">{id}</span>}
+      {marque}
     </span>
   );
 }
@@ -147,8 +137,15 @@ export default async function Page({
 
   const paiementConfigure = saspayEstConfigure();
   const modePaiement = modeSasPay();
-  const configurationManquante = variablesSasPayManquantes();
   const morceauxNom = (profil?.full_name ?? "").trim().split(/\s+/).filter(Boolean);
+  let moyensDisponibles: MoyenPaiementSasPay[] = [];
+  if (paiementConfigure) {
+    try {
+      moyensDisponibles = await lireMoyensPaiementSasPay("CI");
+    } catch (error) {
+      console.error("[paiement] Lecture des moyens disponibles impossible", error instanceof Error ? error.message : "ERREUR");
+    }
+  }
 
   return (
     <main className="mx-auto max-w-md px-6 py-12">
@@ -156,7 +153,7 @@ export default async function Page({
       {erreur ? <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{erreur}</p> : null}
       {!paiementConfigure ? (
         <p role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-          Paiement désactivé : dans Vercel → Settings → Environment Variables, configure {configurationManquante.join(", ") || "les réglages SasPay"}, puis redéploie le site. Ne partage pas les clés dans le chat.
+          Le paiement est momentanément indisponible. Réessaie plus tard.
         </p>
       ) : null}
       {paiementConfigure && modePaiement === "sandbox" ? (
@@ -174,7 +171,7 @@ export default async function Page({
       </p>
 
       <p className="mb-4 text-sm text-slate-600">
-        Le checkout sécurisé SasPay affichera les moyens réellement disponibles pour cette transaction. Les logos ci-dessous sont indicatifs ; choisis ton moyen de paiement sur la page SasPay.
+        Moyens d’encaissement actuellement disponibles en Côte d’Ivoire pour cette offre :
       </p>
 
       <form action={payer} className="flex flex-col gap-3">
@@ -201,29 +198,34 @@ export default async function Page({
             />
           </label>
         </div>
-        <div role="list" aria-label="Réseaux de paiement indicatifs" className="grid grid-cols-2 gap-3">
-          {MOYENS.map((moyen) => (
-            <div role="listitem" key={moyen.id} className="flex min-h-24 flex-col items-start justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
-              <MarquePaiement id={moyen.id} />
+        {moyensDisponibles.length > 0 ? (
+          <div role="list" aria-label="Moyens de paiement disponibles" className="grid grid-cols-2 gap-3">
+            {moyensDisponibles.map((moyen) => (
+              <div role="listitem" key={moyen.code} className="flex min-h-24 flex-col items-start justify-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                <MarquePaiement moyen={moyen} />
               <span className="text-xs font-semibold text-slate-800">{moyen.nom}</span>
-              {"detail" in moyen ? <span className="text-[11px] text-amber-800">{moyen.detail}</span> : null}
-            </div>
-          ))}
-        </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p role="status" className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+            Les moyens proposés pour cette transaction s’afficheront à l’étape sécurisée suivante.
+          </p>
+        )}
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-          Djamo n’est pas listé comme canal séparé dans le catalogue SasPay. Une carte Djamo Visa pourrait passer par le canal carte si elle est acceptée; la documentation annonce ce canal en USD, donc vérifie le montant affiché avant de payer.
+          Des frais de réseau peuvent s’ajouter au prix de l’offre. Vérifie le montant total affiché avant de confirmer le paiement.
         </p>
         <button
           type="submit"
           disabled={!paiementConfigure}
           className="rounded-xl bg-emerald-700 px-5 py-4 text-center font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Continuer vers le paiement sécurisé SasPay
+          Continuer vers le paiement sécurisé
         </button>
       </form>
 
       <p className="mt-4 text-xs text-slate-500">
-        SasPay est une couche technique reliant votre paiement à des prestataires tiers. L'abonnement s'active uniquement après vérification du statut de la transaction côté serveur.
+        L’abonnement s’active uniquement après confirmation du paiement.
       </p>
       <Link href={retourSur} className="mt-4 inline-block text-sm text-slate-600 underline">← Annuler</Link>
     </main>

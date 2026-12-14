@@ -10,9 +10,13 @@ Le site crée une session de checkout SasPay depuis le serveur puis redirige le 
 - La production utilise `https://api.saspay.me`; le sandbox utilise `https://sandbox-api.saspay.me`. Le mode est choisi par l'hôte, pas seulement par le préfixe de la clé.
 - SasPay se décrit comme une couche technique d'intégration; les conditions et l'éligibilité des prestataires de paiement sous-jacents s'appliquent aussi.
 
-## Moyens documentés pour la Côte d'Ivoire
+## Moyens disponibles pour la Côte d'Ivoire
 
-Le catalogue public liste Wave, Orange Money, MTN MoMo et Moov Money en XOF. Il ne liste pas Djamo comme canal séparé pour la Côte d’Ivoire. Le canal carte Visa/Mastercard est global, passe par Stripe et la transaction carte est créée en USD; SasPay indique une conversion automatique depuis le montant XOF demandé. Une carte Djamo Visa peut éventuellement passer par ce canal si elle est acceptée, mais ce comportement n'est pas confirmé comme un moyen Djamo dédié. Toujours vérifier le montant final, les frais et la devise présentés avant paiement.
+La page de paiement interroge côté serveur `GET /api/v1/pricing/my-rates/`, puis n'affiche que les réseaux `CI` dont `payin.available` vaut `true`. La clé API ne quitte jamais le serveur. La liste est donc issue des disponibilités réelles du compte marchand, plutôt que d'une liste de logos codée en dur. La page de règlement hébergée reste la source finale pour les options proposées à la transaction.
+
+La réponse de cet endpoint décrit les réseaux; elle ne confirme pas séparément la disponibilité d'une carte bancaire. Ne pas afficher de moyen non présent dans les données du compte ou confirmé par l'écran de règlement. Vérifier le montant total et les frais avant de confirmer : le compte marchand est actuellement réglé pour ajouter les frais de réseau au montant de l'offre.
+
+Références : [tarifs et disponibilités par réseau](https://docs.saspay.me/api-reference/reference/my-rates), [checkout hébergé](https://docs.saspay.me/api-reference/payments/checkout-create).
 
 ## Variables d'environnement
 

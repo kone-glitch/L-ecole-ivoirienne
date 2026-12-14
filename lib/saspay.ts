@@ -18,6 +18,11 @@ export type PaiementSasPay = {
   status: "pending" | "success" | "failed";
 };
 
+export type MoyenPaiementSasPay = {
+  code: string;
+  nom: string;
+};
+
 function estObjet(value: unknown): value is Objet {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -120,6 +125,51 @@ async function requete(url: string, init: RequestInit): Promise<Objet> {
 
 function headers(config: Configuration): HeadersInit {
   return { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" };
+}
+
+/** Lit les réseaux PAYIN réellement disponibles pour ce compte, côté serveur uniquement. */
+export async function lireMoyensPaiementSasPay(pays = "CI"): Promise<MoyenPaiementSasPay[]> {
+  const config = configuration();
+  let response: Response;
+  try {
+    response = await fetch(`${config.base}/api/v1/pricing/my-rates/`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${config.apiKey}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(7000),
+    });
+  } catch {
+    throw new Error("SASPAY_RESEAU");
+  }
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Error("SASPAY_REPONSE_INVALIDE");
+  }
+  if (!response.ok) throw new Error(`SASPAY_HTTP_${response.status}`);
+
+  const lignes = Array.isArray(body)
+    ? body
+    : estObjet(body) && Array.isArray(body.data)
+      ? body.data
+      : null;
+  if (!lignes) throw new Error("SASPAY_REPONSE_INVALIDE");
+
+  const uniques = new Map<string, MoyenPaiementSasPay>();
+  for (const ligne of lignes) {
+    if (!estObjet(ligne) || ligne.country_code !== pays.toUpperCase()) continue;
+    if (!estObjet(ligne.payin) || ligne.payin.available !== true) continue;
+    if (typeof ligne.network_code !== "string" || typeof ligne.network_name !== "string") continue;
+
+    const code = ligne.network_code.trim().slice(0, 80);
+    const nom = ligne.network_name.trim().slice(0, 60);
+    if (!/^[a-z0-9_-]+$/i.test(code) || !nom) continue;
+    uniques.set(code, { code, nom });
+  }
+
+  return [...uniques.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
 }
 
 function uuid(value: unknown): value is string {
