@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const TAILLE_MAX = 20 * 1024 * 1024; // 20 Mo
 
 function retour(message: string, ok = false): never {
-  redirect(`/admin?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
+  redirect(`/admin/bibliotheque?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
 }
 
 export async function ajouterContenu(formData: FormData) {
@@ -70,6 +70,7 @@ export async function ajouterContenu(formData: FormData) {
     details: { title: titre, level_id: niveau, published: false },
   });
 
+  revalidatePath("/admin/bibliotheque");
   revalidatePath("/admin");
   retour("Contenu ajouté. Il n'est pas encore publié.", true);
 }
@@ -88,8 +89,9 @@ export async function basculerPublication(formData: FormData) {
     resourceId: id,
     details: { published: !dejaPublie },
   });
+  revalidatePath("/admin/bibliotheque");
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/bibliotheque");
 }
 
 export async function supprimerContenu(formData: FormData) {
@@ -114,7 +116,8 @@ export async function supprimerContenu(formData: FormData) {
     resourceType: "resources",
     resourceId: id,
   });
+  revalidatePath("/admin/bibliotheque");
   revalidatePath("/admin");
-  redirect("/admin");
+  redirect("/admin/bibliotheque");
 }
 

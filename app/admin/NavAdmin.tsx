@@ -9,6 +9,7 @@ import {
   BrainCircuit,
   CreditCard,
   GraduationCap,
+  LayoutDashboard,
   Menu,
   MessagesSquare,
   Palette,
@@ -19,23 +20,60 @@ import {
   Shield,
   Star,
   UsersRound,
+  Wallet,
   X,
 } from "lucide-react";
 import { hasAdminPermission, type AdminPermission } from "@/lib/admin-permissions";
 
-const LIENS = [
-  { href: "/admin", nom: "Contenus", icone: BookOpen, permission: "content:manage" },
-  { href: "/admin/connaissances", nom: "Connaissances IA", icone: BrainCircuit, permission: "knowledge:manage" },
-  { href: "/admin/conversations", nom: "Conversations", icone: MessagesSquare, permission: "conversations:read" },
-  { href: "/admin/utilisateurs", nom: "Utilisateurs", icone: UsersRound, permission: "users:read" },
-  { href: "/admin/familles", nom: "Familles", icone: GraduationCap, permission: "families:read" },
-  { href: "/admin/offres", nom: "Offres et prix", icone: CreditCard, principal: true },
-  { href: "/admin/avis", nom: "Avis", icone: Star, permission: "reviews:manage" },
-  { href: "/admin/statistiques", nom: "Statistiques", icone: BarChart3, permission: "stats:read" },
-  { href: "/admin/identite", nom: "Identité visuelle", icone: Palette, principal: true },
-  { href: "/admin/citations", nom: "Citations", icone: Quote, principal: true },
-  { href: "/admin/securite", nom: "Accès administrateurs", icone: Shield, principal: true },
-  { href: "/admin/journal", nom: "Journal de sécurité", icone: ScrollText, principal: true },
+type Lien = {
+  href: string;
+  nom: string;
+  icone: typeof BookOpen;
+  permission?: AdminPermission;
+  principal?: boolean;
+  tableau?: boolean;
+};
+
+const GROUPES: { titre: string; liens: Lien[] }[] = [
+  {
+    titre: "PILOTAGE",
+    liens: [
+      { href: "/admin", nom: "Tableau de bord", icone: LayoutDashboard, tableau: true },
+      { href: "/admin/statistiques", nom: "Statistiques", icone: BarChart3, permission: "stats:read" },
+    ],
+  },
+  {
+    titre: "VENTES",
+    liens: [
+      { href: "/admin/paiements", nom: "Paiements", icone: Wallet, principal: true },
+      { href: "/admin/offres", nom: "Offres et prix", icone: CreditCard, principal: true },
+    ],
+  },
+  {
+    titre: "CONTENUS",
+    liens: [
+      { href: "/admin/bibliotheque", nom: "Bibliothèque", icone: BookOpen, permission: "content:manage" },
+      { href: "/admin/connaissances", nom: "Connaissances IA", icone: BrainCircuit, permission: "knowledge:manage" },
+    ],
+  },
+  {
+    titre: "ÉLÈVES ET FAMILLES",
+    liens: [
+      { href: "/admin/utilisateurs", nom: "Utilisateurs", icone: UsersRound, permission: "users:read" },
+      { href: "/admin/familles", nom: "Familles", icone: GraduationCap, permission: "families:read" },
+      { href: "/admin/conversations", nom: "Conversations", icone: MessagesSquare, permission: "conversations:read" },
+      { href: "/admin/avis", nom: "Avis", icone: Star, permission: "reviews:manage" },
+    ],
+  },
+  {
+    titre: "RÉGLAGES",
+    liens: [
+      { href: "/admin/identite", nom: "Identité visuelle", icone: Palette, principal: true },
+      { href: "/admin/citations", nom: "Citations", icone: Quote, principal: true },
+      { href: "/admin/securite", nom: "Accès administrateurs", icone: Shield, principal: true },
+      { href: "/admin/journal", nom: "Journal de sécurité", icone: ScrollText, principal: true },
+    ],
+  },
 ];
 
 export default function NavAdmin({
@@ -73,6 +111,13 @@ export default function NavAdmin({
       window.removeEventListener("keydown", fermerAvecEchap);
     };
   }, [mobileOuvert]);
+
+  function visible(lien: Lien) {
+    if (lien.principal) return isPrincipal;
+    // Le tableau de bord montre des chiffres : mêmes droits que les statistiques
+    if (lien.tableau) return isPrincipal || hasAdminPermission(permissions, "stats:read");
+    return lien.permission ? hasAdminPermission(permissions, lien.permission) : false;
+  }
 
   function estActive(href: string) {
     return href === "/admin" ? chemin === href : chemin.startsWith(href);
@@ -134,28 +179,32 @@ export default function NavAdmin({
           </button>
         </div>
 
-        <p className="admin-nav-caption">MENU PRINCIPAL</p>
-
         <nav className="admin-nav-list" aria-label="Rubriques admin">
-          {LIENS.filter((lien) =>
-            lien.principal ? isPrincipal : hasAdminPermission(permissions, lien.permission as AdminPermission),
-          ).map((lien) => {
-            const Icone = lien.icone;
-            const active = estActive(lien.href);
-
+          {GROUPES.map((groupe) => {
+            const visibles = groupe.liens.filter(visible);
+            if (visibles.length === 0) return null;
             return (
-              <Link
-                key={lien.href}
-                href={lien.href}
-                title={compacte ? lien.nom : undefined}
-                aria-label={lien.nom}
-                aria-current={active ? "page" : undefined}
-                className={"admin-nav-link" + (active ? " is-active" : "")}
-              >
-                <Icone size={19} strokeWidth={1.9} aria-hidden="true" />
-                <span className="admin-nav-label">{lien.nom}</span>
-                {active && <span className="admin-nav-indicator" aria-hidden="true" />}
-              </Link>
+              <div key={groupe.titre} className="admin-nav-group">
+                <p className="admin-nav-caption">{groupe.titre}</p>
+                {visibles.map((lien) => {
+                  const Icone = lien.icone;
+                  const active = estActive(lien.href);
+                  return (
+                    <Link
+                      key={lien.href}
+                      href={lien.href}
+                      title={compacte ? lien.nom : undefined}
+                      aria-label={lien.nom}
+                      aria-current={active ? "page" : undefined}
+                      className={"admin-nav-link" + (active ? " is-active" : "")}
+                    >
+                      <Icone size={19} strokeWidth={1.9} aria-hidden="true" />
+                      <span className="admin-nav-label">{lien.nom}</span>
+                      {active && <span className="admin-nav-indicator" aria-hidden="true" />}
+                    </Link>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
