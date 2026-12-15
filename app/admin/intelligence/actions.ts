@@ -1,0 +1,149 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requirePrincipalAdmin } from "@/lib/admin-access";
+import { logAdminAction } from "@/lib/admin-audit";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+function retour(message: string, ok = false): never {
+  revalidatePath("/admin/intelligence");
+  redirect(`/admin/intelligence?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
+}
+
+export async function reglerPaiements(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const activer = formData.get("activer") === "oui";
+  const admin = createAdminClient();
+
+  if (activer) {
+    if (!process.env.OPENROUTER_API_KEY) retour("Ajoute d'abord la clé du service IA sur le serveur.");
+    const { count } = await admin
+      .from("ai_agents")
+      .select("id", { count: "exact", head: true })
+      .eq("enabled", true);
+    if (!count) retour("Aucun agent n'est actif : il n'y a rien à autoriser.");
+  }
+
+  const { error } = await admin
+    .from("ai_budget_control")
+    .update({
+      paid_enabled: activer,
+      stop_reason: activer ? null : "Arrêt demandé par l'administrateur",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("singleton", true);
+  if (error) retour("Le réglage n'a pas pu être enregistré.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: activer ? "ai.paid.enabled" : "ai.paid.stopped",
+    resourceType: "ai_budget_control",
+  });
+  retour(activer ? "Requêtes payantes autorisées." : "Requêtes payantes arrêtées.", true);
+}
+
+export async function reglerEnveloppes(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const montants = ["pedagogie", "administration", "tests"].map((nom) => {
+    const texte = String(formData.get(nom) ?? "").trim().replace(",", ".");
+    return /^\d{1,4}(\.\d{1,2})?$/.test(texte) ? Number(texte) : null;
+  });
+  if (montants.includes(null)) retour("Saisis des montants en dollars, par exemple 1,50.");
+  const [pedagogie, administration, tests] = montants as number[];
+
+  const { data, error } = await createAdminClient().rpc("ai_set_envelopes", {
+    p_pedagogie: pedagogie,
+    p_administration: administration,
+    p_tests: tests,
+  });
+  if (error) retour("Les plafonds n'ont pas pu être enregistrés.");
+  if (!data) retour("Le total dépasse le budget utilisable : la réserve est protégée.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.budgets.updated",
+    resourceType: "ai_budgets",
+    details: { pedagogie, administration, tests },
+  });
+  retour("Plafonds enregistrés.", true);
+}
+
+export async function reglerOffreAgent(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const offre = String(formData.get("min_tier") ?? "");
+  if (!["gratuit", "standard", "premium"].includes(offre)) retour("Offre invalide.");
+
+  const { data, error } = await createAdminClient()
+    .from("ai_agents")
+    .update({ min_tier: offre })
+    .eq("id", id)
+    .eq("for_students", true)
+    .select("id, name")
+    .maybeSingle();
+  if (error || !data) retour("L'offre de cet agent n'a pas pu être enregistrée.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.agent.tier.updated",
+    resourceType: "ai_agents",
+    resourceId: id,
+    details: { min_tier: offre },
+  });
+  retour(`${data.name} : offre enregistrée.`, true);
+}
+
+export async function reglerReglesAgent(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const regles = String(formData.get("rules") ?? "").replace(/\r\n/g, "\n").trim();
+  if (regles.length > 2000) retour("Les règles ne doivent pas dépasser 2 000 caractères.");
+
+  const { data, error } = await createAdminClient()
+    .from("ai_agents")
+    .update({ rules: regles })
+    .eq("id", id)
+    .select("id, name")
+    .maybeSingle();
+  if (error || !data) retour("Les règles n'ont pas pu être enregistrées.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.agent.rules.updated",
+    resourceType: "ai_agents",
+    resourceId: id,
+    details: { rules: regles },
+  });
+  retour(`${data.name} : règles enregistrées.`, true);
+}
+
+export async function reglerModele(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const nom = String(formData.get("name") ?? "").trim().replace(/\s+/g, " ");
+  if (nom.length < 2 || nom.length > 40) retour("Le nom du modèle doit contenir entre 2 et 40 caractères.");
+  const autorise = formData.get("enabled") === "on";
+  const mineurs = formData.get("minors_verified") === "on";
+  const note = String(formData.get("terms_note") ?? "").trim().slice(0, 500);
+  if (mineurs && note.length < 10)
+    retour("Indique où tu as vérifié que les conditions acceptent un public mineur (lien et date).");
+
+  const { data, error } = await createAdminClient()
+    .from("ai_models")
+    .update({ name: nom, enabled: autorise, minors_verified: mineurs, terms_note: note || null })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "23505") retour("Ce nom est déjà utilisé par un autre modèle.");
+  if (error || !data) retour("Le modèle n'a pas pu être enregistré.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.model.updated",
+    resourceType: "ai_models",
+    resourceId: id,
+    details: { name: nom, enabled: autorise, minors_verified: mineurs, terms_note: note },
+  });
+  retour("Modèle enregistré.", true);
+}

@@ -1,0 +1,289 @@
+import { AlertTriangle, CalendarDays, CircleDollarSign, KeyRound, Power, Wallet } from "lucide-react";
+import { requirePrincipalAdmin } from "@/lib/admin-access";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { etatCle } from "@/lib/ia/openrouter";
+import BoutonConfirme from "@/app/BoutonConfirme";
+import { reglerEnveloppes, reglerModele, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+const ENVELOPPES = [
+  { id: "pedagogie", nom: "Services pédagogiques" },
+  { id: "administration", nom: "Agents administratifs" },
+  { id: "tests", nom: "Tests et intégrations" },
+];
+
+const dollars = (n: number) =>
+  `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.01 ? 6 : 2 })} $`;
+
+type Synthese = {
+  total: number;
+  jour: number;
+  mois: number;
+  requetes: number;
+  echecs: number;
+  en_cours: number;
+  enveloppes: Record<string, number>;
+  agents: Record<string, number>;
+  modeles: Record<string, number>;
+};
+
+function Carte({
+  icone: Icone,
+  titre,
+  valeur,
+  aide,
+}: {
+  icone: typeof Wallet;
+  titre: string;
+  valeur: string;
+  aide: string;
+}) {
+  return (
+    <div className="tdb-carte">
+      <span className="tdb-carte-icone" aria-hidden="true"><Icone size={19} /></span>
+      <p className="tdb-carte-titre">{titre}</p>
+      <p className="tdb-carte-valeur">{valeur}</p>
+      <p className="tdb-carte-aide">{aide}</p>
+    </div>
+  );
+}
+
+function Jauge({ titre, valeur, max }: { titre: string; valeur: number; max: number }) {
+  const p = max > 0 ? Math.min(100, (valeur / max) * 100) : 0;
+  return (
+    <div>
+      <div className="tdb-jauge-entete">
+        <span>{titre}</span>
+        <strong>{dollars(valeur)} / {dollars(max)}</strong>
+      </div>
+      <div className="tdb-jauge-piste" role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={valeur} aria-label={titre}>
+        <div className={`tdb-jauge-barre ${p >= 80 ? "is-haute" : ""}`} style={{ width: `${p}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ erreur?: string; ok?: string }>;
+}) {
+  await requirePrincipalAdmin();
+  const { erreur, ok } = await searchParams;
+  const admin = createAdminClient();
+
+  const [controle, budgets, agents, modeles, synthese, cle] = await Promise.all([
+    admin.from("ai_budget_control").select("*").maybeSingle(),
+    admin.from("ai_budgets").select("envelope, cap_usd"),
+    admin.from("ai_agents").select("id, position, name, description, for_students, min_tier, rules, primary_model, ready, enabled").order("position"),
+    admin.from("ai_models").select("*").order("name"),
+    admin.rpc("ai_usage_summary"),
+    etatCle(process.env.OPENROUTER_API_KEY),
+  ]);
+
+  const entete = (
+    <div className="tdb-entete">
+      <div>
+        <p className="admin-eyebrow">CENTRE DE CONTRÔLE</p>
+        <h2>LEI Intelligence</h2>
+        <p>Agents, modèles et dépenses IA, à partir des données réelles.</p>
+      </div>
+    </div>
+  );
+
+  if (controle.error || budgets.error || agents.error || modeles.error || synthese.error || !controle.data) {
+    return (
+      <div className="tdb">
+        {entete}
+        <div className="tdb-panneau">
+          <h3><AlertTriangle size={18} aria-hidden="true" /> Données indisponibles</h3>
+          <p className="tdb-vide">
+            La base de données de LEI Intelligence n’est pas encore installée ou ne répond pas. Aucune requête payante
+            n’est possible dans cet état.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const c = controle.data;
+  const s = synthese.data as Synthese;
+  const utilisable = Number(c.credit_usd) - Number(c.reserve_usd);
+  const reste = Math.max(0, utilisable - Number(s.total));
+  const plafond = (id: string) => Number(budgets.data?.find((b) => b.envelope === id)?.cap_usd ?? 0);
+  const actifs = (agents.data ?? []).filter((a) => a.enabled).length;
+  const raisonBlocage =
+    cle.etat === "absente"
+      ? "La clé du service IA n’est pas encore ajoutée sur le serveur."
+      : actifs === 0
+        ? "Aucun agent n’est actif pour le moment."
+        : null;
+
+  return (
+    <div className="tdb">
+      {entete}
+      {erreur && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
+      {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
+
+      <div className="tdb-panneau">
+        <h3>
+          <Power size={18} aria-hidden="true" />
+          Requêtes payantes : {c.paid_enabled ? "autorisées" : "arrêtées"}
+        </h3>
+        {!c.paid_enabled && <p className="tdb-vide">Motif : {c.stop_reason ?? "non précisé"}</p>}
+        {c.paid_enabled ? (
+          <form action={reglerPaiements}>
+            <input type="hidden" name="activer" value="non" />
+            <button className="rounded-lg bg-red-700 px-4 py-2 font-semibold text-white hover:bg-red-800">
+              Tout arrêter maintenant
+            </button>
+          </form>
+        ) : raisonBlocage ? (
+          <p className="tdb-vide">Activation impossible : {raisonBlocage}</p>
+        ) : (
+          <form action={reglerPaiements}>
+            <input type="hidden" name="activer" value="oui" />
+            <BoutonConfirme
+              message="Autoriser les requêtes IA payantes dans la limite des plafonds ?"
+              className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700"
+            >
+              Autoriser les requêtes payantes
+            </BoutonConfirme>
+          </form>
+        )}
+      </div>
+
+      <div className="tdb-grille">
+        <Carte icone={Wallet} titre="Budget restant" valeur={dollars(reste)} aide={`Sur ${dollars(utilisable)} utilisables, réserve de ${dollars(Number(c.reserve_usd))} exclue`} />
+        <Carte icone={CircleDollarSign} titre="Dépensé aujourd’hui" valeur={dollars(Number(s.jour))} aide={`${s.en_cours} requête(s) en attente de coût`} />
+        <Carte icone={CalendarDays} titre="Dépensé ce mois-ci" valeur={dollars(Number(s.mois))} aide={`${s.requetes} requête(s) facturée(s) au total, ${s.echecs} échec(s)`} />
+        <Carte
+          icone={KeyRound}
+          titre="Clé du service IA"
+          valeur={cle.etat === "ok" ? "Connectée" : cle.etat === "absente" ? "Absente" : "En erreur"}
+          aide={
+            cle.etat !== "ok"
+              ? "Aucun appel possible"
+              : cle.limite === null
+                ? "Attention : aucun plafond n’est fixé sur la clé"
+                : `Reste ${dollars(cle.reste ?? 0)} sur ${dollars(cle.limite)}`
+          }
+        />
+      </div>
+
+      <div className="tdb-deux">
+        <div className="tdb-panneau">
+          <h3>Consommation par enveloppe</h3>
+          {ENVELOPPES.map((e) => (
+            <Jauge key={e.id} titre={e.nom} valeur={Number(s.enveloppes[e.id] ?? 0)} max={plafond(e.id)} />
+          ))}
+          <p className="tdb-vide">
+            Quand un coût n’est pas connu, le montant maximal réservé est compté.
+          </p>
+        </div>
+        <form action={reglerEnveloppes} className="tdb-panneau">
+          <h3>Plafonds en dollars</h3>
+          {ENVELOPPES.map((e) => (
+            <label key={e.id} className="text-sm">
+              {e.nom}
+              <input name={e.id} inputMode="decimal" required defaultValue={plafond(e.id).toFixed(2).replace(".", ",")} className="mt-1 w-full rounded border p-2" />
+            </label>
+          ))}
+          <p className="tdb-vide">Total maximum : {dollars(utilisable)}.</p>
+          <button className="self-start rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+            Enregistrer les plafonds
+          </button>
+        </form>
+      </div>
+
+      <p className="tdb-section">Agents : {actifs} actif(s) sur {agents.data?.length ?? 0}</p>
+      <p className="tdb-vide">
+        Une offre donne accès à ses agents et à ceux des offres inférieures. Le nombre de questions par jour est celui
+        réglé dans « Offres et prix ». Tu peux modifier la mission de chaque agent ; les règles de sécurité communes
+        (protection des mineurs, données personnelles, aucune action sans validation) s’ajoutent toujours.
+      </p>
+      <div className="tdb-grille">
+        {(agents.data ?? []).map((a) => (
+          <div key={a.id} className="tdb-carte">
+            <p className="tdb-carte-titre">
+              Agent {String(a.position).padStart(2, "0")} · {a.enabled ? "Actif" : a.ready ? "Prêt, désactivé" : "À construire"}
+            </p>
+            <p className="mt-1 font-bold">{a.name}</p>
+            <p className="tdb-carte-aide">{a.description}</p>
+            <p className="tdb-carte-aide">
+              {modeles.data?.find((m) => m.id === a.primary_model)?.name ?? "Aucun modèle attribué"} · {dollars(Number(s.agents[a.id] ?? 0))}
+            </p>
+            {a.for_students ? (
+              <form action={reglerOffreAgent} className="mt-3 flex items-end gap-2">
+                <input type="hidden" name="id" value={a.id} />
+                <label className="min-w-0 flex-1 text-xs">
+                  À partir de l’offre
+                  <select key={a.min_tier} name="min_tier" defaultValue={a.min_tier} className="mt-1 w-full rounded border p-2">
+                    <option value="gratuit">Gratuit</option>
+                    <option value="standard">Standard</option>
+                    <option value="premium">Premium</option>
+                  </select>
+                </label>
+                <button aria-label={`Enregistrer l’offre de ${a.name}`} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                  OK
+                </button>
+              </form>
+            ) : (
+              <p className="mt-3 text-xs font-semibold">Réservé à l’administration</p>
+            )}
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-semibold">Règles de l’agent</summary>
+              <form action={reglerReglesAgent} className="mt-2 flex flex-col gap-2">
+                <input type="hidden" name="id" value={a.id} />
+                <textarea name="rules" key={a.rules} defaultValue={a.rules} maxLength={2000} rows={7} aria-label={`Règles de ${a.name}`} className="w-full rounded border p-2 text-sm" />
+                <button className="self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                  Enregistrer les règles
+                </button>
+              </form>
+            </details>
+          </div>
+        ))}
+      </div>
+
+      <p className="tdb-section">Modèles</p>
+      <p className="tdb-vide">
+        Un modèle ne peut répondre à un élève que s’il est autorisé et si ses conditions d’utilisation avec un public
+        mineur ont été vérifiées.
+      </p>
+      <div className="tdb-deux">
+        {(modeles.data ?? []).map((m) => (
+          <form key={m.id} action={reglerModele} className="tdb-panneau">
+            <input type="hidden" name="id" value={m.id} />
+            <h3>{m.name}</h3>
+            <p className="tdb-vide">
+              Nom technique : {m.id} · {m.vision ? "texte et images" : "texte"} · par million de tokens :{" "}
+              {Number(m.input_usd_per_m).toLocaleString("fr-FR")} $ en entrée,{" "}
+              {Number(m.output_usd_per_m).toLocaleString("fr-FR")} $ en sortie (relevé le{" "}
+              {new Date(m.prices_checked_at).toLocaleDateString("fr-FR", { timeZone: "UTC" })}) · dépensé{" "}
+              {dollars(Number(s.modeles[m.id] ?? 0))}
+            </p>
+            <label className="text-sm">
+              Nom du modèle
+              <input name="name" required minLength={2} maxLength={40} defaultValue={m.name} className="mt-1 w-full rounded border p-2" />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="enabled" defaultChecked={m.enabled} /> Modèle autorisé
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="minors_verified" defaultChecked={m.minors_verified} /> Conditions vérifiées
+              pour un public mineur
+            </label>
+            <label className="text-sm">
+              Preuve de la vérification (lien et date)
+              <input name="terms_note" maxLength={500} defaultValue={m.terms_note ?? ""} className="mt-1 w-full rounded border p-2" />
+            </label>
+            <button className="self-start rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+              Enregistrer<span className="sr-only"> {m.name}</span>
+            </button>
+          </form>
+        ))}
+      </div>
+    </div>
+  );
+}

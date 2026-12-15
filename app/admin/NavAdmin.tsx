@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
+  Bot,
   BrainCircuit,
   CreditCard,
   Gift,
@@ -41,6 +42,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     liens: [
       { href: "/admin", nom: "Tableau de bord", icone: LayoutDashboard, tableau: true },
       { href: "/admin/statistiques", nom: "Statistiques", icone: BarChart3, permission: "stats:read" },
+      { href: "/admin/intelligence", nom: "LEI Intelligence", icone: Bot, principal: true },
     ],
   },
   {

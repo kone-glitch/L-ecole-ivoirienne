@@ -1,0 +1,132 @@
+# LEI Intelligence
+
+## État : fondation (phase 1)
+
+Construit : routeur OpenRouter, registre des 16 agents et des modèles, budget strict, écran `/admin/intelligence`
+(administrateur principal seulement).
+
+**Aucun agent n'est opérationnel.** Le tuteur en ligne utilise toujours `lib/gemini.ts`.
+
+## Parcours d'une requête
+
+1. `executerAgent()` (`lib/ia/index.ts`) est le seul point d'entrée.
+2. `ai_reserve_budget` calcule le coût maximal dans la base, vérifie tous les plafonds et réserve le montant.
+3. L'appel part avec `data_collection: deny`, `zdr: true` et un prix maximum égal au prix enregistré.
+4. `ai_finish_usage` remplace la réservation par le coût réel.
+
+Deux tentatives au maximum : modèle principal, puis modèle de secours.
+
+## Règles du budget
+
+| Règle | Valeur |
+|---|---|
+| Crédit / réserve protégée / utilisable | 3,25 $ / 1,00 $ / 2,25 $ |
+| Enveloppes pédagogie / administration / tests | 1,50 $ / 0,50 $ / 0,25 $ |
+| Maximum par requête | 0,01 $ |
+| Maximum par utilisateur et par jour | 0,02 $ |
+| Maximum par agent et par jour | 0,05 $ |
+
+- Coût inconnu (coupure, réponse sans coût) : toute la réservation est comptée.
+- Coût réel supérieur à la réservation : arrêt automatique de toutes les requêtes payantes.
+- Crédit et réserve ne se modifient que par une migration.
+- Le plafond de la clé, réglé chez le fournisseur, reste la seconde barrière indispensable.
+
+## Noms des modèles
+
+| Nom LEI | Identifiant technique |
+|---|---|
+| LEI Éclair | qwen/qwen3.7-flash |
+| LEI Savoir | qwen/qwen4-35b-a3b |
+| LEI Plume | mistralai/mistral-small-3.2-24b-instruct |
+| LEI Regard | mistralai/ministral-8b-2512 |
+| LEI Éco | mistralai/mistral-nemo |
+| LEI Logique | deepseek/deepseek-v4-flash-0731 |
+
+Noms modifiables dans l'administration. Ne pas les présenter comme des modèles créés ou entraînés par l'école.
+
+## Public mineur
+
+- Gemini est refusé par la base : ses conditions excluent les services destinés aux moins de 18 ans.
+- Un agent destiné aux élèves ne peut utiliser qu'un modèle marqué « vérifié pour un public mineur », preuve à l'appui.
+- Aucun modèle n'est marqué ainsi à la livraison.
+- `ai_usage` ne contient aucun texte d'élève. L'identifiant de l'élève n'est pas transmis au fournisseur.
+
+## Accès selon l'abonnement
+
+| Offre minimale au départ | Agents |
+|---|---|
+| Gratuit | Professeur |
+| Standard | Mathématiques, Sciences, Littérature, Langues, Examens |
+| Premium | Vision, Coach |
+
+- Une offre ouvre aussi les agents des offres inférieures. Réglage dans `/admin/intelligence`.
+- La limite quotidienne est `tier_limits.ai_questions_per_day`, commune à tous les agents élèves et vérifiée sous verrou.
+- Les agents 09 à 16 restent réservés à l'administration, quelle que soit l'offre.
+- Lors du remplacement du tuteur actuel, ne pas appeler aussi `consume_ai_question` : la question serait comptée deux fois.
+- Les pages d'offres ne doivent annoncer un agent qu'une fois celui-ci en service.
+
+## Règles des agents
+
+- Règles de sécurité communes : `lib/ia/regles.ts`, toujours envoyées en premier, non modifiables dans l'administration.
+- Règles de mission : `ai_agents.rules`, modifiables dans `/admin/intelligence`, 2 000 caractères au maximum.
+- Ces règles guident le modèle sans garantir son obéissance : tester les réponses sensibles avant toute ouverture.
+
+## Accord parental (facultatif, désactivé)
+
+Choix du propriétaire le 15/12/2026 : l'élève utilise les agents sans validation de son parent. Le réglage
+`ai_budget_control.parental_consent_required` vaut donc `false`, et la page parent est masquée.
+
+**Point non résolu :** les conditions de Mistral exigent l'accord valable d'un parent pour les mineurs. Seule existe la
+case cochée par l'élève à l'inscription, non conservée. Ne pas marquer LEI Regard « vérifié pour un public mineur »
+sans réponse d'un juriste ou de l'hébergeur.
+
+Fonctionnement si le réglage est activé :
+
+
+- Le parent donne ou retire son accord sur `/parent/accord-ia`, pour chaque enfant lié à son compte.
+- `ai_reserve_budget` refuse toute requête d'un agent destiné aux élèves sans accord valable.
+- L'accord cesse d'être valable s'il est retiré, si l'élève change de parent ou si le texte change de version.
+- Date, version et retrait sont conservés dans `ai_parental_consents`.
+- Le texte actuel ne couvre pas les photos : une nouvelle version est obligatoire avant d'ouvrir LEI Vision.
+- Le texte (`lib/ia/accord.ts`) est un projet à faire relire par un juriste avant la mise en service.
+- Limites : rien ne prouve qu'un compte « parent » appartient à un adulte ; un élève majeur a aussi besoin d'un parent lié.
+
+## Mise en service (avec l'accord du propriétaire)
+
+1. Appliquer `supabase/migrations/20270101_lei_intelligence_fondation.sql`.
+2. Ajouter `OPENROUTER_API_KEY` sur le serveur, avec un plafond de 2,25 $ sur la clé.
+3. Construire et tester un agent, puis passer `ready` à vrai dans une migration.
+
+## Tests
+
+`npm test` : base Postgres en mémoire et fournisseur simulé. Aucun appel réseau ni dépense.
+
+Non couverts : appel OpenRouter réel, disponibilité des modèles avec `zdr`, désactivation du raisonnement,
+deux connexions réellement simultanées (la base de test n'en accepte qu'une), application sur la base réelle.
+
+## Pas encore fait
+
+Missions, délégation, validations, tâches programmées, mémoire, images, choix du modèle et activation des agents
+depuis l'écran, graphiques d'historique.
+
+## Modèles et public mineur : vérification du 15/12/2026
+
+Lecture des conditions publiques, sans valeur d'avis juridique.
+
+| Nom LEI | Hébergeur sans conservation, au prix enregistré | Conclusion |
+|---|---|---|
+| LEI Regard | Mistral | Possible, avec l'accord du parent ou tuteur |
+| LEI Plume, LEI Éco, LEI Logique | DeepInfra (et io.net pour LEI Éco) | À écarter sans accord écrit de l'hébergeur |
+| LEI Savoir | Aucun à ce prix | À écarter en l'état |
+| LEI Éclair | Aucun | À écarter en l'état |
+
+- Mistral ([conditions commerciales](https://legal.mistral.ai/terms/commercial-terms-of-service), article 2.2) : pas de mineurs sans
+  accord valable d'un parent ou tuteur ; aucune donnée personnelle d'enfants de moins de 13 ans ou sous l'âge légal du
+  consentement numérique ; restrictions équivalentes à imposer aux utilisateurs. Responsabilité non plafonnée en cas de manquement.
+- DeepInfra ([confidentialité](https://deepinfra.com/privacy)) : services non destinés aux moins de 18 ans, portée ambiguë.
+- io.net : conditions illisibles automatiquement, non vérifiées.
+- OpenRouter ([conditions](https://openrouter.ai/terms)) : titulaire du compte majeur ; aucune limite d'âge trouvée pour les
+  clients d'une application ; les conditions de chaque modèle s'appliquent aussi.
+
+À faire avant d'ouvrir un agent aux élèves : recueillir et conserver l'accord du parent (fait, voir « Accord parental »), publier une page de
+confidentialité, imposer l'hébergeur Mistral dans les requêtes, faire confirmer l'âge légal en Côte d'Ivoire.

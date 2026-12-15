@@ -1,12 +1,14 @@
 ﻿import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { VERSION_ACCORD } from "@/lib/ia/accord";
 import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "../BandeauAbonnement";
 import AvisDashboardSummary from "../AvisDashboardSummary";
 import { ajouterEnfant, lierEnfant, reinitialiserMotDePasseEnfant } from "./actions";
 import { lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
-import { ArrowRight, Clock3, CreditCard, KeyRound, Link2, MessageSquare, School, UserRoundPlus, Users } from "lucide-react";
+import { ArrowRight, Clock3, CreditCard, KeyRound, Link2, MessageSquare, School, ShieldCheck, UserRoundPlus, Users } from "lucide-react";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const date = (d: string) =>
@@ -63,6 +65,21 @@ export default async function Page({
         .order("created_at", { ascending: false })
         .limit(100)
     : { data: [] };
+
+  // Ligne affichée seulement si l'accord du parent est exigé pour LEI Intelligence.
+  const { data: reglageIA } = await createAdminClient()
+    .from("ai_budget_control")
+    .select("parental_consent_required")
+    .maybeSingle();
+  const { data: accords } = ids.length && reglageIA?.parental_consent_required
+    ? await createAdminClient()
+        .from("ai_parental_consents")
+        .select("student_id")
+        .in("student_id", ids)
+        .eq("parent_id", user.id)
+        .eq("version", VERSION_ACCORD)
+        .is("revoked_at", null)
+    : { data: null };
 
   const etatsEnfants = await Promise.all(
     (enfants ?? []).map(async (enfant) => [enfant.id, await etatAbonnement(enfant.id)] as const),
@@ -152,6 +169,12 @@ export default async function Page({
                 <Link href="/parent/historique" className="parent-child-link">
                   Voir l’historique <ArrowRight size={16} aria-hidden="true" />
                 </Link>
+                {accords ? (
+                  <Link href="/parent/accord-ia" className="parent-child-link">
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    {accords.some((a) => a.student_id === e.id) ? "Nouveau tuteur IA : accord donné" : "Nouveau tuteur IA : donner mon accord"}
+                  </Link>
+                ) : null}
                 <details className="parent-child-reset">
                   <summary><KeyRound size={15} aria-hidden="true" /> Mot de passe oublié ?</summary>
                   <form action={reinitialiserMotDePasseEnfant} className="parent-child-reset-form">
