@@ -11,6 +11,16 @@ function retour(c: string | null, message: string): never {
   redirect(`${base}erreur=${encodeURIComponent(message)}`);
 }
 
+// Petites réponses dans une conversation (« oui », « merci »…) : elles ne sont pas décomptées,
+// dans la limite de PETITS_MOTS_MAX par jour pour éviter les abus.
+const PETIT_MOT =
+  /^(oui|ouais|yes|non|no|ok|okay|d'?accord|dac|merci( beaucoup)?|bonjour|salut|bonsoir|super|cool|top|parfait|compris|j'?ai compris|c'?est bon|vas[- ]y|continue|la suite|suite|go|encore)[\s!.?,]*$/i;
+const PETITS_MOTS_MAX = 15;
+
+function estPetitMot(texte: string) {
+  return PETIT_MOT.test(texte.trim().replace(/’/g, "'"));
+}
+
 function retourQuota(): never {
   redirect("/eleve/offres?quota=atteint");
 }
@@ -55,11 +65,31 @@ export async function poserQuestion(formData: FormData) {
 
   // Limite de questions selon l'offre
   const admin = createAdminClient();
-  const { data: statut } = await admin.rpc("consume_ai_question", { p_student: user.id });
-  if (statut === "limit") retourQuota();
-  if (statut === "global_limit")
-    retour(conversationId, "Le tuteur est très sollicité aujourd'hui. Réessaie plus tard.");
-  if (statut !== "ok") retour(conversationId, "Le tuteur est indisponible pour le moment.");
+  let gratuit = false;
+  if (conversationId && estPetitMot(question)) {
+    const debutJour = new Date();
+    debutJour.setUTCHours(0, 0, 0, 0);
+    const { data: messagesDuJour } = await admin
+      .from("messages")
+      .select("content, conversations!inner(student_id)")
+      .eq("conversations.student_id", user.id)
+      .eq("role", "user")
+      .gte("created_at", debutJour.toISOString())
+      .limit(500);
+    const petitsMots = (messagesDuJour ?? []).filter((m) => estPetitMot(String(m.content))).length;
+    gratuit = messagesDuJour !== null && petitsMots < PETITS_MOTS_MAX;
+  }
+  if (!gratuit) {
+    const { data: statut } = await admin.rpc("consume_ai_question", { p_student: user.id });
+    if (statut === "limit") retourQuota();
+    if (statut === "global_limit")
+      retour(conversationId, "Le tuteur est très sollicité aujourd'hui. Réessaie plus tard.");
+    if (statut !== "ok") retour(conversationId, "Le tuteur est indisponible pour le moment.");
+  }
+  // Rembourse seulement une question réellement décomptée
+  const rembourser = async () => {
+    if (!gratuit) await admin.rpc("refund_ai_question", { p_student: user.id });
+  };
 
 
 
@@ -73,7 +103,7 @@ export async function poserQuestion(formData: FormData) {
     conversationId = nouvelle?.id ?? null;
   }
   if (!conversationId) {
-    await admin.rpc("refund_ai_question", { p_student: user.id });
+    await rembourser();
     retour(null, "Impossible de démarrer la conversation.");
   }
 
@@ -81,7 +111,7 @@ export async function poserQuestion(formData: FormData) {
     .from("messages")
     .insert({ conversation_id: conversationId, role: "user", content: question });
   if (erreurMessage) {
-    await admin.rpc("refund_ai_question", { p_student: user.id });
+    await rembourser();
     retour(null, "Conversation introuvable.");
   }
 
@@ -195,7 +225,7 @@ export async function poserQuestion(formData: FormData) {
     reponse = await demanderIA(consigne, demande, historique);
   } catch (e) {
     // L'IA a échoué : la question n'est pas décomptée
-    await admin.rpc("refund_ai_question", { p_student: user.id });
+    await rembourser();
     const code = e instanceof Error ? e.message : "";
     if (code === "CLE_ABSENTE") retour(conversationId, "Le tuteur est momentanément indisponible. Réessaie plus tard : ta question n'a pas été décomptée.");
     if (code === "SURCHARGE")
