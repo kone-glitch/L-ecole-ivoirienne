@@ -104,9 +104,9 @@ export default async function Home() {
               <Link href="/inscription" className="home-button home-button-secondary home-action-parent">
                 {copy.parentCta}
               </Link>
-              <Link href="/concours" className="home-button home-button-secondary home-action-contest">
-                Préparer mon concours
-              </Link>
+              <button type="button" disabled className="home-button home-button-secondary home-action-contest">
+                Préparer mon concours <span>Indisponible temporairement</span>
+              </button>
               <Link href="/eleve" className="home-button home-button-secondary home-action-courses">
                 Accéder aux cours <span aria-hidden="true">↗</span>
               </Link>
