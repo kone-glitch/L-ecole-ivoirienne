@@ -5,7 +5,12 @@
 Construit : routeur OpenRouter, registre des 25 agents et des modèles, budget strict, écran `/admin/intelligence`
 (administrateur principal seulement).
 
-**Aucun agent n'est opérationnel.** Le tuteur en ligne utilise toujours `lib/gemini.ts`.
+Les 11 agents internes sont activés par `20270107_lei_agents_internes.sql` et utilisables dans
+`/admin/intelligence/missions` (administrateur principal). Ils répondent une fois `OPENROUTER_API_KEY` ajoutée et les
+requêtes payantes autorisées. Ils ne lisent aucune donnée du site et leurs conversations ne sont pas enregistrées.
+
+**Les 14 tuteurs destinés aux élèves restent fermés** : aucun modèle vérifié pour les mineurs, aucun programme validé,
+pas encore d'écran de conversation. Le tuteur en ligne utilise toujours `lib/gemini.ts`.
 
 ## Parcours d'une requête
 

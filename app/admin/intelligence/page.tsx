@@ -4,7 +4,7 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import { activerAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
 import Embleme from "./Embleme";
 import "./intelligence.css";
 
@@ -183,6 +183,20 @@ export default async function Page({
       <p className="tdb-carte-aide">
         {a.for_students ? "Modèle selon l’abonnement" : (nomModele(a.primary_model) ?? "Aucun modèle attribué")} · {dollars(Number(s.agents[a.id] ?? 0))}
       </p>
+      {a.ready && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+          {a.enabled && !a.for_students && (
+            <Link href={`/admin/intelligence/missions?agent=${a.id}`} className="rounded-lg bg-emerald-600 px-3 py-2 text-white hover:bg-emerald-700">
+              Confier une mission<span className="sr-only"> à {a.name}</span>
+            </Link>
+          )}
+          <form action={activerAgent}>
+            <input type="hidden" name="id" value={a.id} />
+            <input type="hidden" name="activer" value={a.enabled ? "non" : "oui"} />
+            <button className="rounded-lg border px-3 py-2">{a.enabled ? "Désactiver" : "Activer"}<span className="sr-only"> {a.name}</span></button>
+          </form>
+        </div>
+      )}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm font-semibold">Régler {a.name}</summary>
         {a.for_students && (

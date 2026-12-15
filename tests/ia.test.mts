@@ -3,6 +3,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { lireMission } from "../lib/ia/missions.ts";
 import { PGlite } from "@electric-sql/pglite";
 // @ts-ignore extension requise par Node
 import { creerRouteur, majorerJetons } from "../lib/ia/routeur.ts";
@@ -648,4 +649,33 @@ test("import : sans effet avant validation, puis mise à jour et retrait contrô
     await assert.rejects(db.query("select * from ai_programme_proposals"), /permission denied/);
     await db.exec("reset role");
   }
+});
+
+test("agents internes : 11 actifs et utilisables, aucun tuteur d'élève ouvert", async () => {
+  await db.exec(readFileSync(new URL("../supabase/migrations/20270107_lei_agents_internes.sql", import.meta.url), "utf8"));
+  const actifs = await lire("select id, for_students, primary_model, fallback_model from ai_agents where enabled");
+  assert.equal(actifs.length, 11);
+  assert.ok(actifs.every((a) => !a.for_students && a.primary_model && a.fallback_model));
+  assert.equal((await lire("select count(*)::int n from ai_models where minors_verified"))[0].n, 0);
+  assert.equal((await reserver(1000, 100, "x9", actifs.find((a) => a.id === "x9").primary_model, null)).status, "arret");
+
+  await db.exec("update ai_budget_control set paid_enabled = true");
+  for (const a of actifs) {
+    const { executer, envois } = simuler(succes());
+    assert.equal((await executer({ agentId: a.id, messages: QUESTION, utilisateurId: ELEVE })).ok, true, a.id);
+    assert.equal(envois[0].model, a.primary_model);
+    assert.equal(envois[0].provider.zdr, true);
+  }
+  const { executer, envois } = simuler();
+  assert.deepEqual(await executer({ agentId: "athena", messages: QUESTION, utilisateurId: ELEVE }), { ok: false, code: "perimetre_requis" });
+  assert.equal((await reserver(1000, 100, "athena", "mistralai/mistral-nemo")).status, "agent_inactif");
+  assert.equal(envois.length, 0);
+});
+
+test("missions : historique du navigateur contrôlé", () => {
+  const u = { role: "user", content: "Bonjour" }, a = { role: "assistant", content: "Oui" };
+  assert.deepEqual(lireMission([u, a, u]), [u, a, u]);
+  assert.equal(lireMission(Array.from({ length: 21 }, (_, i) => (i % 2 ? a : u)))!.length, 7);
+  for (const faux of [null, [], [a], [u, a], [{ role: "system", content: "x" }, u], [{ role: "user", content: " " }], [{ role: "user", content: "x".repeat(6001) }]])
+    assert.equal(lireMission(faux), null);
 });

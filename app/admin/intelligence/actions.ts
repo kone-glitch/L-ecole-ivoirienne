@@ -69,6 +69,30 @@ export async function reglerEnveloppes(formData: FormData) {
   retour("Plafonds enregistrés.", true);
 }
 
+export async function activerAgent(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const activer = formData.get("activer") === "oui";
+
+  // Seuls les agents construits (ready) peuvent être activés : la base le vérifie aussi.
+  const { data, error } = await createAdminClient()
+    .from("ai_agents")
+    .update({ enabled: activer })
+    .eq("id", id)
+    .eq("ready", true)
+    .select("name")
+    .maybeSingle();
+  if (error || !data) retour("Cet agent ne peut pas être modifié pour le moment.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: activer ? "ai.agent.enabled" : "ai.agent.disabled",
+    resourceType: "ai_agents",
+    resourceId: id,
+  });
+  retour(`${data.name} : ${activer ? "activé" : "désactivé"}.`, true);
+}
+
 export async function reglerOffreAgent(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const id = String(formData.get("id") ?? "");
