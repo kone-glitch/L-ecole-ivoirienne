@@ -965,3 +965,47 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     box-shadow: none;
   }
 }
+
+/* Chaleur : deux halos discrets orange et vert derrière le haut de page */
+.home-page {
+  position: relative;
+  overflow-x: clip;
+}
+
+.home-page::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 52rem;
+  background:
+    radial-gradient(38rem 26rem at 88% 12%, rgba(247, 127, 0, 0.13), transparent 70%),
+    radial-gradient(34rem 24rem at 6% 4%, color-mix(in srgb, var(--theme-primary) 11%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+.home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.home-hero .home-eyebrow::before {
+  content: "";
+  width: 1.6rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F77F00 0 33%, #FFFFFF 33% 66%, #0B7A4B 66% 100%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-text) 12%, transparent);
+}
+
+/* Les offres mises en avant ressortent davantage */
+.home-plan-standard {
+  border-color: color-mix(in srgb, #F77F00 45%, var(--theme-border));
+  box-shadow: 0 16px 36px rgba(247, 127, 0, 0.12);
+}
+
+.home-plan-badge.is-recommended {
+  color: #1F1300;
+  background: #FFE5C2;
+}

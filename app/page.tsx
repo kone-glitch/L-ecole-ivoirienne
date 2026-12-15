@@ -190,7 +190,7 @@ export default async function Home() {
                   </ul>
                   <Link
                     href={href}
-                    className={`home-button home-plan-button ${tier === "gratuit" ? "home-button-primary" : tier === "standard" ? "home-button-standard" : "home-button-premium"}`}
+                    className={`home-button home-plan-button ${tier === "gratuit" ? "home-button-secondary" : tier === "standard" ? "home-button-primary" : "home-button-premium"}`}
                   >
                     {action}
                   </Link>

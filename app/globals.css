@@ -522,3 +522,95 @@ a.bg-emerald-700:hover {
     transform: translateY(0) scale(1);
   }
 }
+
+/* ------------------------------------------------------------------
+   Couleur d'action : l'orange ivoirien pour tout ce qui fait avancer
+   le client (créer un compte, se connecter, payer, envoyer).
+   Texte encre foncée : contraste 6,9:1 (AA), le blanc serait illisible.
+   Le vert reste la couleur de la marque et de la navigation.
+   ------------------------------------------------------------------ */
+:root {
+  --cta: #F77F00;
+  --cta-hover: #FF9420;
+  --cta-ink: #1F1300;
+  --cta-glow: rgba(247, 127, 0, 0.32);
+}
+
+html[data-theme="noir-or"] {
+  --cta: var(--theme-primary);
+  --cta-hover: var(--theme-accent);
+  --cta-ink: var(--theme-on-accent);
+  --cta-glow: color-mix(in srgb, var(--theme-primary) 35%, transparent);
+}
+
+.home-button-primary,
+.home-nav-cta,
+.home-closing .home-button,
+.auth-card .btn-primaire,
+.pay-shell .btn-primaire,
+.btn-standard,
+.student-app .student-chat-send,
+.student-app .student-button-primary,
+.parent-button-primary {
+  border-color: transparent !important;
+  color: var(--cta-ink) !important;
+  background: var(--cta) !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0)) !important;
+  box-shadow: 0 6px 18px var(--cta-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  font-weight: 800;
+}
+
+.home-button-primary:hover,
+.home-nav-cta:hover,
+.home-closing .home-button:hover,
+.auth-card .btn-primaire:hover,
+.pay-shell .btn-primaire:hover:not(:disabled),
+.btn-standard:hover,
+.student-app .student-chat-send:hover:not(:disabled),
+.student-app .student-button-primary:hover:not(:disabled),
+.parent-button-primary:hover {
+  background-color: var(--cta-hover) !important;
+  box-shadow: 0 10px 26px var(--cta-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  filter: none !important;
+  transform: translateY(-2px);
+}
+
+.home-button-primary:active,
+.home-nav-cta:active,
+.auth-card .btn-primaire:active,
+.pay-shell .btn-primaire:active,
+.btn-standard:active,
+.student-app .student-chat-send:active,
+.parent-button-primary:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 0 3px 10px var(--cta-glow) !important;
+}
+
+/* Flèche qui avance au survol sur les grands appels à l'action */
+.home-action-student::after,
+.home-closing .home-button::after {
+  content: "→";
+  display: inline-block;
+  margin-left: 0.15rem;
+  transition: transform 180ms ease;
+}
+
+.home-action-student:hover::after,
+.home-closing .home-button:hover::after {
+  transform: translateX(4px);
+}
+
+/* Boutons secondaires : contour net, remplissage doux au survol */
+.home-button-secondary:hover,
+.btn-verre:hover {
+  border-color: var(--theme-primary);
+  color: var(--theme-link);
+  background: var(--theme-accent-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-action-student::after,
+  .home-closing .home-button::after {
+    transition: none;
+  }
+}
