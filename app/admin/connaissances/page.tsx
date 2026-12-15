@@ -1,5 +1,6 @@
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import Link from "next/link";
 import { ajouterFiche, basculerFiche, supprimerFiche } from "./actions";
 
 const GENRES: Record<string, string> = {
@@ -24,7 +25,7 @@ export default async function Page({
   searchParams: Promise<{ erreur?: string; ok?: string }>;
 }) {
   const { erreur, ok } = await searchParams;
-  await requireAdminPermission("knowledge:manage");
+  const acces = await requireAdminPermission("knowledge:manage");
   const supabase = createAdminClient();
 
   const { data: niveaux } = await supabase.from("levels").select("id, name").order("id");
@@ -46,6 +47,14 @@ export default async function Page({
         Gratuit voit les fiches gratuites, Standard voit Gratuit et Standard, et Premium voit les trois.
         Écris une fiche par chapitre ou exercice et ajoute les mots employés par les élèves.
       </p>
+
+      {acces.isPrincipal && (
+        <p className="mb-6">
+          <Link href="/admin/connaissances/clair" className="inline-block rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+            Importer et valider les cours de Clair
+          </Link>
+        </p>
+      )}
 
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}

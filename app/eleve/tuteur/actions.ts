@@ -165,7 +165,16 @@ export async function poserQuestion(formData: FormData) {
     .single();
   const nomNiveau = niveau?.name ?? "son niveau";
   const examen = niveau?.exam && niveau.exam !== "AUCUN" ? ` Il prépare le ${niveau.exam}.` : "";
-  const fichesClair = await chercherConnaissancesClair({ niveau: nomNiveau, question, tier });
+  // Les cours de Clair validés par l'administrateur passent avant la lecture directe du site,
+  // gardée seulement pour les questions que la copie validée ne couvre pas encore.
+  const { count: coursValides } = connaissances.length
+    ? await admin
+        .from("ai_knowledge")
+        .select("id", { count: "exact", head: true })
+        .in("id", connaissances.map((f) => f.id))
+        .not("clair_id", "is", null)
+    : { count: 0 };
+  const fichesClair = coursValides ? [] : await chercherConnaissancesClair({ niveau: nomNiveau, question, tier });
 
   const profondeurCours = {
     gratuit:

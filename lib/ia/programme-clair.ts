@@ -1,7 +1,7 @@
 // Lecture du fichier des programmes publié sur Clair. Le contenu reste une proposition :
 // seul l'administrateur principal peut le rendre utilisable par les tuteurs.
 
-const ADRESSE = "https://thunderous-cat-38ee13.netlify.app/programmes.json";
+const SITE = "https://thunderous-cat-38ee13.netlify.app";
 const TAILLE_MAX = 2_000_000;
 const LECONS_MAX = 5000;
 
@@ -80,25 +80,30 @@ export function lireProgrammes(
   return erreurs.length ? { ok: false, erreurs } : { ok: true, lecons };
 }
 
-export async function telechargerProgrammes(
+export async function telechargerClair(
+  fichier: "programmes.json" | "cours.json",
+  tailleMax: number,
   appel: typeof fetch = fetch,
 ): Promise<{ ok: true; texte: string } | { ok: false; erreur: string }> {
   try {
-    const reponse = await appel(ADRESSE, {
+    const reponse = await appel(`${SITE}/${fichier}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
     });
     if (reponse.status === 404)
-      return { ok: false, erreur: "Le fichier programmes.json n'est pas encore publié sur Clair." };
+      return { ok: false, erreur: `Le fichier ${fichier} n'est pas encore publié sur Clair.` };
     if (!reponse.ok) return { ok: false, erreur: "Clair ne répond pas correctement. Réessaie plus tard." };
-    if (Number(reponse.headers.get("content-length") ?? 0) > TAILLE_MAX)
-      return { ok: false, erreur: "Le fichier des programmes est trop volumineux." };
+    if (Number(reponse.headers.get("content-length") ?? 0) > tailleMax)
+      return { ok: false, erreur: `Le fichier ${fichier} est trop volumineux.` };
     const texte = await reponse.text();
-    if (texte.length > TAILLE_MAX) return { ok: false, erreur: "Le fichier des programmes est trop volumineux." };
+    if (texte.length > tailleMax) return { ok: false, erreur: `Le fichier ${fichier} est trop volumineux.` };
     return { ok: true, texte };
   } catch {
     return { ok: false, erreur: "Clair est injoignable pour le moment. Réessaie plus tard." };
   }
 }
+
+export const telechargerProgrammes = (appel: typeof fetch = fetch) =>
+  telechargerClair("programmes.json", TAILLE_MAX, appel);

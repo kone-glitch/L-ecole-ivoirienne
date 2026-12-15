@@ -7,3 +7,6 @@ node_modules
 node_modules/
 build.log
 dev.log
+
+# Cours tirés de Clair : contient des contenus payants, le dépôt est public.
+/cours-clair/

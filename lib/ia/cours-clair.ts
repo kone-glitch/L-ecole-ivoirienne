@@ -1,0 +1,98 @@
+// Lecture des cours écrits sur Clair (cours.json) ou envoyés par fichier. Le contenu reste une
+// proposition : seul l'administrateur principal peut le rendre utilisable par le tuteur.
+
+export const TAILLE_MAX_COURS = 4_000_000;
+const LECONS_MAX = 2000;
+export const CONTENU_MAX = 5000;
+const GENRES = ["cours", "methode", "formule", "exercice", "erreurs"];
+const OFFRES = ["gratuit", "standard", "premium"];
+
+export type OrigineCours = "clair" | "fichier";
+export type CoursPropose = {
+  id: string;
+  level_ids: number[];
+  subject_id: number;
+  chapitre: string | null;
+  titre: string;
+  genre: string;
+  offre: string;
+  mots_cles: string[];
+  contenu: string;
+  source: string;
+};
+
+const ligne = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+const texteLong = (v: unknown) =>
+  typeof v === "string"
+    ? v.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim()
+    : "";
+
+// Tout ou rien : une seule erreur refuse le fichier, pour ne jamais proposer un cours incomplet.
+export function lireCours(
+  texte: string,
+  origine: OrigineCours,
+  niveaux: { id: number; code: string }[],
+  matieres: { id: number; slug: string }[],
+): { ok: true; lecons: CoursPropose[] } | { ok: false; erreurs: string[] } {
+  let donnees: unknown;
+  try {
+    donnees = JSON.parse(texte.replace(/^﻿/, ""));
+  } catch {
+    return { ok: false, erreurs: ["Le fichier n'est pas un JSON valide."] };
+  }
+  if (!Array.isArray(donnees) || donnees.length === 0)
+    return { ok: false, erreurs: ["Le fichier doit contenir une liste de leçons."] };
+  if (donnees.length > LECONS_MAX) return { ok: false, erreurs: [`Le fichier dépasse ${LECONS_MAX} leçons.`] };
+
+  const niveauDe = new Map(niveaux.map((n) => [n.code.toUpperCase(), n.id]));
+  const matiereDe = new Map(matieres.map((m) => [m.slug.toLowerCase(), m.id]));
+  const vus = new Set<string>();
+  const lecons: CoursPropose[] = [];
+  const erreurs: string[] = [];
+
+  donnees.forEach((brut, i) => {
+    const l = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
+    const id = ligne(l.id);
+    const signaler = (m: string) => {
+      erreurs.push(`Leçon ${i + 1}${id ? ` (${id.slice(0, 40)})` : ""} : ${m}`);
+    };
+    if (!/^[a-z0-9][a-z0-9-]{2,79}$/.test(id))
+      return signaler("« id » doit contenir de 3 à 80 lettres minuscules, chiffres ou tirets.");
+    if (vus.has(id)) return signaler("cet « id » est déjà utilisé.");
+    vus.add(id);
+
+    const codes = Array.isArray(l.classes) ? l.classes.map((c) => ligne(c).toUpperCase()) : [];
+    if (codes.length === 0 || codes.length > 30) return signaler("« classes » doit être une liste de codes de classe.");
+    const inconnue = codes.find((c) => !niveauDe.has(c));
+    if (inconnue !== undefined) return signaler(`classe inconnue « ${inconnue.slice(0, 30)} ».`);
+    const matiere = ligne(l.matiere).toLowerCase();
+    const subject_id = matiereDe.get(matiere);
+    if (!subject_id) return signaler(`matière inconnue « ${matiere.slice(0, 30)} ».`);
+
+    const titre = ligne(l.titre);
+    if (titre.length < 3 || titre.length > 200) return signaler("le titre doit contenir entre 3 et 200 caractères.");
+    const chapitre = ligne(l.chapitre);
+    if (chapitre.length > 200) return signaler("le chapitre dépasse 200 caractères.");
+    const genre = ligne(l.type ?? "cours").toLowerCase();
+    if (!GENRES.includes(genre)) return signaler(`type inconnu. Types possibles : ${GENRES.join(", ")}.`);
+    const offre = ligne(l.offre ?? "gratuit").toLowerCase();
+    if (!OFFRES.includes(offre)) return signaler("offre inconnue : gratuit, standard ou premium.");
+    if (origine === "clair" && offre !== "gratuit")
+      return signaler("ce contenu est payant, mais Clair est public. Retire-le de Clair et envoie-le par fichier.");
+    const contenu = texteLong(l.contenu);
+    if (contenu.length < 30) return signaler("le contenu est trop court.");
+    if (contenu.length > CONTENU_MAX)
+      return signaler(`le contenu dépasse ${CONTENU_MAX} caractères. Découpe la leçon en plusieurs parties.`);
+    const source = ligne(l.source);
+    if (source.length < 3 || source.length > 300) return signaler("la source (auteur ou programme) est obligatoire.");
+    const mots = l.mots_cles ?? [];
+    if (!Array.isArray(mots) || mots.length > 40 || mots.some((m) => !ligne(m) || ligne(m).length > 80))
+      return signaler("les mots-clés doivent être une liste de 40 textes courts au maximum.");
+
+    lecons.push({
+      id, level_ids: [...new Set(codes.map((c) => niveauDe.get(c)!))], subject_id, chapitre: chapitre || null, titre, genre, offre,
+      mots_cles: [...new Set(mots.map(ligne))], contenu, source,
+    });
+  });
+  return erreurs.length ? { ok: false, erreurs } : { ok: true, lecons };
+}
