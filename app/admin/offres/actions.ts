@@ -55,13 +55,41 @@ export async function enregistrerLimites(formData: FormData) {
   retour(`Limites de l'offre ${offre} enregistrées.`, true);
 }
 
+// 200 FCFA est le minimum accepté au paiement.
+const PRIX_INVALIDE = "Le prix doit être un multiple de 5 FCFA (200 au minimum).";
+
+function lirePrix(formData: FormData): number | null {
+  const prix = entier(formData.get("price_xof"), 200, 10000000);
+  return prix !== null && prix % 5 === 0 ? prix : null;
+}
+
+export async function enregistrerPrixParcours(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = Number(formData.get("id"));
+  const prix = lirePrix(formData);
+  if (!Number.isInteger(id) || id < 1) retour("Tarif introuvable.");
+  if (prix === null) retour(PRIX_INVALIDE);
+
+  const { data, error } = await createAdminClient()
+    .from("plans_parcours")
+    .update({ price_xof: prix, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) retour("Le tarif n'a pas pu être enregistré.");
+
+  await logAdminAction({ actorId: acces.userId, action: "offer.future_price.updated", resourceType: "plans_parcours", resourceId: String(id), details: { price_xof: prix } });
+
+  revalidatePath("/admin/offres");
+  retour("Tarif enregistré. Cette offre n'est pas encore en vente.", true);
+}
+
 export async function enregistrerPrix(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const id = Number(formData.get("plan_id"));
-  const prix = entier(formData.get("price_xof"), 100, 10000000);
+  const prix = lirePrix(formData);
   if (!Number.isInteger(id) || id < 1) retour("Forfait introuvable.");
-  if (prix === null || prix % 100 !== 0)
-    retour("Le prix doit être un multiple de 100 FCFA (100 au minimum).");
+  if (prix === null) retour(PRIX_INVALIDE);
 
   const { error } = await createAdminClient()
     .from("plans")

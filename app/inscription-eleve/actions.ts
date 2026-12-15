@@ -55,9 +55,9 @@ export async function inscrireEleve(formData: FormData) {
     .from("levels")
     .select("id")
     .eq("id", niveau)
-    .in("exam", ["BEPC", "BAC"])
+    .eq("is_open", true)
     .maybeSingle();
-  if (!niveauValide) echec("Niveau invalide.", planId);
+  if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
 
   // Contre la création de comptes en série, qui épuiserait le quota du tuteur pour tout le monde.
   if (!(await essaiAutorise("inscriptionAdresse", await adresseVisiteur()))) {

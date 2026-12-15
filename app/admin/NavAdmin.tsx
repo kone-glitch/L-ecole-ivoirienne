@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BarChart3,
   BookOpen,
+  Bot,
   BrainCircuit,
   CreditCard,
   Gift,
@@ -17,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Quote,
+  School,
   ScrollText,
   Shield,
   Star,
@@ -41,6 +43,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     liens: [
       { href: "/admin", nom: "Tableau de bord", icone: LayoutDashboard, tableau: true },
       { href: "/admin/statistiques", nom: "Statistiques", icone: BarChart3, permission: "stats:read" },
+      { href: "/admin/intelligence", nom: "LEI Intelligence", icone: Bot, principal: true },
     ],
   },
   {
@@ -54,6 +57,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
   {
     titre: "CONTENUS",
     liens: [
+      { href: "/admin/classes", nom: "Classes et matières", icone: School, principal: true },
       { href: "/admin/bibliotheque", nom: "Bibliothèque", icone: BookOpen, permission: "content:manage" },
       { href: "/admin/connaissances", nom: "Connaissances IA", icone: BrainCircuit, permission: "knowledge:manage" },
     ],

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enregistrerLimites, enregistrerPrix, enregistrerPlafond } from "./actions";
+import { enregistrerLimites, enregistrerPrix, enregistrerPrixParcours, enregistrerPlafond } from "./actions";
 import QuotaMessagesField from "./QuotaMessagesField";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -31,6 +31,11 @@ export default async function Page({
   const { data: plans } = await admin
     .from("plans")
     .select("id, tier, period, price_xof, duration_days, active")
+    .order("tier")
+    .order("duration_days");
+  const { data: parcours } = await admin
+    .from("plans_parcours")
+    .select("id, parcours, tier, period, price_xof")
     .order("tier")
     .order("duration_days");
   const { data: reglage } = await admin
@@ -102,7 +107,7 @@ export default async function Page({
               <span className="w-40 font-medium">
                 {NOMS[p.tier]} · {PERIODES[p.period] ?? p.period}
               </span>
-              <input name="price_xof" type="number" min={100} step={100} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
+              <input name="price_xof" type="number" min={200} step={5} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
               <span className="text-slate-500">FCFA</span>
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="active" defaultChecked={p.active} /> En vente
@@ -114,6 +119,35 @@ export default async function Page({
           </li>
         ))}
       </ul>
+
+      {parcours && parcours.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-3 text-lg font-semibold">Prix préparés : concours et offre combinée</h2>
+          <p className="mb-4 rounded-lg border bg-white p-4 text-sm text-slate-700">
+            Ces offres ne sont pas encore en vente et ne s’affichent pas sur le site. Tu peux déjà ajuster leurs prix.
+          </p>
+          {[["concours", "Préparation à un concours"], ["combine", "Scolarité et concours"]].map(([code, titre]) => (
+            <div key={code} className="mb-6">
+              <h3 className="mb-2 font-bold">{titre}</h3>
+              <ul className="flex flex-col gap-2">
+                {parcours.filter((p) => p.parcours === code).map((p) => (
+                  <li key={p.id}>
+                    <form action={enregistrerPrixParcours} className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3 text-sm">
+                      <input type="hidden" name="id" value={p.id} />
+                      <span className="w-40 font-medium">{NOMS[p.tier]} · {PERIODES[p.period] ?? p.period}</span>
+                      <input name="price_xof" type="number" aria-label={`Prix ${titre}, ${NOMS[p.tier]}, ${PERIODES[p.period] ?? p.period}`} min={200} step={5} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
+                      <span className="text-slate-500">FCFA</span>
+                      <button className="ml-auto rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white hover:bg-emerald-700">
+                        Enregistrer
+                      </button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
 
       <h2 className="mb-3 text-lg font-semibold">Plafond global de l'IA gratuite</h2>
       <form action={enregistrerPlafond} className="rounded-lg border bg-white p-4 text-sm">

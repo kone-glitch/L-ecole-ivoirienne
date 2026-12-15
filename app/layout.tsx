@@ -21,9 +21,9 @@ const corps = Atkinson_Hyperlegible({
 });
 
 export const metadata: Metadata = {
-  title: "École Ivoirienne : réussis ton BEPC et ton BAC",
+  title: "L’École Ivoirienne : cours, tuteur et préparation aux examens",
   description:
-    "Cours, exercices, annales corrigées et tuteur IA alignés sur le programme ivoirien.",
+    "L’École Ivoirienne accompagne les élèves ivoiriens avec des cours, des exercices et un tuteur par intelligence artificielle, dont la préparation au BEPC et au BAC.",
 };
 
 export const viewport: Viewport = {

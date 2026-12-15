@@ -97,7 +97,7 @@ export default async function Page({
         <a href="/eleve/tuteur" className="text-sm text-slate-600 underline">← Retour au tuteur</a>
         <ImpressionAuto />
       </div>
-      <p className="mb-1 text-sm font-semibold text-emerald-700">École Ivoirienne · Réponse du tuteur · {jour}</p>
+      <p className="mb-1 text-sm font-semibold text-emerald-700">L’École Ivoirienne · Réponse du tuteur · {jour}</p>
       {question && (
         <p className="mb-4 rounded bg-slate-50 p-3 text-sm text-slate-700">
           <strong>Question :</strong> {question.content}

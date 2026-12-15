@@ -127,7 +127,7 @@ export default function NavEleve({
           <X size={20} aria-hidden="true" />
         </button>
         <Link href="/eleve" className="student-brand">
-          <span className="student-brand-badge"><Image src="/logo-ecole.png" alt="École Ivoirienne" width={245} height={256} priority /></span>
+          <span className="student-brand-badge"><Image src="/logo-ecole.png" alt="L’École Ivoirienne" width={245} height={256} priority /></span>
           <span>
             <strong>L’ÉCOLE IVOIRIENNE</strong>
             <small>Espace élève</small>

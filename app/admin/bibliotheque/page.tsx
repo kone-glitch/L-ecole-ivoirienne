@@ -18,7 +18,7 @@ export default async function Page({
   const { data: niveaux } = await supabase
     .from("levels")
     .select("id, name")
-    .in("exam", ["BEPC", "BAC"])
+    .order("position")
     .order("name");
   const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
   const { data: contenus } = await supabase

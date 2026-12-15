@@ -1,0 +1,140 @@
+import "server-only";
+
+import { createAdminClient } from "@/lib/supabase/admin";
+import { creerOpenRouter } from "./openrouter";
+import { consigneAgent } from "./regles";
+import { creerRouteur } from "./routeur";
+import { creerTuteur } from "./tuteur";
+import type { Notion, Programme } from "./perimetre";
+import type { DemandeIA, Depot } from "./types";
+
+function creerDepot(): Depot {
+  const admin = createAdminClient();
+  return {
+    async agent(id, utilisateurId) {
+      const { data, error } = await admin
+        .from("ai_agents")
+        .select("id, name, for_students, rules, primary_model, fallback_model, max_output_tokens")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error("Registre des agents indisponible.");
+      if (!data?.for_students || !utilisateurId) return data;
+
+      const offre = await admin.rpc("current_tier", { p_user: utilisateurId });
+      if (offre.error || !offre.data) throw new Error("Abonnement indisponible.");
+      const modeles = await admin
+        .from("ai_tier_models")
+        .select("primary_model, fallback_model")
+        .eq("tier", offre.data)
+        .maybeSingle();
+      if (modeles.error) throw new Error("Modèles de l'offre indisponibles.");
+      return { ...data, primary_model: modeles.data?.primary_model ?? null, fallback_model: modeles.data?.fallback_model ?? null };
+    },
+    async modele(id) {
+      const { data, error } = await admin
+        .from("ai_models")
+        .select("id, input_usd_per_m, output_usd_per_m, reasoning")
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error("Registre des modèles indisponible.");
+      return (
+        data && {
+          ...data,
+          input_usd_per_m: Number(data.input_usd_per_m),
+          output_usd_per_m: Number(data.output_usd_per_m),
+        }
+      );
+    },
+    async reserver(d) {
+      const { data, error } = await admin.rpc("ai_reserve_budget", {
+        p_agent: d.agentId,
+        p_model: d.modeleId,
+        p_user: d.utilisateurId,
+        p_input_tokens: d.jetonsEntree,
+        p_output_tokens: d.jetonsSortie,
+        p_purpose: d.objet,
+      });
+      const ligne = data?.[0];
+      // Sans réponse claire de la base, la requête n'est pas lancée.
+      if (error || !ligne) return { statut: "erreur_budget", usageId: null };
+      return { statut: ligne.status, usageId: ligne.usage_id };
+    },
+    async terminer(usageId, r) {
+      const { error } = await admin.rpc("ai_finish_usage", {
+        p_usage: usageId,
+        p_billed: r.facture,
+        p_cost: r.cout,
+        p_input_tokens: r.jetonsEntree,
+        p_output_tokens: r.jetonsSortie,
+        p_generation: r.generationId,
+        p_error: r.ok ? null : r.code,
+      });
+      if (error) throw new Error("Coût non enregistré.");
+    },
+  };
+}
+
+// Programme de l'élève connecté : classe, matières autorisées et leçons validées, lus en base.
+async function programmeDe(utilisateurId: string): Promise<Programme | null> {
+  const admin = createAdminClient();
+  const { data: profil } = await admin
+    .from("profiles")
+    .select("level_id, levels(name)")
+    .eq("id", utilisateurId)
+    .eq("role", "student")
+    .maybeSingle();
+  if (!profil?.level_id) return null;
+
+  const colonnes = "id, title, keywords, subject_id, subjects(name)";
+  const valides = () => admin.from("chapters").select(colonnes).not("validated_at", "is", null).order("id").limit(1000);
+  const [permises, classe, ailleurs] = await Promise.all([
+    admin.from("level_subjects").select("subject_id").eq("level_id", profil.level_id),
+    valides().eq("level_id", profil.level_id),
+    valides().neq("level_id", profil.level_id),
+  ]);
+  if (permises.error || classe.error || ailleurs.error) throw new Error("Programme indisponible.");
+
+  const nom = (lien: unknown) => (([lien].flat()[0] as { name?: string } | undefined)?.name ?? "");
+  const notion = (c: NonNullable<typeof classe.data>[number]): Notion => ({
+    id: c.id,
+    matiereId: c.subject_id,
+    matiere: nom(c.subjects),
+    titre: c.title,
+    mots: c.keywords ?? [],
+  });
+  const matieres = permises.data.map((m) => m.subject_id as number);
+  return {
+    niveau: nom(profil.levels),
+    matieres,
+    notions: classe.data.filter((c) => matieres.includes(c.subject_id)).map(notion),
+    autres: [...classe.data.filter((c) => !matieres.includes(c.subject_id)), ...ailleurs.data].map(notion),
+  };
+}
+
+// Seule fonction à utiliser pour répondre à un élève, quel que soit le tuteur.
+export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
+  const admin = createAdminClient();
+  return creerTuteur({
+    executer: executerAgent,
+    programmeDe,
+    async noterRefus({ agentId, utilisateurId, motif }) {
+      const { error } = await admin
+        .from("ai_scope_refusals")
+        .insert({ agent_id: agentId, user_id: utilisateurId, reason: motif });
+      if (error) throw new Error("Refus non enregistré.");
+    },
+    async bloquer(usageId) {
+      const { error } = await admin.rpc("ai_block_answer", { p_usage: usageId });
+      if (error) throw new Error("Blocage non enregistré.");
+    },
+  })(demande);
+}
+
+// Un agent destiné aux élèves refuse de rédiger ici sans périmètre : passer par repondreEleve.
+export function executerAgent(demande: DemandeIA) {
+  return creerRouteur({
+    depot: creerDepot(),
+    fournisseur: creerOpenRouter(process.env.OPENROUTER_API_KEY),
+    consigne: consigneAgent,
+  })(demande);
+}
