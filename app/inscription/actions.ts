@@ -42,6 +42,8 @@ export async function inscrireParent(formData: FormData) {
     echec("Trop de comptes créés depuis cette connexion internet. Réessaie dans une heure.", planId);
   }
 
+  const parrainage = await parrainDeLInscription(telephone, formData.get("code_parrain"));
+  if (!parrainage.ok) echec(parrainage.erreur, planId);
   const callback = new URL("/auth/callback", process.env.SITE_URL || "http://localhost:3000");
   callback.searchParams.set("next", planId ? `/parent/offres?plan=${planId}` : "/parent");
   const { data, error } = await supabase.auth.signUp({
@@ -71,7 +73,7 @@ export async function inscrireParent(formData: FormData) {
       role: "parent",
       full_name: nom,
       phone: telephone,
-      referred_by: await parrainDeLInscription(telephone),
+      referred_by: parrainage.id,
     });
 
   if (erreurProfil) {

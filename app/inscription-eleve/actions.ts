@@ -40,7 +40,7 @@ export async function inscrireEleve(formData: FormData) {
     .maybeSingle();
   if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
 
-  const compte = await creerCompteEleve(identite, niveau);
+  const compte = await creerCompteEleve(identite, niveau, formData.get("code_parrain"));
   if (!compte.ok) echec(compte.erreur, planId);
 
   const { error: erreurConnexion } = await supabase.auth.signInWithPassword({

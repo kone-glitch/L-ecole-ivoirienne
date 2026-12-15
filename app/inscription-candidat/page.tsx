@@ -5,6 +5,7 @@ import { CalendarDays, GraduationCap, ShieldCheck } from "lucide-react";
 import { listerConcours } from "@/lib/concours";
 import { nomPrepa, slugValide } from "@/lib/concours/regles";
 import { createClient } from "@/lib/supabase/server";
+import { lireCode } from "@/lib/parrainage";
 import PageAuth from "../PageAuth";
 import { inscrireCandidat } from "./actions";
 
@@ -17,8 +18,8 @@ const ATOUTS = [
   { icone: ShieldCheck, texte: "Des informations affichées avec leur source officielle" },
 ];
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; concours?: string }> }) {
-  const { erreur, concours } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; concours?: string; ref?: string }> }) {
+  const { erreur, concours, ref } = await searchParams;
   const choisi = slugValide(concours) ? concours : "";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -49,6 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <label className="block text-sm font-bold">Nom et prénom<input name="full_name" required autoComplete="name" className={CHAMP} /></label>
         <label className="block text-sm font-bold">Numéro de téléphone<input name="phone" required autoComplete="tel" className={CHAMP} /></label>
         <label className="block text-sm font-bold">Identifiant de connexion<input name="username" required autoComplete="username" placeholder="ex : kouame.a" className={CHAMP} /></label>
+        <label className="block text-sm font-bold">Code de parrainage (facultatif)<input name="code_parrain" defaultValue={lireCode(ref) ?? ""} maxLength={12} autoCapitalize="characters" spellCheck={false} className={CHAMP} /></label>
         <label className="block text-sm font-bold">Mot de passe (8 caractères minimum)<input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={CHAMP} /></label>
         <label className="flex items-start gap-3 text-sm leading-relaxed text-slate-700">
           <input name="accord" type="checkbox" required className="mt-1 h-4 w-4 shrink-0" />
