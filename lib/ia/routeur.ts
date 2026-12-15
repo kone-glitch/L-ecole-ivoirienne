@@ -25,7 +25,7 @@ export function creerRouteur({
   consigne: (agent: AgentIA, perimetre?: Perimetre) => string;
 }): Executer {
   return async function executer(demande: DemandeIA): Promise<ReponseIA> {
-    const agent = await depot.agent(demande.agentId);
+    const agent = await depot.agent(demande.agentId, demande.utilisateurId ?? null);
     if (!agent) return { ok: false, code: "agent_inactif" };
     // Verrou : aucun tuteur, présent ou futur, ne répond à un élève sans leçon autorisée.
     if (agent.for_students && !demande.controle && !demande.perimetre) return { ok: false, code: "perimetre_requis" };

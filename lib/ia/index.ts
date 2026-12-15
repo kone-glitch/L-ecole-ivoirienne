@@ -11,14 +11,24 @@ import type { DemandeIA, Depot } from "./types";
 function creerDepot(): Depot {
   const admin = createAdminClient();
   return {
-    async agent(id) {
+    async agent(id, utilisateurId) {
       const { data, error } = await admin
         .from("ai_agents")
         .select("id, name, for_students, rules, primary_model, fallback_model, max_output_tokens")
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("Registre des agents indisponible.");
-      return data;
+      if (!data?.for_students || !utilisateurId) return data;
+
+      const offre = await admin.rpc("current_tier", { p_user: utilisateurId });
+      if (offre.error || !offre.data) throw new Error("Abonnement indisponible.");
+      const modeles = await admin
+        .from("ai_tier_models")
+        .select("primary_model, fallback_model")
+        .eq("tier", offre.data)
+        .maybeSingle();
+      if (modeles.error) throw new Error("Modèles de l'offre indisponibles.");
+      return { ...data, primary_model: modeles.data?.primary_model ?? null, fallback_model: modeles.data?.fallback_model ?? null };
     },
     async modele(id) {
       const { data, error } = await admin

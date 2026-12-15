@@ -58,7 +58,8 @@ export type Executer = (demande: DemandeIA) => Promise<ReponseIA>;
 
 // Accès aux données : remplacé par une base locale dans les tests.
 export type Depot = {
-  agent(id: string): Promise<AgentIA | null>;
+  // Pour un tuteur, les modèles renvoyés sont ceux de l'abonnement de l'élève.
+  agent(id: string, utilisateurId: string | null): Promise<AgentIA | null>;
   modele(id: string): Promise<ModeleIA | null>;
   reserver(d: {
     agentId: string;

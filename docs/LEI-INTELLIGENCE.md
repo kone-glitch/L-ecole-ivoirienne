@@ -44,6 +44,20 @@ Deux tentatives au maximum : modèle principal, puis modèle de secours.
 
 Noms modifiables dans l'administration. Ne pas les présenter comme des modèles créés ou entraînés par l'école.
 
+## Modèles selon l'abonnement (règle du propriétaire, 15/12/2026)
+
+Les tuteurs utilisent les modèles de l'offre de l'élève (`ai_tier_models`), vérifiés dans `ai_reserve_budget`.
+Les agents internes gardent leur propre modèle (`ai_agents.primary_model`).
+
+| Offre | Principal | Secours |
+|---|---|---|
+| Gratuit | LEI Éco | LEI Éclair |
+| Standard | LEI Plume | LEI Savoir |
+| Premium | LEI Logique | LEI Regard |
+
+Répartition de départ faite selon le prix et les capacités annoncées, sans comparaison réelle de qualité. Elle ne lève
+pas le contrôle « public mineur » : un modèle non vérifié reste bloqué dans toutes les offres.
+
 ## Public mineur
 
 - Gemini est refusé par la base : ses conditions excluent les services destinés aux moins de 18 ans.

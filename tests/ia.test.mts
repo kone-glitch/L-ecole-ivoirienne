@@ -71,15 +71,19 @@ async function activer() {
   await db.exec(`
     update ai_models set enabled = true, minors_verified = true, terms_note = 'Donnée fictive de test'
       where id in ('${QWEN}', '${MISTRAL}');
-    update ai_agents set ready = true, enabled = true, primary_model = '${QWEN}', fallback_model = '${MISTRAL}'
-      where id = 'athena';
+    update ai_agents set ready = true, enabled = true where id = 'athena';
+    update ai_tier_models set primary_model = '${QWEN}', fallback_model = '${MISTRAL}';
     update ai_budget_control set paid_enabled = true;
   `);
 }
 
 function depot() {
   return {
-    agent: async (id: string) => (await lire("select * from ai_agents where id = $1", [id]))[0] ?? null,
+    agent: async (id: string, eleve: string | null) => {
+      const a = (await lire("select * from ai_agents where id = $1", [id]))[0] ?? null;
+      const t = a?.for_students && eleve ? (await lire("select * from ai_tier_models where tier = current_tier($1)", [eleve]))[0] : {};
+      return a && { ...a, primary_model: t.primary_model ?? a.primary_model, fallback_model: t.fallback_model ?? a.fallback_model };
+    },
     modele: async (id: string) => {
       const m = (await lire("select * from ai_models where id = $1", [id]))[0];
       return m && { ...m, input_usd_per_m: Number(m.input_usd_per_m), output_usd_per_m: Number(m.output_usd_per_m) };
@@ -143,6 +147,31 @@ test("choix des modèles par l'administration, sans activation possible", async 
   await assert.rejects(db.exec(`update ai_agents set fallback_model = '${MISTRAL}' where id = 'x9'`));
   await assert.rejects(db.exec("update ai_agents set primary_model = 'modele/inconnu' where id = 'x9'"), /foreign key/);
   await assert.rejects(db.exec("update ai_agents set enabled = true where id = 'x9'"), /check/);
+});
+
+test("modèles selon l'abonnement : les six servent, chacun dans son offre", async () => {
+  const offres = await lire("select * from ai_tier_models order by tier");
+  assert.deepEqual(offres.map((o) => o.tier), ["gratuit", "standard", "premium"]);
+  const tous = offres.flatMap((o) => [o.primary_model, o.fallback_model]);
+  assert.equal(new Set(tous).size, 6);
+  assert.deepEqual([...tous].sort(), (await lire("select id from ai_models")).map((m) => m.id).sort());
+
+  await db.exec(`update ai_models set enabled = true, minors_verified = true, terms_note = 'Donnée fictive de test';
+    update ai_agents set ready = true, enabled = true where id = 'athena'; update ai_budget_control set paid_enabled = true;
+    update tier_limits set ai_questions_per_day = 100`);
+  for (const o of offres) {
+    await db.exec(`update offre_test set tier = '${o.tier}'`);
+    for (const id of tous)
+      assert.equal((await reserver(1000, 100, "athena", id)).status,
+        [o.primary_model, o.fallback_model].includes(id) ? "ok" : "modele_interdit", `${o.tier} ${id}`);
+    const { executer, envois } = simuler(succes());
+    await executer({ agentId: "athena", messages: QUESTION, utilisateurId: ELEVE, perimetre: PERIMETRE });
+    assert.equal(envois[0].model, o.primary_model);
+  }
+  // L'abonnement ne contourne jamais la protection des mineurs.
+  await db.exec("update ai_models set minors_verified = false");
+  assert.equal((await reserver(1000, 100, "athena", offres[2].primary_model)).status, "modele_mineurs");
+  await assert.rejects(db.exec(`update ai_agents set primary_model = '${QWEN}' where id = 'athena'`), /check/);
 });
 
 test("la réserve de 1 $ est intouchable", async () => {
@@ -220,7 +249,7 @@ test("les enveloppes ne peuvent pas entamer la réserve", async () => {
 test("droits : rien pour les visiteurs, registre protégé même du serveur", async () => {
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`set role ${role}`);
-    for (const t of ["ai_agents", "ai_models", "ai_budgets", "ai_budget_control", "ai_usage", "ai_parental_consents"])
+    for (const t of ["ai_agents", "ai_tier_models", "ai_models", "ai_budgets", "ai_budget_control", "ai_usage", "ai_parental_consents"])
       await assert.rejects(db.query(`select * from ${t}`), /permission denied/);
     await assert.rejects(db.query("select ai_usage_summary()"), /permission denied/);
     await assert.rejects(db.query("select ai_set_envelopes(0,0,0)"), /permission denied/);

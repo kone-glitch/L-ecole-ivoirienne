@@ -4,7 +4,7 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { reglerEnveloppes, reglerModele, reglerModelesAgent, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import { reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
 import Embleme from "./Embleme";
 import "./intelligence.css";
 
@@ -110,7 +110,7 @@ export default async function Page({
   const { erreur, ok } = await searchParams;
   const admin = createAdminClient();
 
-  const [controle, budgets, agents, modeles, synthese, cle, perimetre] = await Promise.all([
+  const [controle, budgets, agents, modeles, synthese, cle, perimetre, offres] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
     admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position"),
@@ -118,6 +118,7 @@ export default async function Page({
     admin.rpc("ai_usage_summary"),
     etatCle(process.env.OPENROUTER_API_KEY),
     admin.rpc("ai_scope_summary"),
+    admin.from("ai_tier_models").select("tier, primary_model, fallback_model").order("tier"),
   ]);
 
   const entete = (
@@ -130,7 +131,7 @@ export default async function Page({
     </div>
   );
 
-  if (controle.error || budgets.error || agents.error || modeles.error || synthese.error || !controle.data) {
+  if (controle.error || budgets.error || agents.error || modeles.error || offres.error || synthese.error || !controle.data) {
     return (
       <div className="tdb">
         {entete}
@@ -180,7 +181,7 @@ export default async function Page({
       </p>
       <p className="tdb-carte-aide">{a.description}</p>
       <p className="tdb-carte-aide">
-        {nomModele(a.primary_model) ?? "Aucun modèle attribué"} · {dollars(Number(s.agents[a.id] ?? 0))}
+        {a.for_students ? "Modèle selon l’abonnement" : (nomModele(a.primary_model) ?? "Aucun modèle attribué")} · {dollars(Number(s.agents[a.id] ?? 0))}
       </p>
       <details className="mt-3">
         <summary className="cursor-pointer text-sm font-semibold">Régler {a.name}</summary>
@@ -198,7 +199,7 @@ export default async function Page({
             </button>
           </form>
         )}
-        <form action={reglerModelesAgent} className="mt-3 flex flex-col gap-2">
+        {!a.for_students && <form action={reglerModelesAgent} className="mt-3 flex flex-col gap-2">
           <input type="hidden" name="id" value={a.id} />
           {([["primary_model", "Modèle principal"], ["fallback_model", "Modèle de secours"]] as const).map(([champ, titre]) => (
             <label key={champ} className="text-xs">
@@ -212,7 +213,7 @@ export default async function Page({
           <button className="self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
             Enregistrer les modèles
           </button>
-        </form>
+        </form>}
         <form action={reglerReglesAgent} className="mt-3 flex flex-col gap-2">
           <input type="hidden" name="id" value={a.id} />
           <label className="text-xs">
@@ -343,6 +344,39 @@ export default async function Page({
             {MOTIFS.map(([id, nom]) => <li key={id}>{nom} : {programme ? (programme.refus[id] ?? 0) : "—"}</li>)}
           </ul>
         </div>
+      </div>
+
+      <p className="tdb-section">Modèles des tuteurs selon l’abonnement</p>
+      <p className="tdb-vide">
+        Le tuteur utilise les modèles de l’offre de l’élève. Le modèle de secours répond si le principal est indisponible.
+      </p>
+      <div className="tdb-grille">
+        {(offres.data ?? []).map((o) => (
+          <form key={o.tier} action={reglerModelesOffre} className="tdb-panneau">
+            <input type="hidden" name="tier" value={o.tier} />
+            <h3>Offre {OFFRES[o.tier] ?? o.tier}</h3>
+            {([["primary_model", "Modèle principal"], ["fallback_model", "Modèle de secours"]] as const).map(([champ, titre]) => {
+              const choisi = modeles.data?.find((m) => m.id === o[champ]);
+              return (
+                <label key={champ} className="text-sm">
+                  {titre}
+                  <select key={o[champ] ?? ""} name={champ} defaultValue={o[champ] ?? ""} className="mt-1 w-full rounded border p-2">
+                    {champ === "fallback_model" && <option value="">Aucun</option>}
+                    {(modeles.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                  {choisi && !(choisi.enabled && choisi.minors_verified) && (
+                    <span className="tdb-carte-aide block">
+                      Bloqué : {!choisi.minors_verified ? "conditions pour un public mineur non vérifiées" : "modèle non autorisé"}
+                    </span>
+                  )}
+                </label>
+              );
+            })}
+            <button className="self-start rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+              Enregistrer<span className="sr-only"> l’offre {OFFRES[o.tier] ?? o.tier}</span>
+            </button>
+          </form>
+        ))}
       </div>
 
       <p className="tdb-section">Modèles</p>

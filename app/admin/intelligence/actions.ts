@@ -94,6 +94,32 @@ export async function reglerOffreAgent(formData: FormData) {
   retour(`${data.name} : offre enregistrée.`, true);
 }
 
+export async function reglerModelesOffre(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const offre = String(formData.get("tier") ?? "");
+  const principal = String(formData.get("primary_model") ?? "");
+  const secours = String(formData.get("fallback_model") ?? "") || null;
+  if (!["gratuit", "standard", "premium"].includes(offre) || !principal) retour("Choisis un modèle principal.");
+  if (secours === principal) retour("Le modèle de secours doit être différent du modèle principal.");
+
+  const { data, error } = await createAdminClient()
+    .from("ai_tier_models")
+    .update({ primary_model: principal, fallback_model: secours })
+    .eq("tier", offre)
+    .select("tier")
+    .maybeSingle();
+  if (error || !data) retour("Les modèles de cette offre n'ont pas pu être enregistrés.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.tier.models.updated",
+    resourceType: "ai_tier_models",
+    resourceId: offre,
+    details: { primary_model: principal, fallback_model: secours },
+  });
+  retour("Modèles de l'offre enregistrés.", true);
+}
+
 export async function reglerModelesAgent(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const id = String(formData.get("id") ?? "");
@@ -107,6 +133,7 @@ export async function reglerModelesAgent(formData: FormData) {
     .from("ai_agents")
     .update({ primary_model: principal, fallback_model: secours })
     .eq("id", id)
+    .eq("for_students", false)
     .select("id, name")
     .maybeSingle();
   if (error || !data) retour("Les modèles de cet agent n'ont pas pu être enregistrés.");

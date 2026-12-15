@@ -62,6 +62,20 @@ values
   ('mistralai/mistral-nemo', 'LEI Éco', 'Mistral', 0.029, 0.03, 131072, 60000, false, true, false, '2026-12-15'),
   ('deepseek/deepseek-v4-flash-0731', 'LEI Logique', 'DeepSeek', 0.06, 0.18, 1048576, 60000, false, true, true, '2026-12-15');
 
+-- 3 bis. Modèles des tuteurs selon l'abonnement de l'élève (règle du propriétaire, 15/12/2026).
+-- Répartition de départ, modifiable dans l'administration. Un modèle non vérifié pour un public
+-- mineur reste refusé par ai_reserve_budget, quelle que soit l'offre.
+create table public.ai_tier_models (
+  tier public.access_tier primary key,
+  primary_model text not null references public.ai_models(id),
+  fallback_model text references public.ai_models(id),
+  check (fallback_model is null or fallback_model <> primary_model)
+);
+insert into public.ai_tier_models values
+  ('gratuit', 'mistralai/mistral-nemo', 'qwen/qwen3.7-flash'),
+  ('standard', 'mistralai/mistral-small-3.2-24b-instruct', 'qwen/qwen4-35b-a3b'),
+  ('premium', 'deepseek/deepseek-v4-flash-0731', 'mistralai/ministral-8b-2512');
+
 -- 4. Agents. ready = réellement construit et testé ; seule une migration le change.
 create table public.ai_agents (
   id text primary key,
@@ -79,13 +93,15 @@ create table public.ai_agents (
   -- Offre minimale de l'élève. Sans objet pour les agents administratifs.
   min_tier public.access_tier not null default 'gratuit',
   rules text not null default '' check (char_length(rules) <= 2000),
+  -- Agents internes seulement : les tuteurs suivent ai_tier_models.
   primary_model text references public.ai_models(id),
   fallback_model text references public.ai_models(id),
   max_output_tokens integer not null default 1500 check (max_output_tokens between 1 and 8000),
   daily_limit_usd numeric(14,8) not null default 0.05 check (daily_limit_usd > 0),
   ready boolean not null default false,
   enabled boolean not null default false,
-  check (not enabled or (ready and primary_model is not null)),
+  check (not enabled or (ready and (for_students or primary_model is not null))),
+  check (not for_students or (primary_model is null and fallback_model is null)),
   check (fallback_model is null or fallback_model <> primary_model),
   check ((supervisor_id is null) = (id = 'x9'))
 );
@@ -283,6 +299,15 @@ begin
   select * into a from public.ai_agents where id = p_agent;
   if not found or not a.enabled then return query select 'agent_inactif', null::uuid; return; end if;
 
+  if a.for_students and p_user is null then
+    return query select 'utilisateur_requis', null::uuid; return;
+  end if;
+  if a.for_students then
+    v_tier := public.current_tier(p_user);
+    select t.primary_model, t.fallback_model into a.primary_model, a.fallback_model
+      from public.ai_tier_models t where t.tier = v_tier;
+  end if;
+
   select * into m from public.ai_models where id = p_model;
   if not found or not m.enabled
     or p_model is distinct from a.primary_model and p_model is distinct from a.fallback_model then
@@ -291,16 +316,12 @@ begin
   if a.for_students and not m.minors_verified then
     return query select 'modele_mineurs', null::uuid; return;
   end if;
-  if a.for_students and p_user is null then
-    return query select 'utilisateur_requis', null::uuid; return;
-  end if;
   if a.for_students and c.parental_consent_required and not public.ai_has_parental_consent(p_user) then
     return query select 'accord_parental', null::uuid; return;
   end if;
   -- Abonnement : l'offre ouvre l'agent, et sa limite de questions par jour s'applique ici,
   -- sous le même verrou que le budget (pas de dépassement par demandes simultanées).
   if a.for_students then
-    v_tier := public.current_tier(p_user);
     if v_tier < a.min_tier then
       return query select 'abonnement', null::uuid; return;
     end if;
@@ -458,15 +479,17 @@ alter table public.ai_budget_control enable row level security;
 alter table public.ai_budgets enable row level security;
 alter table public.ai_models enable row level security;
 alter table public.ai_agents enable row level security;
+alter table public.ai_tier_models enable row level security;
 alter table public.ai_usage enable row level security;
 alter table public.ai_parental_consents enable row level security;
 
-revoke all on table public.ai_budget_control, public.ai_budgets, public.ai_models, public.ai_agents, public.ai_usage, public.ai_parental_consents
+revoke all on table public.ai_tier_models, public.ai_budget_control, public.ai_budgets, public.ai_models, public.ai_agents, public.ai_usage, public.ai_parental_consents
   from public, anon, authenticated, service_role;
-grant select on table public.ai_budget_control, public.ai_budgets, public.ai_models, public.ai_agents, public.ai_usage, public.ai_parental_consents
+grant select on table public.ai_tier_models, public.ai_budget_control, public.ai_budgets, public.ai_models, public.ai_agents, public.ai_usage, public.ai_parental_consents
   to service_role;
 grant update (paid_enabled, stop_reason, updated_at) on table public.ai_budget_control to service_role;
 grant update (name, enabled, minors_verified, terms_note) on table public.ai_models to service_role;
+grant update (primary_model, fallback_model) on table public.ai_tier_models to service_role;
 grant update (enabled, primary_model, fallback_model, min_tier, rules) on table public.ai_agents to service_role;
 
 revoke all on function public.ai_reserve_budget(text, text, uuid, integer, integer, text) from public, anon, authenticated;
