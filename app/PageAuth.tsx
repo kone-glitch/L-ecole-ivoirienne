@@ -14,11 +14,15 @@ export default function PageAuth({
   titre,
   intro,
   pied,
+  surtitre = "BEPC · BAC · Programmes ivoiriens",
+  atouts = ATOUTS,
   children,
 }: {
   titre: string;
   intro: string;
   pied?: ReactNode;
+  surtitre?: string;
+  atouts?: typeof ATOUTS;
   children: ReactNode;
 }) {
   return (
@@ -33,11 +37,11 @@ export default function PageAuth({
 
       <main className="auth-main">
         <section className="auth-intro">
-          <p className="auth-eyebrow">BEPC · BAC · Programmes ivoiriens</p>
+          <p className="auth-eyebrow">{surtitre}</p>
           <h1>{titre}</h1>
           <p className="auth-lead">{intro}</p>
           <ul className="auth-points">
-            {ATOUTS.map(({ icone: Icone, texte }) => (
+            {atouts.map(({ icone: Icone, texte }) => (
               <li key={texte}>
                 <span aria-hidden="true"><Icone size={18} strokeWidth={2.2} /></span>
                 {texte}

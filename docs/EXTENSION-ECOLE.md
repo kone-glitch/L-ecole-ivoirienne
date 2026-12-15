@@ -29,10 +29,9 @@ Complète `docs/LEI-INTELLIGENCE.md`. Demande du propriétaire du 15/12/2026. Ri
 
 ## Étapes
 
-1. **Identité** : nom et titre du site. Fait sur la branche, non déployé.
+1. **Identité** : nom et titre du site. Déployé.
 2. **Classes administrables** : ouverture d'une classe et ajout de séries et de matières depuis l'administration, à la
-   place du filtre en dur. Aucune classe nouvelle n'est ouverte automatiquement. Fait sur la branche (`/admin/classes`),
-   non déployé. Appliquer `20270105_classes_administrables.sql` **avant** de déployer ce code.
+   place du filtre en dur. Aucune classe nouvelle n'est ouverte automatiquement. Déployé (`/admin/classes`).
 3. **Parcours** : table des parcours d'un utilisateur (scolarité ou concours), inscription par objectif, tuteur attribué
    par règle fixe. Les comptes existants reçoivent leur parcours scolaire actuel.
 4. **Droits par parcours** : offres scolaire, concours et combinée. Les abonnements actuels restent scolaires, aux mêmes prix.
@@ -41,6 +40,16 @@ Complète `docs/LEI-INTELLIGENCE.md`. Demande du propriétaire du 15/12/2026. Ri
 6. **Accompagnement** : emploi du temps de 3 ou 4 séances, quiz, exercices, examens blancs, corrections, progression.
 7. **Accueil** : nouvelle présentation, limitée aux services réellement ouverts à cette date.
 8. **Automatisation** : MERCURY, IRIS, rapports de LEADER et de X9.
+
+## LEI Concours, lot 1 (sur la branche, non déployé)
+
+- `20270108_lei_concours.sql` : à appliquer **avant** le code. Cinq tables nouvelles, aucune table existante modifiée.
+- Le tuteur se déduit de `concours.agent_id`. Il n'est ni enregistré dans le parcours ni accepté depuis le navigateur.
+- Pages : `/concours`, `/concours/[slug]`, `/inscription-candidat`, `/candidat`, `/admin/concours`, `sitemap.xml`, `robots.txt`.
+- La base refuse une date, des frais, une condition ou un statut officiel sans source https ni date de vérification.
+- Un candidat est un compte élève sans classe, ou un compte élève ou parent existant qui ajoute un parcours.
+- L'accueil du tuteur est un texte fixe, sans appel à l'IA. Restent à construire : conversation, test de niveau, cours,
+  quiz, annales, concours blancs, notifications, module payant, mesure des conversions et veille MERCURY.
 
 ## Tarifs préparés (délégués par le propriétaire le 15/12/2026)
 

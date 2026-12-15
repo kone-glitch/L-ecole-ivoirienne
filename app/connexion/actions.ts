@@ -135,8 +135,8 @@ export async function seConnecter(formData: FormData) {
     redirect(`${espaceOffres}?erreur=${encodeURIComponent("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.")}`);
   }
 
-  const retoursEleve = ["/eleve", "/eleve/bibliotheque", "/eleve/historique", "/eleve/offres"];
-  const retoursParent = ["/parent", "/parent/offres", "/parent/historique", "/parent/parametres"];
+  const retoursEleve = ["/eleve", "/eleve/bibliotheque", "/eleve/historique", "/eleve/offres", "/candidat"];
+  const retoursParent = ["/parent", "/parent/offres", "/parent/historique", "/parent/parametres", "/candidat"];
   const retourRessource = retourBibliothequeEleve(retour);
   if (profil?.role === "student" && (retoursEleve.includes(retour) || retourRessource)) {
     redirect(retourRessource ?? retour);

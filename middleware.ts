@@ -47,7 +47,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
 
   // Compte obligatoire pour entrer dans l'espace parent ou élève
   const path = request.nextUrl.pathname;
-  const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve");
+  const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve") || path.startsWith("/candidat");
   if (!user && zoneProtegee) {
     return NextResponse.redirect(new URL("/connexion", request.url));
   }

@@ -28,6 +28,8 @@ export default async function Page({
     .eq("id", user.id)
     .single();
   if (moi?.role !== "student") redirect("/parent");
+  // Candidat à un concours sans classe : son espace est ailleurs.
+  if (!moi.level_id) redirect("/candidat");
 
   const { data: niveau } = await supabase.from("levels").select("name").eq("id", moi.level_id).single();
   const etat = await etatAbonnement(user.id);
