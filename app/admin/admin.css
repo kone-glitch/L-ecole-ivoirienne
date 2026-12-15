@@ -1940,3 +1940,19 @@
 .pay-reverifier:hover {
   background: var(--admin-accent-soft, #e7f4ee);
 }
+
+@media (max-width: 640px) {
+  .tdb-grille {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .tdb-carte {
+    padding: 0.8rem;
+  }
+
+  .tdb-carte-valeur {
+    font-size: 1.3rem;
+    overflow-wrap: anywhere;
+  }
+}

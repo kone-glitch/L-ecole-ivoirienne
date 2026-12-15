@@ -17,6 +17,7 @@ const PERIODES = { "7": 7, "30": 30, "90": 90, tout: null } as const;
 type Periode = keyof typeof PERIODES;
 
 const OFFRES: Record<string, string> = { standard: "Standard", premium: "Premium", gratuit: "Gratuit" };
+const DUREES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 const quand = (d: string) =>
   new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(d));
@@ -66,7 +67,7 @@ export default async function Paiements({
   const nom = (id: string | null) => (id ? profils?.find((p) => p.id === id)?.full_name || "Compte sans nom" : null);
   const offre = (id: number | null) => {
     const p = plans?.find((x) => x.id === id);
-    return p ? `${OFFRES[p.tier] ?? p.tier} · ${p.period}` : "—";
+    return p ? `${OFFRES[p.tier] ?? p.tier} · ${DUREES[p.period] ?? p.period}` : "—";
   };
 
   const total = (st: Statut) => lignes.filter((p) => p.status === st);
