@@ -94,7 +94,7 @@ export default async function Home() {
 
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
-            <p className="home-eyebrow">BEPC · BAC · PROGRAMMES IVOIRIENS</p>
+            <p className="home-eyebrow">BEPC · BAC · CONCOURS</p>
             <h1 id="home-title">{copy.heroTitle}</h1>
             <p className="home-hero-description">{copy.heroSubtitle}</p>
             <div className="home-actions">

@@ -10,8 +10,8 @@ import {
 } from "@/lib/site-themes";
 
 export const DEFAULT_HOME_COPY = {
-  heroTitle: "Préparer le BEPC ou le BAC avec un appui adapté au programme ivoirien",
-  heroSubtitle: "Pose tes questions au tuteur, révise avec les cours et les annales de ta classe. Depuis son espace, le parent suit le travail de son enfant.",
+  heroTitle: "Comprends tes cours, prépare ton examen ou ton concours",
+  heroSubtitle: "En 3e et en Terminale, le tuteur t’explique chaque leçon pas à pas, selon le programme ivoirien. Les candidats aux concours ont leur propre espace, et les parents suivent le travail de leur enfant.",
   studentCta: "Créer un compte élève",
   parentCta: "Créer un compte parent",
   reassurance: "Cours, exercices et annales pour avancer à ton rythme.",
