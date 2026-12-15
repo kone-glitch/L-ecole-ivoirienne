@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { demanderIA } from "@/lib/gemini";
 import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
+import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${c}&` : "/eleve/tuteur?";
@@ -144,15 +145,15 @@ export async function poserQuestion(formData: FormData) {
     p_limit: 3,
     p_tier: tier,
   });
-  const { data: extraits } = await admin.rpc("search_course_passages", {
-    p_level_id: moi.level_id,
-    p_question: question,
-    p_limit: 3,
+  const passages = await chercherExtraitsAutorises(admin, {
+    niveauId: moi.level_id,
+    question,
+    offre: tier,
+    maximum: 3,
   });
   const { data: consignesData } = await admin.rpc("get_guidelines", { p_level_id: moi.level_id });
 
   const connaissances = (fiches ?? []) as { id: string; title: string; kind: string; extrait: string }[];
-  const passages = (extraits ?? []) as { id: string; title: string; extrait: string }[];
   const consignesClasse = ((consignesData ?? []) as { title: string; body: string }[])
     .map((c) => c.body)
     .join("\n\n");
