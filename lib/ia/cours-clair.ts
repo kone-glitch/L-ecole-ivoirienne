@@ -10,7 +10,8 @@ const OFFRES = ["gratuit", "standard", "premium"];
 export type OrigineCours = "clair" | "fichier";
 export type CoursPropose = {
   id: string;
-  level_ids: number[];
+  level_ids: number[]; // classes, ou bien concours : une leçon n'appartient qu'à une seule zone
+  concours_ids: number[];
   subject_id: number;
   chapitre: string | null;
   titre: string;
@@ -33,6 +34,7 @@ export function lireCours(
   origine: OrigineCours,
   niveaux: { id: number; code: string }[],
   matieres: { id: number; slug: string }[],
+  concours: { id: number; slug: string }[] = [],
 ): { ok: true; lecons: CoursPropose[] } | { ok: false; erreurs: string[] } {
   let donnees: unknown;
   try {
@@ -46,6 +48,7 @@ export function lireCours(
 
   const niveauDe = new Map(niveaux.map((n) => [n.code.toUpperCase(), n.id]));
   const matiereDe = new Map(matieres.map((m) => [m.slug.toLowerCase(), m.id]));
+  const concoursDe = new Map(concours.map((c) => [c.slug.toLowerCase(), c.id]));
   const vus = new Set<string>();
   const lecons: CoursPropose[] = [];
   const erreurs: string[] = [];
@@ -61,10 +64,17 @@ export function lireCours(
     if (vus.has(id)) return signaler("cet « id » est déjà utilisé.");
     vus.add(id);
 
-    const codes = Array.isArray(l.classes) ? l.classes.map((c) => ligne(c).toUpperCase()) : [];
-    if (codes.length === 0 || codes.length > 30) return signaler("« classes » doit être une liste de codes de classe.");
-    const inconnue = codes.find((c) => !niveauDe.has(c));
-    if (inconnue !== undefined) return signaler(`classe inconnue « ${inconnue.slice(0, 30)} ».`);
+    if ((l.classes === undefined) === (l.concours === undefined))
+      return signaler("indique « classes » ou « concours », jamais les deux : une leçon n'appartient qu'à une seule zone.");
+    const pourConcours = l.concours !== undefined;
+    const liste = pourConcours ? l.concours : l.classes;
+    const codes = Array.isArray(liste) ? liste.map((c) => (pourConcours ? ligne(c).toLowerCase() : ligne(c).toUpperCase())) : [];
+    if (codes.length === 0 || codes.length > 30)
+      return signaler(`« ${pourConcours ? "concours" : "classes"} » doit être une liste de codes.`);
+    const connus = pourConcours ? concoursDe : niveauDe;
+    const inconnu = codes.find((c) => !connus.has(c));
+    if (inconnu !== undefined) return signaler(`${pourConcours ? "concours inconnu" : "classe inconnue"} « ${inconnu.slice(0, 60)} ».`);
+    const ids = [...new Set(codes.map((c) => connus.get(c)!))];
     const matiere = ligne(l.matiere).toLowerCase();
     const subject_id = matiereDe.get(matiere);
     if (!subject_id) return signaler(`matière inconnue « ${matiere.slice(0, 30)} ».`);
@@ -90,7 +100,7 @@ export function lireCours(
       return signaler("les mots-clés doivent être une liste de 40 textes courts au maximum.");
 
     lecons.push({
-      id, level_ids: [...new Set(codes.map((c) => niveauDe.get(c)!))], subject_id, chapitre: chapitre || null, titre, genre, offre,
+      id, level_ids: pourConcours ? [] : ids, concours_ids: pourConcours ? ids : [], subject_id, chapitre: chapitre || null, titre, genre, offre,
       mots_cles: [...new Set(mots.map(ligne))], contenu, source,
     });
   });

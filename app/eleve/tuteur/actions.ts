@@ -139,11 +139,14 @@ export async function poserQuestion(formData: FormData) {
     ? (offreData as (typeof tiersAutorises)[number])
     : "gratuit";
 
-  const { data: fiches } = await admin.rpc("search_knowledge_for_tier", {
-    p_level_id: moi.level_id,
+  const { data: fiches } = await admin.rpc("lei_cours", {
+    // Ce tuteur travaille dans la zone scolaire : il ne reçoit jamais un cours de concours.
+    p_user: user.id,
+    p_espace: "scolaire",
+    p_concours: null,
+    p_subject: null,
     p_question: question,
     p_limit: 3,
-    p_tier: tier,
   });
   const passages = await chercherExtraitsAutorises(admin, {
     niveauId: moi.level_id,

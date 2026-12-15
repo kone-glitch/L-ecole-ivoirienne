@@ -352,3 +352,74 @@ test("renouvellement : les jours restants de l'enfant s'ajoutent, sans toucher a
   await parentPaie(ID(7), 2, 2000);
   assert.equal(await jours(ID(7), "premium"), 60);
 });
+
+test("zones : chaque endroit a son agent et ses cours, sans aucun mélange", async () => {
+  await db.exec(`
+    alter table levels add position int default 1; alter table ai_agents add min_tier access_tier not null default 'gratuit';
+    update ai_agents set min_tier = 'standard' where id in ('newton', 'sofia', 'hermes');
+    create table ai_knowledge (id uuid primary key default gen_random_uuid(), level_id int not null references levels(id),
+      subject_id int references subjects(id), chapter text, title text not null, kind text not null default 'cours', keywords text,
+      body text not null, source text, active boolean not null default true, created_at timestamptz not null default now(),
+      access_tier access_tier not null default 'gratuit');
+    create function search_knowledge_for_tier(p_level_id integer, p_question text, p_limit integer default 3, p_tier text default 'gratuit')
+      returns table(id uuid, title text, kind text, extrait text) language sql as 'select null::uuid, null::text, null::text, null::text where false';`);
+  await db.exec(sql("20270111_cours_clair.sql"));
+  const agent = async (u: string, espace: string, concours: number | null = null, matiere: number | null = null) =>
+    (await un("select lei_aiguiller($1, $2, $3, $4) a", [u, espace, concours, matiere])).a;
+  const cours = async (u: string, espace: string, concours: number | null = null, matiere: number | null = null) =>
+    (await lire("select title from lei_cours($1, $2, $3, $4, 'cours sur les fractions', 5)", [u, espace, concours, matiere])).map((r) => r.title).sort();
+
+  // Même mot « fractions » partout : seul l'endroit fait la différence.
+  const contenu = "Une leçon fictive sur les fractions, assez longue pour être lue.";
+  const l = (id: string, plus: object) => ({ id, level_ids: [], concours_ids: [], genre: "cours", offre: "gratuit", contenu, source: "Auteur fictif", titre: id, ...plus });
+  const valider = async (lecons: object[]) => {
+    await un("select clair_importer('fichier', $1::jsonb)", [JSON.stringify(lecons)]);
+    const e = (await un("select clair_etat() e")).e.filter((x: any) => x.statut !== "identique");
+    return (await un("select clair_valider($1::jsonb, $2) n", [JSON.stringify(e), ADMIN])).n;
+  };
+  // 2 = INFAS (programme fictif vérifié : mathématiques), 1 = CAFOP (français), 3 = ENA (rien de vérifié).
+  assert.equal(await valider([
+    l("ecole-d-maths", { level_ids: [1], subject_id: 1 }), l("ecole-d-francais", { level_ids: [1], subject_id: 2 }),
+    l("ecole-a", { level_ids: [2], subject_id: 2 }), l("infas-maths", { concours_ids: [2], subject_id: 1 }), l("cafop-francais", { concours_ids: [1], subject_id: 2 }),
+  ]), 5);
+  for (const faux of [{ concours_ids: [3], subject_id: 1 }, { concours_ids: [1], subject_id: 1 }])
+    await assert.rejects(valider([l("hors-programme", faux)]), /MATIERE_HORS_CONCOURS/);
+  await assert.rejects(valider([l("melange", { level_ids: [1], concours_ids: [2], subject_id: 1 })]), /clair_une_zone/);
+  await assert.rejects(db.query("insert into ai_knowledge (level_id, concours_id, title, body) values (1, 2, 'x', 'y')"), /une_zone/);
+
+  // École : ATHENA, tous les cours de la classe, aucun cours de concours ni d'une autre classe.
+  assert.equal(await agent(ELEVE, "scolaire"), "athena");
+  assert.deepEqual(await cours(ELEVE, "scolaire"), ["ecole-d-francais", "ecole-d-maths"]);
+  // Offre gratuite : ATHENA garde la matière. Offre Standard : NEWTON, avec les cours de maths seulement.
+  assert.equal(await agent(ELEVE, "scolaire", null, 1), "athena");
+  await payer(ELEVE, 1, 1000);
+  assert.deepEqual([await agent(ELEVE, "scolaire", null, 1), await agent(ELEVE, "scolaire", null, 2), await agent(ELEVE, "scolaire", null, 4)], ["newton", "sofia", "athena"]);
+  assert.deepEqual(await cours(ELEVE, "scolaire", null, 1), ["ecole-d-maths"]);
+  // Un abonnement spécial ouvre le spécialiste de sa matière, et pas les autres.
+  const d = await devis(ENFANT, "scolaire", null, [{ matiere: 1, formule: 1 }]);
+  const achat = await commander(ENFANT, "scolaire", null, [{ matiere: 1, formule: 1 }], d.total_xof);
+  await confirmer(achat.paiement, achat.montant);
+  assert.deepEqual([await agent(ENFANT, "scolaire", null, 1), await agent(ENFANT, "scolaire", null, 2)], ["newton", "athena"]);
+
+  // Concours : le tuteur du concours rejoint, et seulement ses cours.
+  await db.query("update parcours_concours set actif = false where candidat_id = $1", [CANDIDAT]);
+  assert.equal(await agent(CANDIDAT, "concours", 2), null);
+  assert.deepEqual(await cours(CANDIDAT, "concours", 2), []);
+  assert.equal((await un("select concours_rejoindre($1, 'infas') r", [CANDIDAT])).r, "ok");
+  assert.deepEqual([await agent(CANDIDAT, "concours", 2), await agent(CANDIDAT, "concours"), await agent(CANDIDAT, "concours", 1)], ["naya", "victor", null]);
+  assert.deepEqual(await cours(CANDIDAT, "concours", 2), ["infas-maths"]);
+  assert.deepEqual([await cours(CANDIDAT, "concours", 1), await cours(CANDIDAT, "concours"), await cours(CANDIDAT, "scolaire")], [[], [], []]);
+  // Un endroit inconnu ou mélangé ne donne ni agent ni cours.
+  for (const [e, c] of [["administration", null], ["scolaire", 2], ["", null]] as const)
+    assert.deepEqual([await agent(ELEVE, e, c), await cours(ELEVE, e, c)], [null, []], e);
+
+  const z = (await un("select lei_zones() z")).z;
+  assert.deepEqual(z.concours.filter((c: any) => c.lecons).map((c: any) => [c.agent, c.lecons]), [["educa", 1], ["naya", 1]]);
+  assert.deepEqual(z.matieres.map((m: any) => [m.nom, m.agent]), [["Anglais", "hermes"], ["Français", "sofia"], ["Histoire-Géographie", "athena"], ["Mathématiques", "newton"]]);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    for (const q of [`lei_aiguiller('${ELEVE}','scolaire',null,null)`, `lei_cours('${ELEVE}','scolaire',null,null,'x')`, "lei_zones()", "chercher_fiches(1,null,null,'x',3,'premium')"])
+      await assert.rejects(db.query(`select ${q}`), /permission denied/, q);
+    await db.exec("reset role");
+  }
+});

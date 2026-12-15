@@ -13,6 +13,7 @@ type Lecon = {
   origine: "clair" | "fichier";
   id: string;
   matiere: string;
+  espace: "scolaire" | "concours";
   chapitre: string | null;
   classes: string;
   titre: string;
@@ -45,7 +46,7 @@ function Texte({ l }: { l: Lecon }) {
   return (
     <>
       <p className="tdb-carte-aide">
-        {l.classes} · {GENRES[l.genre] ?? l.genre} · {OFFRES[l.offre] ?? l.offre}
+        {l.espace === "concours" ? "Concours : " : ""}{l.classes} · {GENRES[l.genre] ?? l.genre} · {OFFRES[l.offre] ?? l.offre}
         {l.chapitre ? ` · ${l.chapitre}` : ""} · Source : {l.source}
       </p>
       <details>
@@ -63,7 +64,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const { erreur, ok } = await searchParams;
   const { data, error } = await createAdminClient().rpc("clair_etat");
   const lecons = (data ?? []) as Lecon[];
-  const matieres = [...new Set(lecons.map((l) => l.matiere))];
+  // École et concours ne se mélangent jamais, même pour une matière commune.
+  const groupes = [...new Set(lecons.map((l) => `${l.espace}|${l.matiere}`))].sort().reverse();
 
   return (
     <div className="tdb">
@@ -106,12 +108,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <p className="tdb-vide">Aucune leçon lue pour le moment.</p>
       ) : null}
 
-      {matieres.map((matiere) => {
-        const groupe = lecons.filter((l) => l.matiere === matiere);
+      {groupes.map((cle) => {
+        const [espace, nom] = cle.split("|");
+        const matiere = `${espace === "concours" ? "Concours" : "École"} · ${nom}`;
+        const groupe = lecons.filter((l) => `${l.espace}|${l.matiere}` === cle);
         const attente = groupe.filter((l) => ["nouvelle", "modifiee", "desactivee"].includes(l.statut));
         const autres = groupe.filter((l) => !attente.includes(l));
         return (
-          <section key={matiere} className="tdb-panneau">
+          <section key={cle} className="tdb-panneau">
             <h3><BookOpenCheck size={18} aria-hidden="true" /> {matiere}</h3>
             <p className="lei-etats">
               <span className="lei-etat">{attente.length} leçon(s) à valider</span>

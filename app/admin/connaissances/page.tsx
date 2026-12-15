@@ -32,10 +32,14 @@ export default async function Page({
   const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
   const { data: fiches } = await supabase
     .from("ai_knowledge")
-    .select("id, title, kind, chapter, level_id, subject_id, access_tier, active")
+    .select("id, title, kind, chapter, level_id, concours_id, subject_id, access_tier, active")
     .order("created_at", { ascending: false });
 
-  const nomNiveau = (id: number) => niveaux?.find((n) => n.id === id)?.name ?? "";
+  const { data: concours } = await supabase.from("concours").select("id, nom");
+  const nomZone = (f: { level_id: number | null; concours_id: number | null }) =>
+    f.concours_id
+      ? `Concours : ${concours?.find((c) => c.id === f.concours_id)?.nom ?? ""}`
+      : (niveaux?.find((n) => n.id === f.level_id)?.name ?? "");
   const nomMatiere = (id: number | null) => matieres?.find((m) => m.id === id)?.name ?? "";
 
   return (
@@ -104,7 +108,7 @@ export default async function Page({
                 <div>
                   <p className="font-medium">{f.title}</p>
                   <p className="text-sm text-slate-600">
-                    {GENRES[f.kind] ?? f.kind} · {nomNiveau(f.level_id)}
+                    {GENRES[f.kind] ?? f.kind} · {nomZone(f)}
                     {` · ${OFFRES[f.access_tier] ?? f.access_tier}`}
                     {f.subject_id ? ` · ${nomMatiere(f.subject_id)}` : ""}
                     {f.chapter ? ` · ${f.chapter}` : ""}

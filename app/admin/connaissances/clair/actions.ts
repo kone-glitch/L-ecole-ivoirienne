@@ -18,12 +18,13 @@ function retour(message: string, ok = false): never {
 
 async function enregistrer(origine: OrigineCours, texte: string, acteur: string) {
   const admin = createAdminClient();
-  const [niveaux, matieres] = await Promise.all([
+  const [niveaux, matieres, concours] = await Promise.all([
     admin.from("levels").select("id, code"),
     admin.from("subjects").select("id, slug"),
+    admin.from("concours").select("id, slug"),
   ]);
-  if (niveaux.error || matieres.error) retour("Les classes et matières n'ont pas pu être lues.");
-  const lecture = lireCours(texte, origine, niveaux.data, matieres.data);
+  if (niveaux.error || matieres.error || concours.error) retour("Les classes, matières et concours n'ont pas pu être lues.");
+  const lecture = lireCours(texte, origine, niveaux.data, matieres.data, concours.data);
   if (!lecture.ok) {
     const reste = lecture.erreurs.length - 5;
     retour(
@@ -68,7 +69,9 @@ export async function validerCours(formData: FormData) {
     retour(
       error.message.includes("LECON_CHANGEE")
         ? "Une leçon a changé depuis l'affichage de la page. Relis-la, puis valide de nouveau."
-        : "Les leçons n'ont pas pu être validées.",
+        : error.message.includes("MATIERE_HORS_CONCOURS")
+          ? "Rien n'a été validé : une leçon porte sur une matière absente du programme vérifié de son concours. Vérifie d'abord la source officielle et les matières dans Concours et LEI Spécial."
+          : "Les leçons n'ont pas pu être validées.",
     );
   await logAdminAction({
     actorId: acces.userId,

@@ -34,7 +34,13 @@ before(async () => {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create type access_tier as enum ('gratuit', 'standard', 'premium');
-    create table profiles (id uuid primary key); insert into profiles values ('${ADMIN}');
+    create table profiles (id uuid primary key, role text, level_id int); insert into profiles values ('${ADMIN}', 'admin', null);
+    create function current_tier(uuid) returns access_tier language sql as 'select ''gratuit''::public.access_tier';
+    create table ai_agents (id text primary key, min_tier access_tier);
+    create table concours (id int primary key, slug text, nom text, agent_id text, publie boolean, position int, source_url text, verifie_le date);
+    create table concours_matieres (concours_id int, subject_id int); create table special_agents (subject_id int, agent_id text);
+    create table parcours_concours (candidat_id uuid, concours_id int, actif boolean);
+    create table special_abonnements (client_id uuid, parcours text, level_id int, subject_id int, annule_le timestamptz, debut timestamptz, fin timestamptz);
     create table levels (id int primary key, code text, name text, position int);
     create table subjects (id int primary key, slug text, name text);
     insert into subjects values (1,'maths','Mathématiques'),(2,'francais','Français'),(3,'anglais','Anglais'),(4,'pc','Physique-Chimie'),(5,'svt','SVT'),(6,'hg','Histoire-Géographie'),(7,'philo','Philosophie');
@@ -81,7 +87,7 @@ test("lecture : fichier correct, valeurs par défaut et texte nettoyé", () => {
 test("lecture : une seule erreur refuse tout le fichier", () => {
   for (const faux of [
     { id: "" }, { id: "A B" }, { id: "x|y|z" }, { id: "3e-maths-1" }, { classes: [] }, { classes: "3EME" }, { classes: ["9EME"] },
-    { matiere: "magie" }, { titre: "" }, { type: "consignes" }, { offre: "vip" }, { contenu: "court" }, { contenu: "x".repeat(5001) },
+    { concours: ["cafop"] }, { classes: undefined }, { classes: undefined, concours: [] }, { classes: undefined, concours: ["inconnu"] }, { matiere: "magie" }, { titre: "" }, { type: "consignes" }, { offre: "vip" }, { contenu: "court" }, { contenu: "x".repeat(5001) },
     { source: undefined }, { mots_cles: "texte" }, { mots_cles: [3] },
   ]) assert.equal(lu([lecon(), lecon({ id: "autre", ...faux })]).ok, false, JSON.stringify(faux));
   for (const t of ["", "{}", "[]", "[null]", "<html>"]) assert.equal(lireCours(t, "clair", NIVEAUX, MATIERES).ok, false, t);
@@ -142,7 +148,7 @@ test("offres : un contenu Premium envoyé par fichier reste invisible aux autres
   await valider((await etat()).filter((l) => l.origine === "fichier"));
   assert.deepEqual([await chercher("sujet blanc"), await chercher("sujet blanc", "standard"), await chercher("sujet blanc", "premium")], [[], [], ["Sujet blanc"]]);
   await assert.rejects(db.query("select clair_importer('clair', $1::jsonb)",
-    [JSON.stringify([{ id: "pirate", level_ids: [1], subject_id: 1, titre: "Titre", genre: "cours", offre: "premium", contenu: TEXTE, source: "Auteur" }])]), /clair_payant_par_fichier/);
+    [JSON.stringify([{ id: "pirate", level_ids: [1], concours_ids: [], subject_id: 1, titre: "Titre", genre: "cours", offre: "premium", contenu: TEXTE, source: "Auteur" }])]), /clair_payant_par_fichier/);
 });
 
 test("accès : serveur seulement, jamais le navigateur", async () => {

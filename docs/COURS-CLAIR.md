@@ -33,6 +33,7 @@ Tant qu'une question ne trouve aucune leçon validée, le tuteur lit encore dire
 ]
 ```
 
+- Pour un concours, remplacer `classes` par `"concours": ["infas"]`. Une leçon a une seule zone, jamais les deux.
 - `id` ne doit jamais changer : il relie la leçon à sa version validée.
 - `type` : `cours`, `methode`, `formule`, `exercice`, `erreurs`. `offre` : `gratuit`, `standard`, `premium`.
 - Codes des classes et des matières : `/admin/classes`.
@@ -42,3 +43,22 @@ Tant qu'une question ne trouve aucune leçon validée, le tuteur lit encore dire
 
 `search_knowledge_for_tier` garde sa signature et ses droits. Elle ignore les mots généraux (« explique », « cours »),
 donne plus de poids aux mots rares et aux titres, et accepte les questions sans accents.
+
+## Zones : qui fait quoi
+
+L'endroit désigne l'agent et les cours. Rien n'est accepté depuis le navigateur. Écran : `/admin/intelligence/zones`.
+
+| Endroit | Agent | Cours fournis |
+|---|---|---|
+| École, toutes matières | ATHENA | Classe de l'élève |
+| École, une matière | Spécialiste de `special_agents` si l'offre ou un abonnement spécial l'ouvre, sinon ATHENA | Classe de l'élève, cette matière |
+| Orientation entre concours | VICTOR | Aucun |
+| Un concours rejoint | Tuteur de `concours.agent_id` | Ce concours |
+| Enseignement supérieur, orientation | ORION, NOVA : à construire | Aucun |
+| Administration | Agents internes, par missions | Aucun |
+
+- `lei_aiguiller` donne l'agent, `lei_cours` donne ses cours. Sans droit d'accès : ni agent, ni cours.
+- Un cours de concours n'est validé que si sa matière figure dans `concours_matieres`, donc après vérification de la
+  source officielle.
+- Le tuteur en ligne utilise déjà `lei_cours` pour la zone scolaire. La conversation des autres agents reste à brancher :
+  elle devra appeler ces deux fonctions.

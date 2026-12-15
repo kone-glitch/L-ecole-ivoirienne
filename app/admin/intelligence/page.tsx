@@ -326,6 +326,7 @@ export default async function Page({
         (protection des mineurs, données personnelles, aucune action sans validation) s’ajoutent toujours.
       </p>
       <p className="tdb-vide">Hiérarchie : propriétaire, puis X9, puis LEADER, puis les agents spécialisés.</p>
+      <Link href="/admin/intelligence/zones" className="self-start font-semibold underline">Qui fait quoi : la zone de chaque agent</Link>
       <div className="lei-direction">{liste.filter((a) => a.department === "direction").map(carteAgent)}</div>
       {DEPARTEMENTS.map((d) => (
         <section key={d.id} className="grid gap-3">
