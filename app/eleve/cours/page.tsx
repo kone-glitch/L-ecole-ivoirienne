@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
@@ -18,9 +19,17 @@ export default async function Page({
 
   const { data: moi } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, full_name")
     .eq("id", user.id)
     .single();
+  const siteHote = (() => {
+    try {
+      return new URL(process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app").host;
+    } catch {
+      return "l-ecole-ivoirienne.vercel.app";
+    }
+  })();
+  const dateDuJour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Abidjan" }).format(new Date());
 
   const { data: contenu } = await supabase
     .from("resources")
@@ -54,6 +63,13 @@ export default async function Page({
   return (
     <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
       <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</Link>
+      <header className="doc-marque">
+        <Image src="/logo-ecole.png" alt="" width={245} height={256} className="doc-marque-logo" />
+        <div>
+          <strong>L’École Ivoirienne</strong>
+          <span>Apprendre aujourd’hui, bâtir demain · {siteHote}</span>
+        </div>
+      </header>
       <h1 className="mb-1 mt-4 text-2xl font-bold">{contenu.title}</h1>
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 
@@ -91,7 +107,9 @@ export default async function Page({
               L'impression est réservée aux offres Standard et Premium.
             </p>
           )}
-          <p className="mt-6 hidden text-sm text-slate-500 print:block">École Ivoirienne</p>
+          <footer className="doc-pied">
+            Document réservé à {moi?.full_name || "un élève inscrit"} · {dateDuJour} · L’École Ivoirienne · {siteHote}
+          </footer>
         </>
       ) : (
         <p className="text-slate-600">Ce contenu est disponible uniquement en fichier.</p>

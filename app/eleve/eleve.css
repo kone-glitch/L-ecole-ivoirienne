@@ -2129,3 +2129,78 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
   height: 100%;
   object-fit: contain;
 }
+
+/* Marque sur les fiches : en-tête et pied personnalisé (écran et PDF imprimé) */
+.doc-marque {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 3px solid;
+  border-image: linear-gradient(90deg, #F77F00 0 33%, #FFFFFF 33% 66%, #0B7A4B 66% 100%) 1;
+}
+
+.doc-marque-logo {
+  width: 2.75rem;
+  height: auto;
+  flex: 0 0 auto;
+}
+
+.doc-marque div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.doc-marque strong {
+  color: #123D31;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.doc-marque span {
+  color: #60716B;
+  font-size: 0.78rem;
+}
+
+.doc-pied {
+  margin-top: 1.5rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid #D6E3DC;
+  color: #60716B;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+@media print {
+  @page {
+    margin: 16mm 14mm 18mm;
+  }
+
+  .doc-marque {
+    margin-top: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .doc-marque-logo {
+    width: 14mm;
+  }
+
+  /* Le pied se répète en bas de chaque page imprimée */
+  .doc-pied {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+    padding-top: 2mm;
+    background: #fff;
+    font-size: 8pt;
+  }
+
+  .student-course-page {
+    padding-bottom: 12mm !important;
+  }
+}
