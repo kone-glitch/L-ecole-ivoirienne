@@ -54,7 +54,7 @@ export default async function Home() {
       .eq("published", true)
       .order("created_at", { ascending: false })
       .limit(6),
-    supabase.from("levels").select("id, name").in("exam", ["BEPC", "BAC"]),
+    supabase.from("levels").select("id, name"),
     supabase.from("subjects").select("id, name"),
     supabase
       .from("plans")

@@ -54,9 +54,9 @@ export async function inscrireEleve(formData: FormData) {
     .from("levels")
     .select("id")
     .eq("id", niveau)
-    .in("exam", ["BEPC", "BAC"])
+    .eq("is_open", true)
     .maybeSingle();
-  if (!niveauValide) echec("Niveau invalide.", planId);
+  if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
 
   const email = `${identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
   const { data: cree, error } = await admin.auth.admin.createUser({

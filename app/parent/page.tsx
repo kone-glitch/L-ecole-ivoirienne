@@ -45,7 +45,8 @@ export default async function Page({
   const { data: niveaux } = await supabase
     .from("levels")
     .select("id, name")
-    .in("exam", ["BEPC", "BAC"])
+    .eq("is_open", true)
+    .order("position")
     .order("name");
 
   const ids = (enfants ?? []).map((e) => e.id);

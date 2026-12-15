@@ -31,7 +31,8 @@ Complète `docs/LEI-INTELLIGENCE.md`. Demande du propriétaire du 15/12/2026. Ri
 
 1. **Identité** : nom et titre du site. Fait sur la branche, non déployé.
 2. **Classes administrables** : ouverture d'une classe et ajout de séries et de matières depuis l'administration, à la
-   place du filtre en dur. Aucune classe nouvelle n'est ouverte automatiquement.
+   place du filtre en dur. Aucune classe nouvelle n'est ouverte automatiquement. Fait sur la branche (`/admin/classes`),
+   non déployé. Appliquer `20270105_classes_administrables.sql` **avant** de déployer ce code.
 3. **Parcours** : table des parcours d'un utilisateur (scolarité ou concours), inscription par objectif, tuteur attribué
    par règle fixe. Les comptes existants reçoivent leur parcours scolaire actuel.
 4. **Droits par parcours** : offres scolaire, concours et combinée. Les abonnements actuels restent scolaires, aux mêmes prix.
