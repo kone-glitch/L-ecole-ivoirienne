@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { seDeconnecter } from "./actions";
+import BarreRetour from "./BarreRetour";
 import NavApp from "./NavApp";
 import NavEleve from "./eleve/NavEleve";
 
@@ -48,7 +49,7 @@ export default async function CoqueApp({
         <NavEleve liens={liens} nom={prenom} conversations={conversationsRecentes} />
         <div className="student-workspace">
           <header className="student-workspace-topbar">
-            <span className="student-workspace-topbar-label">Espace élève</span>
+            <BarreRetour accueil={accueil} />
             <Link
               href="/eleve/offres"
               className="student-plan-pill"
@@ -81,6 +82,7 @@ export default async function CoqueApp({
           </div>
         </header>
       ) : null}
+      <div className="mb-4"><BarreRetour accueil={accueil} /></div>
       {children}
     </div>
   );

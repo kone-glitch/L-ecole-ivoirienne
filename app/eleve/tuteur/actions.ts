@@ -179,6 +179,13 @@ export async function poserQuestion(formData: FormData) {
         .not("clair_id", "is", null)
     : { count: 0 };
   const fichesClair = coursValides ? [] : await chercherConnaissancesClair({ niveau: nomNiveau, question, tier });
+  // Compteur anonyme pour l'administration : ni élève, ni question. Un échec ne gêne jamais la réponse.
+  await admin.rpc("clair_noter", {
+    p_agent: "athena",
+    p_zone: nomNiveau,
+    p_offre: tier,
+    p_origine: coursValides ? "valide" : fichesClair.length ? "site" : "aucune",
+  });
 
   const profondeurCours = {
     gratuit:

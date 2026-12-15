@@ -1,0 +1,60 @@
+.barre-retour {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.barre-retour-site {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 0;
+}
+
+.barre-retour button,
+.barre-retour a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  color: var(--theme-text);
+  background: var(--theme-surface);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.barre-retour button:hover,
+.barre-retour a:hover {
+  border-color: var(--theme-primary);
+}
+
+.barre-retour button:focus-visible,
+.barre-retour a:focus-visible {
+  outline: 3px solid var(--theme-primary);
+  outline-offset: 2px;
+}
+
+.student-workspace-topbar {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .student-workspace-topbar {
+    gap: 0.5rem;
+  }
+
+  .student-workspace-topbar .barre-retour {
+    flex: none;
+    gap: 0.35rem;
+  }
+
+  .student-workspace-topbar .barre-retour button,
+  .student-workspace-topbar .barre-retour a {
+    padding-inline: 0.6rem;
+    font-size: 0.8rem;
+  }
+}

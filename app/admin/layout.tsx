@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Home, House, ShieldCheck, LogOut } from "lucide-react";
 import { getAdminContext } from "@/lib/admin-access";
 import { seDeconnecter } from "../actions";
+import BarreRetour from "../BarreRetour";
 import NavAdmin from "./NavAdmin";
 import ApparenceAdmin from "./ApparenceAdmin";
 import "./admin.css";
@@ -48,6 +49,7 @@ export default async function AdminLayout({
           </div>
         </header>
 
+        <div className="mb-4"><BarreRetour accueil="/admin" /></div>
         <div className="admin-zone">{children}</div>
       </div>
     </div>

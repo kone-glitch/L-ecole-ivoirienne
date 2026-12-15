@@ -1,7 +1,8 @@
 // Lecture du fichier des programmes publié sur Clair. Le contenu reste une proposition :
 // seul l'administrateur principal peut le rendre utilisable par les tuteurs.
 
-const SITE = "https://thunderous-cat-38ee13.netlify.app";
+import { CLAIR as SITE, matiereEcole } from "../clair-regles.ts";
+
 const TAILLE_MAX = 2_000_000;
 const LECONS_MAX = 5000;
 
@@ -59,7 +60,7 @@ export function lireProgrammes(
     const title = propre(l.lecon);
     const source_url = propre(l.source);
     const level_id = niveauDe.get(classe);
-    const subject_id = matiereDe.get(matiere);
+    const subject_id = matiereDe.get(matiere) ?? matiereDe.get(matiereEcole(matiere));
 
     if (!level_id) return signaler(`classe inconnue « ${classe.slice(0, 30)} ».`);
     if (!subject_id) return signaler(`matière inconnue « ${matiere.slice(0, 30)} ».`);
