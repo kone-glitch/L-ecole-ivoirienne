@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { normaliserTelephone, ressembleATelephone, variantesTelephone } from "@/lib/telephone";
 
 function retourBibliothequeEleve(retour: string): string | null {
   try {
@@ -30,9 +31,39 @@ export async function seConnecter(formData: FormData) {
   const retour = String(formData.get("retour") ?? "");
   const suitePlan = planId ? `&plan=${planId}` : "";
 
+  const supabase = await createClient();
+  const echecIdentifiants = (): never => {
+    const suiteRetour = retour ? `&retour=${encodeURIComponent(retour)}` : "";
+    redirect(`/connexion?erreur=${encodeURIComponent("Identifiants incorrects.")}${suitePlan}${suiteRetour}`);
+  };
+
+  // Connexion par numéro de téléphone (tous réseaux) : on retrouve le ou les comptes liés
+  // à ce numéro — un parent et son enfant peuvent le partager — et on essaie le mot de passe.
+  let utilisateurTelephone: { id: string } | null = null;
+  if (ressembleATelephone(identifiant)) {
+    const national = normaliserTelephone(identifiant);
+    const admin = createAdminClient();
+    const { data: comptes } = national
+      ? await admin.from("profiles").select("id").in("phone", variantesTelephone(national)).limit(3)
+      : { data: [] as { id: string }[] };
+    for (const compte of comptes ?? []) {
+      const { data: trouve } = await admin.auth.admin.getUserById(compte.id);
+      if (!trouve.user?.email) continue;
+      const { data: essai } = await supabase.auth.signInWithPassword({
+        email: trouve.user.email,
+        password: motDePasse,
+      });
+      if (essai.user) {
+        utilisateurTelephone = essai.user;
+        break;
+      }
+    }
+    // Sinon, on continue : un identifiant élève peut n'être composé que de chiffres.
+  }
+
   // Un élève peut toujours utiliser son identifiant même après avoir ajouté un email de récupération.
   let email = identifiant;
-  if (!identifiant.includes("@")) {
+  if (!utilisateurTelephone && !identifiant.includes("@")) {
     const admin = createAdminClient();
     const { data: profil } = await admin
       .from("profiles")
@@ -50,14 +81,11 @@ export async function seConnecter(formData: FormData) {
     }
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password: motDePasse,
-  });
-  if (error || !data.user) {
-    const suiteRetour = retour ? `&retour=${encodeURIComponent(retour)}` : "";
-    redirect(`/connexion?erreur=${encodeURIComponent("Identifiants incorrects.")}${suitePlan}${suiteRetour}`);
+  let data: { user: { id: string } } = { user: utilisateurTelephone! };
+  if (!utilisateurTelephone) {
+    const resultat = await supabase.auth.signInWithPassword({ email, password: motDePasse });
+    if (resultat.error || !resultat.data.user) echecIdentifiants();
+    data = { user: resultat.data.user! };
   }
 
   const { data: profil } = await supabase

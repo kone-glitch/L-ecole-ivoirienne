@@ -16,7 +16,7 @@ export default async function Page({
   return (
     <PageAuth
       titre="Content de te revoir"
-      intro="Connecte-toi pour retrouver ton tuteur, tes cours et ton suivi. Les élèves peuvent entrer avec leur identifiant ou leur email; les parents et les administrateurs avec leur email."
+      intro="Connecte-toi pour retrouver ton tuteur, tes cours et ton suivi, avec ton numéro de téléphone, ton identifiant ou ton email."
       pied={
         <>
           Pas encore de compte ?{" "}
@@ -44,8 +44,8 @@ export default async function Page({
         {planId ? <input type="hidden" name="plan_id" value={planId} /> : null}
         {retour ? <input type="hidden" name="retour" value={retour} /> : null}
         <label className="block text-sm font-bold">
-          Email ou identifiant élève
-          <input name="identifiant" required autoComplete="username" className={CHAMP} />
+          Numéro de téléphone, identifiant ou email
+          <input name="identifiant" required autoComplete="username" placeholder="07 00 00 00 00" className={CHAMP} />
         </label>
         <label className="block text-sm font-bold">
           Mot de passe

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { normaliserTelephone } from "@/lib/telephone";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -19,7 +20,7 @@ function codeFamille(): string {
 export async function inscrireEleve(formData: FormData) {
   const planId = lireIdForfait(formData.get("plan_id"));
   const nom = String(formData.get("full_name") ?? "").trim();
-  const telephone = String(formData.get("phone") ?? "").replace(/[^\d+]/g, "");
+  const telephone = normaliserTelephone(String(formData.get("phone") ?? "")) ?? "";
   const identifiant = String(formData.get("username") ?? "").trim().toLowerCase();
   const motDePasse = String(formData.get("password") ?? "");
   const niveau = Number(formData.get("level_id"));
@@ -27,7 +28,7 @@ export async function inscrireEleve(formData: FormData) {
 
   if (nom.length < 3) echec("Écris ton nom complet.", planId);
   if (!niveau) echec("Choisis ton niveau ou ta série.", planId);
-  if (telephone.length < 8) echec("Écris un numéro de téléphone valide.", planId);
+  if (!telephone) echec("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.", planId);
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
     echec("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).", planId);
   if (motDePasse.length < 8 || motDePasse.length > 72)

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { normaliserTelephone } from "@/lib/telephone";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -13,11 +14,12 @@ function echec(message: string, planId: number | null): never {
 export async function inscrireParent(formData: FormData) {
   const planId = lireIdForfait(formData.get("plan_id"));
   const nom = String(formData.get("full_name") ?? "").trim();
-  const telephone = String(formData.get("phone") ?? "").trim();
+  const telephone = normaliserTelephone(String(formData.get("phone") ?? ""));
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const motDePasse = String(formData.get("password") ?? "");
 
-  if (!nom || !email || !telephone) echec("Nom, téléphone et email sont obligatoires.", planId);
+  if (!nom || !email) echec("Nom, téléphone et email sont obligatoires.", planId);
+  if (!telephone) echec("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.", planId);
   if (motDePasse.length < 8) echec("Le mot de passe doit contenir au moins 8 caractères.", planId);
 
   const supabase = await createClient();
