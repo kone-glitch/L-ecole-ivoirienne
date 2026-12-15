@@ -437,7 +437,7 @@ test("catalogue prépa : verrou, ouverture, vente et alertes décidés par la ba
   await db.exec(sql("20270111_cours_clair.sql"));
   await lire("select concours_rejoindre($1, 'infas')", [CANDIDAT]);
   const avant = await lire("select * from special_tarifs order by id");
-  await db.exec(sql("20270112_catalogue_prepa.sql"));
+  await db.exec(sql("20270113_catalogue_prepa.sql"));
 
   // Recensement : intitulés séparés, sources, brouillons jamais publiés, rien d'écrasé.
   assert.deepEqual(await lire("select * from special_tarifs order by id"), avant);

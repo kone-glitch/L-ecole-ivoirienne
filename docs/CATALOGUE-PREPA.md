@@ -1,6 +1,6 @@
 # LEI Prépa Concours : catalogue et ouverture d'une préparation
 
-Migration : `20270112_catalogue_prepa.sql`, à appliquer **avant** le code (après 20270111).
+Migration : `20270113_catalogue_prepa.sql`, à appliquer **avant** le code (après 20270111).
 
 ## Quatre statuts séparés
 - **Concours officiel** : sessions, dates et frais, toujours avec source et date de vérification.

@@ -108,7 +108,7 @@ test("concours : les liaisons nommées dans le code existent en base", async () 
   const noms = [...code.matchAll(/!(\w+_fkey)/g)].map((m) => m[1]);
   assert.equal(noms.length, 5);
   await db.exec("create table concours_categories (id int primary key); alter table concours add categorie_id int");
-  const migration = readFileSync(new URL("../supabase/migrations/20270112_catalogue_prepa.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../supabase/migrations/20270113_catalogue_prepa.sql", import.meta.url), "utf8");
   assert.match(migration, /add column categorie_id integer references public\.concours_categories/);
   await db.exec("alter table concours add foreign key (categorie_id) references concours_categories(id)");
   const base = (await lire("select conname from pg_constraint where contype = 'f'")).map((c) => c.conname);
