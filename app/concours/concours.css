@@ -7,7 +7,7 @@
 .concours-carte { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; padding: 1.15rem; border: 1px solid var(--theme-border); border-radius: var(--theme-radius-card); background: var(--theme-surface); overflow-wrap: anywhere; }
 .concours-carte > a, .concours-carte > form > button { align-self: flex-start; }
 .concours-aide { color: var(--theme-muted); font-size: 0.9rem; line-height: 1.55; }
-.concours-statut { align-self: flex-start; padding: 0.2rem 0.65rem; border: 1px solid var(--theme-border); border-radius: 99px; font-size: 0.78rem; font-weight: 700; }
+.concours-statut { align-self: flex-start; justify-self: start; padding: 0.2rem 0.65rem; border: 1px solid var(--theme-border); border-radius: 99px; font-size: 0.78rem; font-weight: 700; }
 .concours-statut.is-ouvert { border-color: transparent; background: var(--color-emerald-600); color: #fff; }
 .concours-filtres { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .concours-filtres label { flex: 1 1 11rem; }
@@ -16,3 +16,36 @@
 .concours-texte { white-space: pre-line; line-height: 1.6; }
 .concours-tuteur { border-left: 5px solid var(--tuteur, var(--color-emerald-600)); }
 .concours-liste { display: grid; gap: 0.4rem; padding-left: 1.1rem; list-style: disc; }
+
+/* Catalogue LEI Prépa Concours */
+.prepa-entete { display: grid; gap: 0.5rem; max-width: 46rem; }
+.prepa-entete > p:last-child { color: var(--theme-muted); font-size: 1.05rem; line-height: 1.55; }
+.prepa-surtitre { display: flex; align-items: center; gap: 0.4rem; color: var(--color-emerald-700); font-size: 0.82rem; font-weight: 800; }
+.prepa-filtres { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.6rem; }
+.prepa-recherche { display: flex; align-items: center; gap: 0.55rem; padding: 0 0.85rem; border: 1px solid var(--theme-border); border-radius: 0.75rem; background: #fff; color: #4d5a74; }
+.prepa-recherche:focus-within { outline: 3px solid var(--color-emerald-300); }
+.prepa-recherche input { flex: 1; min-width: 0; min-height: 2.75rem; border: 0; outline: 0; background: transparent; color: #14213d; }
+.prepa-choix { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; border: 1px solid var(--theme-border); border-radius: 0.75rem; background: #fff; color: #14213d; }
+.prepa-domaines { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.prepa-domaines button { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.25rem; padding: 0.3rem 0.8rem; border: 1px solid var(--theme-border); border-radius: 99px; background: var(--theme-surface); font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.prepa-domaines button[aria-pressed="true"] { border-color: var(--color-emerald-700); background: var(--color-emerald-700); color: #fff; }
+.prepa-grille { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.prepa-carte { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; padding: 0.95rem; border: 1px solid var(--theme-border); border-radius: 1rem; background: var(--theme-surface); transition: border-color 160ms ease, box-shadow 160ms ease; }
+.prepa-carte:hover { border-color: var(--color-emerald-300); box-shadow: 0 8px 22px rgba(16, 29, 53, 0.08); }
+.prepa-tete { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.prepa-tete h2 { font-size: 1.02rem; line-height: 1.25; }
+.prepa-tete h2 a:hover { text-decoration: underline; }
+.prepa-tete p, .prepa-officiel { color: var(--theme-muted); font-size: 0.8rem; line-height: 1.4; }
+.prepa-icone { display: grid; flex: 0 0 2.6rem; height: 2.6rem; place-items: center; border-radius: 0.8rem; background: var(--color-emerald-50); color: var(--color-emerald-700); }
+.is-verrou .prepa-icone { background: #efeff0; color: #52545a; }
+.prepa-bouton { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 2.75rem; margin-top: auto; padding: 0.5rem 1.1rem; border-radius: 0.75rem; background: #e7e7e9; color: #52545a; font-size: 0.92rem; font-weight: 700; cursor: not-allowed; }
+.prepa-bouton.is-ouvert { background: var(--color-emerald-600); color: #fff; cursor: pointer; }
+.prepa-bouton.is-ouvert:hover { background: var(--color-emerald-700); }
+.prepa-mention { padding-top: 0.5rem; border-top: 1px solid var(--theme-border); color: var(--theme-muted); font-size: 0.82rem; text-align: center; }
+@media (max-width: 640px) {
+  .prepa-filtres { grid-template-columns: 1fr 1fr; }
+  .prepa-recherche { grid-column: 1 / -1; }
+  .prepa-domaines { flex-wrap: nowrap; margin-inline: -1rem; padding-inline: 1rem; overflow-x: auto; scrollbar-width: none; }
+  .prepa-domaines button { flex: none; }
+}
+@media (prefers-reduced-motion: reduce) { .prepa-carte { transition: none; } }

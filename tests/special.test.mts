@@ -423,3 +423,82 @@ test("zones : chaque endroit a son agent et ses cours, sans aucun mélange", asy
     await db.exec("reset role");
   }
 });
+
+test("catalogue prépa : verrou, ouverture, vente et alertes décidés par la base", async () => {
+  await db.exec(`
+    alter table levels add position int default 1; alter table ai_agents add min_tier access_tier not null default 'gratuit',
+      add ready boolean not null default false, add enabled boolean not null default false;
+    create table ai_knowledge (id uuid primary key default gen_random_uuid(), level_id int not null references levels(id),
+      subject_id int references subjects(id), chapter text, title text not null, kind text not null default 'cours', keywords text,
+      body text not null, source text, active boolean not null default true, created_at timestamptz not null default now(),
+      access_tier access_tier not null default 'gratuit');
+    create function search_knowledge_for_tier(p_level_id integer, p_question text, p_limit integer default 3, p_tier text default 'gratuit')
+      returns table(id uuid, title text, kind text, extrait text) language sql as 'select null::uuid, null::text, null::text, null::text where false';`);
+  await db.exec(sql("20270111_cours_clair.sql"));
+  await lire("select concours_rejoindre($1, 'infas')", [CANDIDAT]);
+  const avant = await lire("select * from special_tarifs order by id");
+  await db.exec(sql("20270112_catalogue_prepa.sql"));
+
+  // Recensement : intitulés séparés, sources, brouillons jamais publiés, rien d'écrasé.
+  assert.deepEqual(await lire("select * from special_tarifs order by id"), avant);
+  assert.equal((await un("select count(*)::int n from concours where publie")).n, 19);
+  assert.deepEqual((await lire("select slug from concours where not publie order by slug")).map((c) => c.slug), ["arstm", "enca", "infpa", "infs", "injs", "istc"]);
+  assert.equal((await un("select count(*)::int n from concours where nom_prepa !~ '^Prépa ' or (publie and (categorie_id is null))")).n, 0);
+  assert.equal((await un("select count(*)::int n from concours where publie and source_url is null and slug <> 'police-nationale'")).n, 0);
+  const cafop = await un("select nom, source_url from concours where slug = 'cafop'");
+  assert.equal(cafop.source_url, "https://exemple.test");
+  assert.match(cafop.nom, /^CAFOP/);
+
+  const etat = async (slug: string) => un("select e.* from prepa_etats() e join concours c on c.id = e.concours_id where c.slug = $1", [slug]);
+  const rejoindre = async (u: string, slug: string) => (await un("select concours_rejoindre($1, $2) r", [u, slug])).r;
+  assert.equal((await un("select count(*)::int n from prepa_etats() where disponible")).n, 0);
+
+  // Verrouillé : aucune inscription, aucune vente, mais le parcours existant est conservé.
+  await db.exec("update concours_reglages set max_parcours = 5");
+  assert.equal(await rejoindre(ELEVE, "infas"), "indisponible");
+  assert.equal(await rejoindre(CANDIDAT, "infas"), "ok");
+  assert.equal((await devis(CANDIDAT, "concours", 2, [{ matiere: 1, formule: 1 }])).erreur, "indisponible");
+  assert.equal((await commander(CANDIDAT, "concours", 2, [{ matiere: 1, formule: 1 }], 3000)).erreur, "indisponible");
+  assert.ok((await devis(ELEVE, "scolaire", null, [{ matiere: 1, formule: 1 }])).total_xof > 0);
+  await db.query("insert into prepa_alertes (profil_id, concours_id) values ($1, 2)", [ELEVE]);
+
+  // L'accord de l'administrateur seul ne suffit pas ; chaque condition compte.
+  await db.exec("update concours set organisme = 'INFAS', epreuves = 'Écrit', prepa_ouverte = true where id = 2");
+  for (const [manque, action] of [
+    ["ressources", "insert into ai_knowledge (concours_id, subject_id, title, body) values (2, 1, 'a', 'b'), (2, 3, 'a', 'b')"],
+    ["programme", "update concours set programme_valide_le = now() where id = 2"],
+    ["tuteur", "update ai_agents set ready = true, enabled = true where id = 'naya'"],
+  ]) {
+    const e = await etat("infas");
+    assert.deepEqual([e.controles[manque], e.disponible], [false, false], manque);
+    await db.exec(action);
+  }
+  assert.equal((await etat("infas")).disponible, true);
+  assert.equal(await rejoindre(ELEVE, "infas"), "ok");
+  assert.equal((await un("select count(*)::int n from prepa_alertes")).n, 0);
+  assert.equal((await devis(CANDIDAT, "concours", 2, [{ matiere: 1, formule: 1 }])).total_xof, 3000);
+
+  // Concours officiel clôturé : la préparation reste ouverte.
+  await db.exec("insert into concours_sessions (concours_id, libelle, statut, source_url, verifie_le) values (2, 'Session test', 'cloture', 'https://exemple.test', current_date)");
+  assert.equal((await etat("infas")).disponible, true);
+  // Tout retrait reverrouille aussitôt, et un programme modifié doit être validé de nouveau.
+  for (const [retrait, retour] of [
+    ["update ai_knowledge set active = false where subject_id = 3", "update ai_knowledge set active = true"],
+    ["update ai_agents set enabled = false where id = 'naya'", "update ai_agents set enabled = true where id = 'naya'"],
+    ["update concours set agent_id = 'victor' where id = 2; update ai_agents set ready = true, enabled = true where id = 'victor'", "update concours set agent_id = 'naya' where id = 2"],
+    ["update concours set epreuves = 'Oral' where id = 2", "update concours set programme_valide_le = now() where id = 2"],
+  ]) {
+    await db.exec(retrait);
+    assert.equal((await etat("infas")).disponible, false, retrait);
+    await db.exec(retour);
+    assert.equal((await etat("infas")).disponible, true, retour);
+  }
+
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    for (const q of ["select * from prepa_etats()", "select * from prepa_alertes", "select * from concours_veille", "select * from concours_categories",
+      "update concours set prepa_ouverte = true", `insert into prepa_alertes (profil_id, concours_id) values ('${ELEVE}', 1)`])
+      await assert.rejects(db.query(q), /permission denied/, q);
+    await db.exec("reset role");
+  }
+});

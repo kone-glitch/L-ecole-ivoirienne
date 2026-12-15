@@ -78,7 +78,7 @@ export default async function Home() {
           </Link>
           <nav className="home-nav" aria-label="Navigation principale">
             <Link href="/eleve" className="home-nav-link home-nav-courses">Accéder aux cours</Link>
-            <Link href="/concours" className="home-nav-link">Concours</Link>
+            <Link href="/concours" className="home-nav-link">Prépa concours</Link>
             <Link href="#home-offers" className="home-nav-link">Découvrir les offres</Link>
             <Link href="/connexion" className="home-nav-login">Connexion</Link>
             <div className="home-nav-audiences" aria-label="Créer un compte">
@@ -316,7 +316,7 @@ export default async function Home() {
             <Link href="/connexion">Connexion</Link>
             <Link href="/inscription">Inscription parent</Link>
             <Link href="/inscription-eleve">Inscription élève</Link>
-            <Link href="/concours">Concours</Link>
+            <Link href="/concours">Prépa concours</Link>
             <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer">
               Plus d’infos sur WhatsApp · {WHATSAPP_AFFICHE}
             </a>

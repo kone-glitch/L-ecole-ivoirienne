@@ -3,12 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import BoutonConfirme from "../BoutonConfirme";
-import { listerConcours, parcoursDe, type Parcours } from "@/lib/concours";
-import { dateFr, ETUDES, JOURS, MOMENTS, prochaineSeance, slugValide, STATUTS, statutConcours, statutReel } from "@/lib/concours/regles";
+import { alertesDe, listerConcours, parcoursDe, type Parcours } from "@/lib/concours";
+import { dateFr, ETUDES, JOURS, MOMENTS, nomPrepa, prochaineSeance, slugValide, STATUTS, statutConcours, statutReel } from "@/lib/concours/regles";
 import { createClient } from "@/lib/supabase/server";
-import { arreterParcours, choisirConcours, enregistrerEntretien } from "./actions";
+import { ajouterAlerte, arreterParcours, choisirConcours, enregistrerEntretien, retirerAlerte } from "./actions";
 
-export const metadata: Metadata = { title: "Mon concours | L’École Ivoirienne", robots: { index: false } };
+export const metadata: Metadata = { title: "Ma préparation | L’École Ivoirienne", robots: { index: false } };
 
 function Entretien({ p }: { p: Parcours }) {
   return (
@@ -56,14 +56,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion?retour=/candidat");
-  const [{ data: moi }, parcours, catalogue] = await Promise.all([
+  const [{ data: moi }, parcours, catalogue, alertes] = await Promise.all([
     supabase.from("profiles").select("full_name, role, level_id").eq("id", user.id).single(),
     parcoursDe(user.id),
     listerConcours(),
+    alertesDe(user.id),
   ]);
   if (moi?.role === "admin") redirect("/admin/concours");
   const prenom = (moi?.full_name ?? "").split(" ")[0];
   const restants = (catalogue ?? []).filter((c) => !parcours.some((p) => p.concours.id === c.id));
+  const ouvertes = restants.filter((c) => c.disponible);
+  const suivies = restants.filter((c) => alertes.includes(c.id));
+  const fermees = restants.filter((c) => !c.disponible && !alertes.includes(c.id));
   const demande = slugValide(concours) && restants.some((c) => c.slug === concours) ? concours : "";
 
   return (
@@ -78,17 +82,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
       {parcours.map((p) => {
         const { agent } = p.concours;
+        const nom = nomPrepa(p.concours);
+        // Un tuteur qui n'est pas encore en service n'est jamais présenté.
+        const tuteur = p.concours.controles.tuteur;
         const seance = prochaineSeance(p.jours);
         const statut = statutConcours(p.concours.sessions);
         const limites = p.concours.sessions.filter((s) => s.fin && statutReel(s) !== "cloture");
         return (
-          <section key={p.id} className="grid gap-4" aria-label={p.concours.nom}>
+          <section key={p.id} className="grid gap-4" aria-label={nom}>
             <div className="concours-carte concours-tuteur" style={{ "--tuteur": agent.color } as CSSProperties}>
-              <h2>{agent.name}, ton tuteur</h2>
+              <h2>{tuteur ? `${agent.name}, ton tuteur` : nom}</h2>
               <p>
                 {p.entretien_le
-                  ? `Content de te retrouver${prenom ? `, ${prenom}` : ""}. Nous préparons : ${p.concours.nom}.`
-                  : `Bonjour${prenom ? ` ${prenom}` : ""}, je suis ${agent.name}, une intelligence artificielle de L’École Ivoirienne. Tu as choisi : ${p.concours.nom}. Réponds à mes premières questions pour organiser ta préparation.`}
+                  ? `Content de te retrouver${prenom ? `, ${prenom}` : ""}. Nous préparons : ${nom}.`
+                  : `Bonjour${prenom ? ` ${prenom}` : ""}.${tuteur ? ` Je suis ${agent.name}, une intelligence artificielle de L’École Ivoirienne.` : ""} Tu as choisi : ${nom}. Réponds aux premières questions pour organiser ta préparation.`}
               </p>
               {seance && p.moment && (
                 <p><strong>Prochaine séance :</strong> {seance.dans === 0 ? "aujourd’hui" : seance.dans === 1 ? "demain" : JOURS[seance.jour - 1]}, {MOMENTS[p.moment]}.</p>
@@ -96,7 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             </div>
             <div className="concours-grille">
               <div className="concours-carte">
-                <h2>Mon concours</h2>
+                <h2>Le concours officiel</h2>
                 <p>{p.concours.nom}</p>
                 <span className={`concours-statut ${statut === "ouvert" ? "is-ouvert" : ""}`}>{STATUTS[statut]}</span>
                 {limites.map((s) => <p key={s.id}>{s.libelle}, date limite : {dateFr(s.fin!)}</p>)}
@@ -114,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
               <div className="concours-carte">
                 <h2>Ma préparation</h2>
                 <p className="concours-aide">
-                  Les cours, exercices, quiz, concours blancs et conversations avec {agent.name} ne sont pas encore ouverts.
+                  Les cours, les exercices et les conversations avec ton tuteur ne sont pas encore ouverts.
                   Ils apparaîtront ici après validation du programme.
                 </p>
               </div>
@@ -126,7 +133,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             )}
             <form action={arreterParcours}>
               <input type="hidden" name="parcours" value={p.id} />
-              <BoutonConfirme message={`Arrêter la préparation « ${p.concours.nom} » ? Tes réponses sont conservées.`} className="text-sm underline">Arrêter ce parcours</BoutonConfirme>
+              <BoutonConfirme message={`Arrêter la préparation « ${nom} » ? Tes réponses sont conservées.`} className="text-sm underline">Arrêter ce parcours</BoutonConfirme>
             </form>
           </section>
         );
@@ -134,13 +141,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
       {(parcours.length === 0 || demande) && (
         <section className="concours-carte">
-          <h2>{parcours.length === 0 ? "Choisis ton concours" : "Ajouter un concours"}</h2>
-          {restants.length === 0 ? <p className="concours-aide">Aucun concours n’est disponible pour le moment.</p> : (
+          <h2>{parcours.length === 0 ? "Commencer une préparation" : "Ajouter une préparation"}</h2>
+          {ouvertes.length === 0 ? <p className="concours-aide">Aucune préparation n’est disponible pour le moment. Demande une alerte : l’ouverture sera affichée ici.</p> : (
             <form action={choisirConcours} className="grid gap-3">
-              <label className="text-sm font-bold">Concours
-                <select name="concours" required defaultValue={demande} className="concours-champ">
+              <label className="text-sm font-bold">Préparation
+                <select name="concours" required defaultValue={ouvertes.some((c) => c.slug === demande) ? demande : ""} className="concours-champ">
                   <option value="" disabled>Choisir</option>
-                  {restants.map((c) => <option key={c.id} value={c.slug}>{c.nom}</option>)}
+                  {ouvertes.map((c) => <option key={c.id} value={c.slug}>{nomPrepa(c)}</option>)}
                 </select>
               </label>
               <button className="btn btn-primaire justify-self-start">Commencer ma préparation</button>
@@ -148,7 +155,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           )}
         </section>
       )}
-      <p className="concours-avis">Cet espace ne remplace pas l’inscription officielle au concours auprès de l’organisateur.</p>
+      {(suivies.length > 0 || fermees.length > 0) && (
+        <section className="concours-carte">
+          <h2>Mes alertes d’ouverture</h2>
+          {suivies.map((c) => (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-3">
+              <p><strong>{nomPrepa(c)}</strong> : {c.disponible ? "disponible, tu peux commencer." : "pas encore disponible."}</p>
+              <form action={retirerAlerte}><input type="hidden" name="concours_id" value={c.id} /><button className="text-sm underline">Retirer<span className="sr-only"> l’alerte {nomPrepa(c)}</span></button></form>
+            </div>
+          ))}
+          {fermees.length > 0 && (
+            <form action={ajouterAlerte} className="flex flex-wrap items-end gap-3">
+              <label className="min-w-0 flex-1 text-sm font-bold">Être averti ici de l’ouverture de
+                <select name="concours" required defaultValue={fermees.some((c) => c.slug === demande) ? demande : ""} className="concours-champ">
+                  <option value="" disabled>Choisir</option>
+                  {fermees.map((c) => <option key={c.id} value={c.slug}>{nomPrepa(c)}</option>)}
+                </select>
+              </label>
+              <button className="btn btn-verre">M’avertir</button>
+            </form>
+          )}
+        </section>
+      )}
+      <p className="concours-aide">Les inscriptions officielles aux concours s’effectuent auprès des organismes compétents.</p>
     </main>
   );
 }

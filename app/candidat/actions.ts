@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { MESSAGES_REJOINDRE, rejoindreConcours } from "@/lib/concours";
+import { demanderAlerte, listerConcours, MESSAGES_REJOINDRE, rejoindreConcours } from "@/lib/concours";
 import { lireEntretien } from "@/lib/concours/regles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -21,6 +21,22 @@ export async function choisirConcours(formData: FormData) {
   const resultat = await rejoindreConcours(id, String(formData.get("concours") ?? ""));
   if (resultat !== "ok") retour(MESSAGES_REJOINDRE[resultat] ?? MESSAGES_REJOINDRE.erreur);
   redirect("/candidat");
+}
+
+export async function ajouterAlerte(formData: FormData) {
+  const id = await candidat();
+  const prepa = (await listerConcours())?.find((c) => c.slug === formData.get("concours"));
+  if (!prepa) retour("Choisis une préparation.");
+  if (!(await demanderAlerte(id, prepa.id))) retour("L’alerte n’a pas pu être enregistrée. Réessaie dans un instant.");
+  retour("C’est noté : l’ouverture sera affichée ici, dans ton espace.", true);
+}
+
+export async function retirerAlerte(formData: FormData) {
+  const id = await candidat();
+  const { error } = await createAdminClient().from("prepa_alertes").delete()
+    .eq("profil_id", id).eq("concours_id", Number(formData.get("concours_id")) || 0);
+  if (error) retour("L’alerte n’a pas pu être retirée.");
+  retour("Alerte retirée.", true);
 }
 
 // Le parcours est toujours cherché avec l'identité de la session : un autre numéro envoyé ne donne rien.

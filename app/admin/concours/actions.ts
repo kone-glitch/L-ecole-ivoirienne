@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
+import { listerConcours } from "@/lib/concours";
 import { slugValide } from "@/lib/concours/regles";
+import { controlerSource } from "@/lib/concours/veille";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function retour(message: string, ok = false): never {
@@ -37,14 +39,15 @@ export async function ajouterConcours(f: FormData) {
   const { error } = await createAdminClient().from("concours").insert({ nom, slug });
   if (error) retour(refus(error.code));
   await noter(acces.userId, "concours.created", slug);
-  retour("Concours ajouté, non publié. VICTOR en est le tuteur par défaut.", true);
+  retour("Préparation ajoutée, non publiée et verrouillée. VICTOR la coordonne en attendant un tuteur spécialisé.", true);
 }
 
 export async function enregistrerConcours(f: FormData) {
   const acces = await requirePrincipalAdmin();
   const id = numero(f, "id");
   const { data, error } = await createAdminClient().from("concours").update({
-    nom: texte(f, "nom"), organisme: texte(f, "organisme"), agent_id: texte(f, "agent_id"), niveau: texte(f, "niveau"),
+    nom: texte(f, "nom"), nom_prepa: texte(f, "nom_prepa"), objectifs: texte(f, "objectifs"),
+    categorie_id: Number(f.get("categorie_id")) || null, organisme: texte(f, "organisme"), agent_id: texte(f, "agent_id"), niveau: texte(f, "niveau"),
     diplomes: texte(f, "diplomes"), conditions: texte(f, "conditions"), epreuves: texte(f, "epreuves"), documents: texte(f, "documents"),
     programme_url: texte(f, "programme_url"), source_url: texte(f, "source_url"), verifie_le: texte(f, "verifie_le"),
     publie: f.get("publie") === "on",
@@ -52,6 +55,69 @@ export async function enregistrerConcours(f: FormData) {
   if (error || !data) retour(refus(error?.code));
   await noter(acces.userId, "concours.updated", String(id));
   retour("Concours enregistré.", true);
+}
+
+export async function validerProgramme(f: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = numero(f, "id");
+  const c = (await listerConcours(true))?.find((x) => x.id === id);
+  if (!c?.controles.officiel || !c.controles.epreuves || !c.controles.matieres)
+    retour("Renseigne d’abord la source officielle, les épreuves et les matières.");
+  const { error } = await createAdminClient().from("concours")
+    .update({ programme_valide_le: new Date().toISOString(), programme_valide_par: acces.userId }).eq("id", id);
+  if (error) retour(refus(error.code));
+  await noter(acces.userId, "concours.program.approved", String(id));
+  retour("Programme validé. Si tu modifies les épreuves, il faudra le valider de nouveau.", true);
+}
+
+// L'accord de l'administrateur est le dernier verrou : la base recalcule les autres à chaque affichage.
+export async function ouvrirPrepa(f: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = numero(f, "id");
+  const ouvrir = f.get("ouvrir") === "1";
+  const c = (await listerConcours(true))?.find((x) => x.id === id);
+  if (!c) retour("Élément introuvable.");
+  if (ouvrir && Object.values(c.controles).some((v) => !v)) retour("Impossible d’ouvrir : des conditions ne sont pas remplies.");
+  const { error } = await createAdminClient().from("concours").update({ prepa_ouverte: ouvrir }).eq("id", id);
+  if (error) retour(refus(error.code));
+  await noter(acces.userId, ouvrir ? "concours.prep.opened" : "concours.prep.closed", String(id));
+  retour(ouvrir ? "Préparation ouverte." : "Préparation fermée.", true);
+}
+
+export async function enregistrerCategorie(f: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const valeurs = { nom: texte(f, "nom"), icone: texte(f, "icone"), position: Number(f.get("position")) };
+  const table = createAdminClient().from("concours_categories");
+  const { error } = f.get("id") ? await table.update(valeurs).eq("id", numero(f, "id")) : await table.insert(valeurs);
+  if (error) retour(error.code === "23505" ? "Ce domaine existe déjà." : "Vérifie le nom, l’icône et l’ordre du domaine.");
+  await noter(acces.userId, "concours.category.saved", String(valeurs.nom));
+  retour("Domaine enregistré.", true);
+}
+
+export async function supprimerCategorie(f: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = numero(f, "id");
+  const { error } = await createAdminClient().from("concours_categories").delete().eq("id", id);
+  if (error) retour(refus(error.code));
+  await noter(acces.userId, "concours.category.deleted", String(id));
+  retour("Domaine supprimé.", true);
+}
+
+export async function controlerSources() {
+  const acces = await requirePrincipalAdmin();
+  const admin = createAdminClient();
+  const [concours, { data: avant, error }] = await Promise.all([listerConcours(true), admin.from("concours_veille").select("concours_id, source_url, lignes, nouvelles")]);
+  if (!concours || error) retour("La veille est momentanément indisponible.");
+  const releves = await Promise.all(concours.filter((c) => c.source_url).map(async (c) => ({
+    concours_id: c.id, source_url: c.source_url!, controle_le: new Date().toISOString(),
+    ...(await controlerSource(c.source_url!, avant?.find((v) => v.concours_id === c.id) ?? null)),
+  })));
+  if (releves.length === 0) retour("Aucune source officielle n’est enregistrée.");
+  const { error: echec } = await admin.from("concours_veille").upsert(releves, { onConflict: "concours_id" });
+  if (echec) retour("Les relevés n’ont pas pu être enregistrés.");
+  await noter(acces.userId, "concours.sources.checked", String(releves.length));
+  const n = (etat: string) => releves.filter((r) => r.etat === etat).length;
+  retour(`MERCURY a contrôlé ${releves.length} source(s) : ${n("change")} avec du nouveau, ${n("injoignable")} injoignable(s).`, true);
 }
 
 export async function enregistrerSession(f: FormData) {

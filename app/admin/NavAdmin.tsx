@@ -61,7 +61,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     titre: "CONTENUS",
     liens: [
       { href: "/admin/classes", nom: "Classes et matières", icone: School, principal: true },
-      { href: "/admin/concours", nom: "Concours", icone: Trophy, principal: true },
+      { href: "/admin/concours", nom: "Prépa Concours", icone: Trophy, principal: true },
       { href: "/admin/bibliotheque", nom: "Bibliothèque", icone: BookOpen, permission: "content:manage" },
       { href: "/admin/connaissances", nom: "Connaissances IA", icone: BrainCircuit, permission: "knowledge:manage" },
     ],

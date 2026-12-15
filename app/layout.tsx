@@ -47,8 +47,10 @@ export default async function RootLayout({
     <html lang="fr" data-theme={config.activeTheme} className={`${titres.variable} ${corps.variable}`} style={style}>
       <body className="min-h-screen bg-papier text-encre antialiased">
         {children}
-        <AvisWidget />
-        <WhatsAppBouton />
+        <div className="aide-bas">
+          <WhatsAppBouton />
+          <AvisWidget />
+        </div>
       </body>
     </html>
   );

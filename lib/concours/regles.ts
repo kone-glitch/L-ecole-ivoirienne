@@ -16,10 +16,37 @@ export const STATUTS: Record<StatutSession, string> = {
   annonce: "Concours annoncé",
   a_venir: "Concours à venir",
   cloture: "Inscriptions clôturées",
-  a_confirmer: "Informations en attente de confirmation",
+  a_confirmer: "Session à confirmer",
 };
-export const NIVEAUX: Record<string, string> = { bepc: "BEPC", bac: "Baccalauréat", superieur: "Études supérieures" };
-export const ETUDES: Record<string, string> = { college: "Collège", ...NIVEAUX };
+export const NIVEAUX: Record<string, string> = { primaire: "Fin du primaire", bepc: "BEPC", bac: "Baccalauréat", superieur: "Études supérieures" };
+export const ETUDES: Record<string, string> = { college: "Collège", bepc: "BEPC", bac: "Baccalauréat", superieur: "Études supérieures" };
+
+// Conditions d'ouverture d'une préparation, calculées par la base. VICTOR les présente à l'administration.
+export const CONTROLES: Record<string, string> = {
+  officiel: "Concours identifié, avec organisme, source officielle et date de vérification",
+  epreuves: "Épreuves officielles renseignées",
+  matieres: "Matières identifiées",
+  ressources: "Au moins une leçon validée et active pour chaque matière",
+  programme: "Programme de préparation validé par l’administration",
+  tuteur: "Tuteur spécialisé construit, testé et activé",
+  inscription: "Fiche publiée et inscription ouverte",
+};
+export const nomPrepa = (c: { nom: string; nom_prepa: string | null }) => c.nom_prepa ?? `Prépa ${c.nom}`;
+export const simplifier = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export type CarteCatalogue = {
+  slug: string; prepa: string; nom: string; organisme: string | null; niveau: string | null;
+  categorie: string | null; icone: string; statut: StatutSession; disponible: boolean;
+};
+export type Filtres = { q: string; domaine: string; niveau: string; dispo: string };
+export function filtrerCatalogue(cartes: CarteCatalogue[], f: Filtres): CarteCatalogue[] {
+  const mots = simplifier(f.q).split(/\s+/).filter(Boolean);
+  return cartes.filter((c) => {
+    const texte = simplifier(`${c.prepa} ${c.nom} ${c.organisme ?? ""} ${c.categorie ?? ""}`);
+    return mots.every((m) => texte.includes(m)) && (!f.domaine || c.categorie === f.domaine) && (!f.niveau || c.niveau === f.niveau)
+      && (!f.dispo || c.disponible === (f.dispo === "oui"));
+  });
+}
 export const MOMENTS: Record<string, string> = { matin: "le matin", "apres-midi": "l’après-midi", soir: "le soir" };
 export const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 

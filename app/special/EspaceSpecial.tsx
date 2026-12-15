@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { etatAbonnement } from "@/lib/abonnement";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { parcoursDe } from "@/lib/concours";
+import { nomPrepa } from "@/lib/concours/regles";
 import { soldeDuParrain } from "@/lib/parrainage";
 import { modeSasPay, saspayEstConfigure } from "@/lib/saspay";
 import type { LigneCatalogue } from "@/lib/special-regles";
@@ -38,7 +39,7 @@ export default async function EspaceSpecial({ espace, ok }: { espace: "eleve" | 
   // Chaque espace ne propose que son parcours : classe de l'élève, ou concours du candidat.
   const sources = espace === "eleve"
     ? [{ cle: "classe", titre: "Mes matières de classe", parcours: "scolaire" as const, concoursId: null }]
-    : (await parcoursDe(user.id)).map((p) => ({ cle: p.concours.slug, titre: p.concours.nom, parcours: "concours" as const, concoursId: p.concours.id }));
+    : (await parcoursDe(user.id)).map((p) => ({ cle: p.concours.slug, titre: nomPrepa(p.concours), parcours: "concours" as const, concoursId: p.concours.id }));
   const compositions = config?.vente_ouverte
     ? await Promise.all(sources.map(async (s) => ({
         ...s,
