@@ -353,3 +353,40 @@
 .parrain-releve .is-sortie { color: #9B1C1C; }
 .parrain-releve .is-neutre { color: #60716B; }
 .parrain-releve .is-barre { text-decoration: line-through; }
+
+.parrainage-accueil { display: flex; max-width: 72rem; margin: 0 auto 1.5rem; flex-direction: column; gap: .85rem; padding: 1.15rem; border: 1px solid #CFE1D8; border-radius: 1.15rem; background: linear-gradient(135deg,#F4FBF7,#FFF 62%,#FFF7ED); color: #123D31; box-shadow: 0 8px 24px rgba(18,61,49,.07); }
+.parrainage-accueil.is-desactive { background: linear-gradient(135deg,#F7FAF8,#FFF); }
+.parrainage-accueil-entete,.parrainage-accueil-titre,.parrainage-accueil-liste-entete { display: flex; align-items: center; }
+.parrainage-accueil-entete { justify-content: space-between; gap: .8rem; }
+.parrainage-accueil-titre { gap: .65rem; }
+.parrainage-accueil-icone { display: grid; width: 2.35rem; height: 2.35rem; flex: 0 0 2.35rem; place-items: center; border-radius: .8rem; background: #0B7A4B; color: #fff; }
+.parrainage-accueil-surtitre { margin: 0; color: #B35600; font-size: .68rem; font-weight: 850; letter-spacing: .13em; }
+.parrainage-accueil h2,.parrainage-accueil h3 { margin: 0; font-weight: 800; }
+.parrainage-accueil h2 { font-size: 1.15rem; }
+.parrainage-accueil h3 { font-size: .98rem; }
+.parrainage-accueil-lien { display: inline-flex; min-height: 2.65rem; align-items: center; gap: .3rem; padding: .55rem .75rem; border-radius: .7rem; background: #0B7A4B; color: #fff; font-size: .82rem; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.parrainage-accueil-lien:hover { background: #075B38; }
+.parrainage-accueil-lien:focus-visible { outline: 3px solid #F77F00; outline-offset: 2px; }
+.parrainage-accueil-resume { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem .9rem; border: 1px solid #E0ECE6; border-radius: .85rem; background: rgba(255,255,255,.8); }
+.parrainage-accueil-resume p { margin: 0; color: #4A5B55; font-size: .84rem; }
+.parrainage-accueil-code { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-top: .4rem !important; }
+.parrainage-accueil-code span { color: #0B5E3A; font-size: .78rem; font-weight: 800; }
+.parrainage-accueil-code code { padding: .2rem .55rem; border-radius: .45rem; background: #E7F4EE; color: #075B38; font-size: .95rem; font-weight: 850; letter-spacing: .08em; }
+.parrainage-accueil-note { color: #8A4300 !important; font-size: .8rem !important; }
+.parrainage-accueil-solde { display: inline-flex; align-items: center; gap: .35rem; color: #8A4300; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.parrainage-accueil-liste-entete { justify-content: space-between; gap: .6rem; }
+.parrainage-accueil-liste-entete > span { min-width: 1.65rem; padding: .18rem .45rem; border-radius: 99px; background: #E7F4EE; color: #075B38; font-size: .78rem; font-weight: 800; text-align: center; }
+.parrainage-accueil-liste { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.parrainage-accueil-liste li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .55rem; padding: .55rem 0; border-top: 1px solid #EAF1ED; }
+.parrainage-accueil-avatar { display: grid; width: 1.85rem; height: 1.85rem; place-items: center; border-radius: 50%; background: #E7F4EE; color: #0B5E3A; }
+.parrainage-accueil-liste li div { display: flex; min-width: 0; flex-direction: column; }
+.parrainage-accueil-liste li strong { overflow: hidden; color: #123D31; font-size: .86rem; text-overflow: ellipsis; white-space: nowrap; }
+.parrainage-accueil-liste li small { color: #60716B; font-size: .75rem; }
+.parrainage-accueil-etat { display: inline-flex; align-items: center; gap: .25rem; justify-content: flex-end; color: #60716B; font-size: .74rem; text-align: right; }
+.parrainage-accueil-etat.is-disponible { color: #0B6B42; font-weight: 750; }
+.parrainage-accueil-etat.is-attente { color: #8A4300; }
+.parrainage-accueil-etat.is-annule { color: #9B1C1C; }
+.parrainage-accueil-vide { margin: 0; padding: .65rem 0; color: #60716B; font-size: .82rem; }
+.student-dashboard-extra { width: min(100% - 2rem,72rem); margin: 1rem auto 0; }
+.student-dashboard-extra .parrainage-accueil { margin-bottom: 0; }
+@media (max-width:640px) { .parrainage-accueil { margin-inline: .75rem; padding: 1rem; } .parrainage-accueil-entete,.parrainage-accueil-resume { align-items: stretch; flex-direction: column; } .parrainage-accueil-lien { justify-content: center; } .parrainage-accueil-solde { white-space: normal; } .parrainage-accueil-etat { max-width: 9.5rem; font-size: .7rem; } }
