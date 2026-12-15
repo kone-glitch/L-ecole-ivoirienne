@@ -5,25 +5,31 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codeDuParrain, OPERATEURS, peutRecevoirArgent, soldeDuParrain } from "@/lib/parrainage";
 import CopierLien from "./CopierLien";
-import { convertirEnAbonnement, demanderRetrait, enregistrerCompteRetrait } from "./actions";
+import { convertirEnAbonnement, demanderRetrait, enregistrerCompteRetrait, rendreSoldeReserve } from "./actions";
 import "./parrainage.css";
 
 const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 const DUREES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
-const OFFRES: Record<string, string> = { standard: "Standard", premium: "Premium" };
+const OFFRES: Record<string, string> = { standard: "Standard", premium: "Premium", special: "LEI Spécial" };
 
-function gain(r: { commission_pct: number; commission_fixed_xof: number }, perso: number | null) {
+function gain(
+  r: { commission_pct: number; commission_fixed_xof: number; promo_pct: number | null; promo_debut: string | null; promo_fin: string | null },
+  perso: number | null,
+) {
   if (perso !== null) return `${perso} %`;
+  const jour = new Date().toISOString().slice(0, 10);
+  if (r.promo_debut && r.promo_fin && r.promo_debut <= jour && jour <= r.promo_fin) return `${Number(r.promo_pct)} %`;
   if (r.commission_fixed_xof > 0) return fcfa(r.commission_fixed_xof);
   return `${Number(r.commission_pct)} %`;
 }
 
 export default async function EspaceParrain({
-  role,
+  role: attendu,
   ok,
   erreur,
 }: {
-  role: "student" | "parent";
+  /** Absent : espace candidat, ouvert aux comptes élève et parent. */
+  role?: "student" | "parent";
   ok?: string;
   erreur?: string;
 }) {
@@ -36,12 +42,18 @@ export default async function EspaceParrain({
   const admin = createAdminClient();
   const { data: profil } = await admin
     .from("profiles")
-    .select("id, role, full_name, parent_id, phone")
+    .select("id, role, full_name, parent_id, phone, level_id")
     .eq("id", user.id)
     .maybeSingle();
-  if (profil?.role !== role) redirect(role === "student" ? "/parent" : "/eleve");
+  if (!profil || (profil.role !== "student" && profil.role !== "parent")) redirect("/connexion");
+  const role: "student" | "parent" = profil.role;
+  if (attendu && attendu !== role) redirect(attendu === "student" ? "/parent" : "/eleve");
+  const candidat = !attendu;
+  // Sans classe, un abonnement scolaire ne servirait à rien : le solde sert à LEI Spécial.
+  const conversionScolaire = !candidat || role === "parent" || Boolean(profil.level_id);
+  const champEspace = candidat ? <input type="hidden" name="espace" value="candidat" /> : null;
 
-  const { data: config } = await admin.from("referral_config").select("enabled, hold_days, min_payout_xof, withdrawal_fee_pct").eq("singleton", true).maybeSingle();
+  const { data: config } = await admin.from("referral_config").select("enabled, hold_days, min_payout_xof, max_payout_xof, withdrawal_fee_pct, retraits_ouverts").eq("singleton", true).maybeSingle();
   if (!config?.enabled) {
     return (
       <main className="parrain">
@@ -54,10 +66,10 @@ export default async function EspaceParrain({
   }
 
   const code = await codeDuParrain(profil.id, profil.full_name);
-  const [{ data: parrain }, { data: reglages }, solde, { count: invites }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }] =
+  const [{ data: parrain }, { data: reglages }, solde, { count: invites }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }, { data: reserves }] =
     await Promise.all([
       admin.from("referrers").select("custom_pct, payout_operator, payout_phone, payout_name, active").eq("user_id", profil.id).single(),
-      admin.from("referral_settings").select("tier, commission_pct, commission_fixed_xof, invitee_discount_pct").order("tier"),
+      admin.from("referral_settings").select("tier, commission_pct, commission_fixed_xof, invitee_discount_pct, promo_pct, promo_debut, promo_fin").eq("eligible", true).order("tier"),
       soldeDuParrain(profil.id),
       admin.from("profiles").select("id", { count: "exact", head: true }).eq("referred_by", profil.id),
       admin
@@ -78,7 +90,7 @@ export default async function EspaceParrain({
         .maybeSingle(),
       admin
         .from("referral_payouts")
-        .select("id, mode, amount_xof, created_at")
+        .select("id, mode, amount_xof, created_at, annule_le")
         .eq("referrer_id", profil.id)
         .order("created_at", { ascending: false })
         .limit(30),
@@ -89,12 +101,15 @@ export default async function EspaceParrain({
         .eq("status", "rejected")
         .order("created_at", { ascending: false })
         .limit(10),
+      admin.from("payments").select("id, credit_xof").eq("parent_id", profil.id).eq("status", "pending").gt("credit_xof", 0),
     ]);
   const compteComplet = Boolean(parrain?.payout_operator && parrain?.payout_phone && parrain?.payout_name);
 
   const site = process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app";
   const lienEleve = `${site}/inscription-eleve?ref=${code}`;
   const lienParent = `${site}/inscription?ref=${code}`;
+  const lienCandidat = `${site}/concours?ref=${code}`;
+  const enReserve = (reserves ?? []).reduce((t, r) => t + r.credit_xof, 0);
   const reduction = Math.max(0, ...(reglages ?? []).map((r) => Number(r.invitee_discount_pct)));
   const messageBase = "Je révise le BEPC et le BAC avec L’École Ivoirienne : un tuteur qui explique pas à pas, des cours et des annales.";
   const mentionReduction = reduction > 0
@@ -104,6 +119,7 @@ export default async function EspaceParrain({
   const messageParent = "Je te recommande L’École Ivoirienne pour accompagner les révisions de ton enfant." + mentionReduction;
   const argentPossible = peutRecevoirArgent(profil);
   const plansConvertibles = (plans ?? []).filter((p) => p.price_xof <= solde.solde);
+  const retirable = Math.min(Math.max(0, solde.solde), config.max_payout_xof ?? Infinity);
   const totalGagne = solde.attente + solde.disponible;
   type Mouvement = { cle: string; date: string; libelle: string; detail: string; montant: number; neutre?: boolean; barre?: boolean };
   const releve: Mouvement[] = [
@@ -125,8 +141,10 @@ export default async function EspaceParrain({
       cle: `v${v.id}`,
       date: v.created_at,
       libelle: v.mode === "credit" ? "Converti en abonnement" : "Retrait envoyé",
-      detail: v.mode === "credit" ? "Payé avec ton solde" : "Envoyé sur ton compte de retrait",
+      detail: v.annule_le ? "Annulé, montant rendu" : v.mode === "credit" ? "Payé avec ton solde" : "Envoyé sur ton compte de retrait",
       montant: -v.amount_xof,
+      neutre: Boolean(v.annule_le),
+      barre: Boolean(v.annule_le),
     })),
     ...(retraitEnCours
       ? [{ cle: "rq", date: new Date().toISOString(), libelle: "Retrait demandé", detail: "En cours de traitement, montant réservé", montant: -retraitEnCours.amount_xof }]
@@ -175,6 +193,12 @@ export default async function EspaceParrain({
             description="Il créera un compte parent pour suivre son enfant."
             message={messageParent}
           />
+          <CopierLien
+            lien={lienCandidat}
+            libelle="Inviter un candidat"
+            description="Il choisira son concours et créera son espace de préparation."
+            message={"Prépare ton concours avec L’École Ivoirienne." + mentionReduction}
+          />
         </div>
         <ul className="parrain-taux">
           {(reglages ?? []).map((r) => (
@@ -202,8 +226,15 @@ export default async function EspaceParrain({
         <div className="parrain-compte-solde">
           <span>Solde disponible</span>
           <strong>{fcfa(Math.max(0, solde.solde))}</strong>
-          {solde.reserve > 0 && <small>{fcfa(solde.reserve)} réservés pour ton retrait en cours</small>}
+          {retraitEnCours && <small>{fcfa(retraitEnCours.amount_xof)} réservés pour ton retrait en cours</small>}
+          {enReserve > 0 && <small>{fcfa(enReserve)} réservés pour un paiement en cours</small>}
         </div>
+        {enReserve > 0 && (
+          <form action={rendreSoldeReserve} className="parrain-form">
+            {champEspace}
+            <button className="parrain-bouton parrain-bouton-clair">Abandonner ce paiement et récupérer mon solde</button>
+          </form>
+        )}
         <div className="parrain-grille">
           <div className="parrain-chiffre"><span>Total gagné</span><strong>{fcfa(totalGagne)}</strong></div>
           <div className="parrain-chiffre"><span>En attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
@@ -214,7 +245,11 @@ export default async function EspaceParrain({
 
       <section className="parrain-carte">
         <h2><Wallet size={18} aria-hidden="true" /> Retirer en argent</h2>
-        {!argentPossible ? (
+        {!config.retraits_ouverts ? (
+          <p className="parrain-note">
+            Les retraits en argent ne sont pas ouverts pour le moment. Ton solde reste utilisable pour payer un abonnement.
+          </p>
+        ) : !argentPossible ? (
           <p className="parrain-note">
             Le retrait en argent est possible uniquement avec un compte parent rattaché. Tu peux convertir ton solde en
             abonnement ci-dessous.
@@ -222,6 +257,7 @@ export default async function EspaceParrain({
         ) : (
           <>
             <form action={enregistrerCompteRetrait} className="parrain-form">
+              {champEspace}
               <p className="parrain-sous-titre">Ton compte de retrait</p>
               <div className="parrain-ligne">
                 <label className="parrain-champ">
@@ -252,22 +288,23 @@ export default async function EspaceParrain({
               </p>
             ) : compteComplet ? (
               <form action={demanderRetrait} className="parrain-form">
+                {champEspace}
                 <p className="parrain-sous-titre">Demander un retrait</p>
                 <label className="parrain-champ">
-                  <span>Montant (minimum {fcfa(config.min_payout_xof)})</span>
+                  <span>Montant (minimum {fcfa(config.min_payout_xof)}{config.max_payout_xof ? `, maximum ${fcfa(config.max_payout_xof)}` : ""})</span>
                   <input
                     name="amount"
                     type="number"
                     inputMode="numeric"
                     min={config.min_payout_xof}
-                    max={Math.max(0, solde.solde)}
-                    defaultValue={Math.max(0, solde.solde)}
+                    max={retirable}
+                    defaultValue={retirable}
                     required
                   />
                 </label>
                 <p className="parrain-note">
-                  Frais de retrait : {Number(config.withdrawal_fee_pct)} %. Sur {fcfa(Math.max(0, solde.solde))}, tu reçois{" "}
-                  <strong>{fcfa(Math.max(0, solde.solde) - Math.ceil((Math.max(0, solde.solde) * Number(config.withdrawal_fee_pct)) / 100))}</strong>.
+                  Frais de retrait : {Number(config.withdrawal_fee_pct)} %. Sur {fcfa(retirable)}, tu reçois{" "}
+                  <strong>{fcfa(retirable - Math.ceil((retirable * Number(config.withdrawal_fee_pct)) / 100))}</strong>.
                 </p>
                 <button className="parrain-bouton" disabled={solde.solde < config.min_payout_xof}>
                   Demander le retrait
@@ -281,14 +318,20 @@ export default async function EspaceParrain({
       </section>
 
       <section className="parrain-carte">
-        <h2>Convertir en abonnement</h2>
-        {plansConvertibles.length === 0 ? (
+        <h2>Utiliser mes récompenses</h2>
+        {candidat || role === "student" ? (
+          <p className="parrain-note">
+            Ton solde peut payer ou compléter un abonnement ouvert à la vente. <Link href={candidat ? "/candidat/abonnements" : "/eleve/special"}>Voir mes abonnements</Link>
+          </p>
+        ) : null}
+        {!conversionScolaire ? null : plansConvertibles.length === 0 ? (
           <p className="parrain-note">
             Ton solde disponible ({fcfa(Math.max(0, solde.solde))}) ne couvre encore aucune offre.
             La moins chère coûte {fcfa(plans?.[0]?.price_xof ?? 0)}.
           </p>
         ) : (
           <form action={convertirEnAbonnement} className="parrain-form">
+            {champEspace}
             <label className="parrain-champ">
               <span>Offre</span>
               <select name="plan_id" required>
@@ -337,7 +380,7 @@ export default async function EspaceParrain({
         )}
         <p className="parrain-note">
           Les commissions sont calculées sur les paiements confirmés. Les inscriptions d’une même famille ne comptent pas.{" "}
-          <Link href={role === "student" ? "/eleve/offres" : "/parent/offres"}>Voir les offres</Link>
+          {conversionScolaire && <Link href={role === "student" ? "/eleve/offres" : "/parent/offres"}>Voir les offres</Link>}
         </p>
       </section>
     </main>

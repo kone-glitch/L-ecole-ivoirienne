@@ -24,7 +24,7 @@ export default async function Parrainage({
   const { ok, erreur } = await searchParams;
   const admin = createAdminClient();
 
-  const [{ data: config }, { data: taux }, { data: retraits }, { data: parrains }, { data: commissions }, { data: filleuls }] =
+  const [{ data: config }, { data: taux }, { data: retraits }, { data: parrains }, { data: commissions }, { data: filleuls }, { data: refus }] =
     await Promise.all([
       admin.from("referral_config").select("*").eq("singleton", true).maybeSingle(),
       admin.from("referral_settings").select("*").order("tier"),
@@ -36,10 +36,11 @@ export default async function Parrainage({
         .order("created_at", { ascending: false })
         .limit(40),
       admin.from("profiles").select("referred_by").not("referred_by", "is", null),
+      admin.from("referral_refus").select("payment_id, referrer_id, motif, cree_le").order("cree_le", { ascending: false }).limit(30),
     ]);
 
   const ids = Array.from(
-    new Set([...(parrains ?? []).map((p) => p.user_id), ...(retraits ?? []).map((r) => r.referrer_id)]),
+    new Set([...(parrains ?? []).map((p) => p.user_id), ...(retraits ?? []).map((r) => r.referrer_id), ...(refus ?? []).map((r) => r.referrer_id)]),
   );
   const { data: profils } = ids.length
     ? await admin.from("profiles").select("id, full_name, role").in("id", ids)
@@ -112,6 +113,22 @@ export default async function Parrainage({
               <span>Frais de retrait (%)</span>
               <input name="withdrawal_fee_pct" type="number" step="0.5" min={0} max={50} defaultValue={Number(config.withdrawal_fee_pct)} />
             </label>
+            <label className="admin-field">
+              <span>Retrait maximum (FCFA), vide = aucun</span>
+              <input name="max_payout_xof" type="number" min={0} defaultValue={config.max_payout_xof ?? ""} />
+            </label>
+            <label className="admin-field">
+              <span>Plafond par commission (FCFA), vide = aucun</span>
+              <input name="max_commission_xof" type="number" min={0} defaultValue={config.max_commission_xof ?? ""} />
+            </label>
+            <label className="couv-case">
+              <input type="checkbox" name="premier_paiement_seulement" defaultChecked={config.premier_paiement_seulement} />
+              <span><strong>Premier paiement seulement</strong><small>Une seule commission par personne invitée.</small></span>
+            </label>
+            <label className="couv-case">
+              <input type="checkbox" name="retraits_ouverts" defaultChecked={config.retraits_ouverts} />
+              <span><strong>Retraits en argent ouverts</strong><small>À cocher seulement après vérification des règles applicables en Côte d’Ivoire et du prestataire. Les envois restent manuels.</small></span>
+            </label>
             <button className="btn btn-primaire">Enregistrer</button>
           </form>
         </section>
@@ -123,7 +140,7 @@ export default async function Parrainage({
         {(taux ?? []).map((t) => (
           <form key={t.tier} action={enregistrerTauxOffre} className="parr-form">
             <input type="hidden" name="tier" value={t.tier} />
-            <strong className="parr-offre">{t.tier === "standard" ? "Standard" : "Premium"}</strong>
+            <strong className="parr-offre">{{ standard: "Standard", premium: "Premium", special: "LEI Spécial" }[t.tier as string]}</strong>
             <label className="admin-field">
               <span>Commission (%)</span>
               <input name="commission_pct" type="number" step="0.5" min={0} max={90} defaultValue={Number(t.commission_pct)} />
@@ -132,9 +149,18 @@ export default async function Parrainage({
               <span>ou commission fixe (FCFA)</span>
               <input name="commission_fixed_xof" type="number" min={0} defaultValue={t.commission_fixed_xof} />
             </label>
-            <label className="admin-field">
-              <span>Réduction invité (%)</span>
-              <input name="invitee_discount_pct" type="number" step="0.5" min={0} max={50} defaultValue={Number(t.invitee_discount_pct)} />
+            {t.tier !== "special" && (
+              <label className="admin-field">
+                <span>Réduction invité (%)</span>
+                <input name="invitee_discount_pct" type="number" step="0.5" min={0} max={50} defaultValue={Number(t.invitee_discount_pct)} />
+              </label>
+            )}
+            <label className="admin-field"><span>Promotion (%), vide = aucune</span><input name="promo_pct" type="number" step="0.5" min={0} max={90} defaultValue={t.promo_pct ?? ""} /></label>
+            <label className="admin-field"><span>Du</span><input name="promo_debut" type="date" defaultValue={t.promo_debut ?? ""} /></label>
+            <label className="admin-field"><span>Au</span><input name="promo_fin" type="date" defaultValue={t.promo_fin ?? ""} /></label>
+            <label className="couv-case">
+              <input type="checkbox" name="eligible" defaultChecked={t.eligible} />
+              <span><strong>Offre éligible</strong><small>Décochée : aucune commission sur cette offre.</small></span>
             </label>
             <button className="btn btn-primaire">Enregistrer</button>
           </form>
@@ -239,6 +265,13 @@ export default async function Parrainage({
               );
             })}
           </ul>
+        )}
+      </section>
+
+      <section className="tdb-panneau">
+        <h3>Commissions refusées</h3>
+        {(refus ?? []).length === 0 ? <p className="tdb-vide">Aucune tentative refusée.</p> : (
+          <ul>{(refus ?? []).map((r) => <li key={r.payment_id}>{quand(r.cree_le)} · {nom(r.referrer_id)} · paiement d’un membre de sa famille</li>)}</ul>
         )}
       </section>
 

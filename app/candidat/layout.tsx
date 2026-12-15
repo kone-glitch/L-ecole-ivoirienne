@@ -4,6 +4,8 @@ import "../concours/concours.css";
 
 const LIENS = [
   { href: "/candidat", nom: "Mon concours" },
+  { href: "/candidat/abonnements", nom: "Mes abonnements" },
+  { href: "/candidat/parrainage", nom: "Inviter et gagner" },
   { href: "/concours", nom: "Tous les concours" },
 ];
 

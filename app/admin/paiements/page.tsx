@@ -66,6 +66,7 @@ export default async function Paiements({
     : { data: [] as { id: string; full_name: string | null }[] };
   const nom = (id: string | null) => (id ? profils?.find((p) => p.id === id)?.full_name || "Compte sans nom" : null);
   const offre = (id: number | null) => {
+    if (id === null) return "LEI Spécial";
     const p = plans?.find((x) => x.id === id);
     return p ? `${OFFRES[p.tier] ?? p.tier} · ${DUREES[p.period] ?? p.period}` : "—";
   };

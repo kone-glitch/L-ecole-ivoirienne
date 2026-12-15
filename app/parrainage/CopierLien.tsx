@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, MessageCircle } from "lucide-react";
+import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
 
 export default function CopierLien({
   lien,
@@ -45,6 +45,10 @@ export default function CopierLien({
         <a className="parrain-whatsapp" href={lienWhatsApp} target="_blank" rel="noopener noreferrer">
           <MessageCircle size={17} aria-hidden="true" />
           Envoyer sur WhatsApp
+        </a>
+        <a className="parrain-copier-bouton" href={"https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(lien)} target="_blank" rel="noopener noreferrer">
+          <Share2 size={17} aria-hidden="true" />
+          Partager sur Facebook
         </a>
       </div>
       <p className="parrain-retour-copie" role="status" aria-live="polite">{etat}</p>

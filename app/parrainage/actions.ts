@@ -5,9 +5,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliserTelephone } from "@/lib/telephone";
+import { libererPaiementEnAttente } from "@/lib/paiement-saspay";
 import { codeDuParrain, OPERATEURS, peutRecevoirArgent } from "@/lib/parrainage";
 
-async function compte() {
+async function compte(formData: FormData) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -19,14 +20,15 @@ async function compte() {
     .eq("id", user.id)
     .maybeSingle();
   if (!profil || (profil.role !== "student" && profil.role !== "parent")) redirect("/connexion");
-  const base = profil.role === "student" ? "/eleve/parrainage" : "/parent/parrainage";
+  const base = formData.get("espace") === "candidat" ? "/candidat/parrainage"
+    : profil.role === "student" ? "/eleve/parrainage" : "/parent/parrainage";
   const retour = (cle: "ok" | "erreur", message: string): never =>
     redirect(`${base}?${cle}=${encodeURIComponent(message)}`);
   return { profil, base, retour };
 }
 
 export async function enregistrerCompteRetrait(formData: FormData) {
-  const { profil, base, retour } = await compte();
+  const { profil, base, retour } = await compte(formData);
   if (!peutRecevoirArgent(profil)) {
     retour("erreur", "Le retrait en argent demande un compte parent rattaché. Tu peux convertir ton solde en abonnement.");
   }
@@ -48,7 +50,7 @@ export async function enregistrerCompteRetrait(formData: FormData) {
 }
 
 export async function demanderRetrait(formData: FormData) {
-  const { profil, base, retour } = await compte();
+  const { profil, base, retour } = await compte(formData);
   if (!peutRecevoirArgent(profil)) retour("erreur", "Le retrait en argent demande un compte parent rattaché.");
   const montant = Math.floor(Number(String(formData.get("amount") ?? "").replace(/\s/g, "")));
   if (!Number.isSafeInteger(montant) || montant <= 0) retour("erreur", "Indique le montant à retirer.");
@@ -67,14 +69,36 @@ export async function demanderRetrait(formData: FormData) {
     ALREADY_OPEN: "Tu as déjà une demande de retrait en cours de traitement.",
     INSUFFICIENT_BALANCE: "Ton solde disponible ne suffit pas.",
     REFERRER_NOT_FOUND: "Ton parrainage est suspendu.",
+    CLOSED: "Les retraits en argent ne sont pas ouverts pour le moment.",
+    GUARDIAN_REQUIRED: "Le retrait en argent demande un compte parent rattaché.",
+    ABOVE_MAXIMUM: "Ce montant dépasse le maximum de retrait.",
   };
   if (data !== "ok") retour("erreur", messages[String(data)] ?? "La demande n’a pas abouti.");
   revalidatePath(base);
   retour("ok", "Demande de retrait envoyée. L’École Ivoirienne t’enverra l’argent sur ton compte.");
 }
 
+// Abandonne le paiement commencé : s'il a en fait été réglé, l'abonnement est activé à la place.
+export async function rendreSoldeReserve(formData: FormData) {
+  const { profil, base, retour } = await compte(formData);
+  const { data } = await createAdminClient()
+    .from("payments").select("id").eq("parent_id", profil.id).eq("status", "pending").gt("credit_xof", 0);
+  let attente = false;
+  for (const { id } of data ?? []) {
+    try {
+      if ((await libererPaiementEnAttente(id)) === "pending") attente = true;
+    } catch (cause) {
+      console.error("[parrainage] Libération impossible", cause instanceof Error ? cause.message : "ERREUR");
+      attente = true;
+    }
+  }
+  revalidatePath(base);
+  if (attente) retour("erreur", "Ce paiement est encore en vérification. Réessaie dans quelques minutes.");
+  retour("ok", "C’est fait. Ton solde est à jour.");
+}
+
 export async function convertirEnAbonnement(formData: FormData) {
-  const { profil, base, retour } = await compte();
+  const { profil, base, retour } = await compte(formData);
   const planId = Number(formData.get("plan_id"));
   if (!Number.isInteger(planId) || planId <= 0) retour("erreur", "Choisis une offre.");
 

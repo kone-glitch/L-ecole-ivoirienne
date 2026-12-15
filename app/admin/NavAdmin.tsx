@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Quote,
   School,
+  Sparkles,
   Trophy,
   ScrollText,
   Shield,
@@ -53,6 +54,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
       { href: "/admin/paiements", nom: "Paiements", icone: Wallet, principal: true },
       { href: "/admin/offres", nom: "Offres et prix", icone: CreditCard, principal: true },
       { href: "/admin/parrainage", nom: "Parrainage", icone: Gift, principal: true },
+      { href: "/admin/special", nom: "LEI Spécial", icone: Sparkles, principal: true },
     ],
   },
   {

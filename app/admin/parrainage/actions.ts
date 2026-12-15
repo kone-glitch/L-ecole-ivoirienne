@@ -23,6 +23,7 @@ function fini(chemin = "/admin/parrainage") {
   revalidatePath(chemin);
   revalidatePath("/eleve/parrainage");
   revalidatePath("/parent/parrainage");
+  revalidatePath("/candidat/parrainage");
 }
 
 export async function enregistrerReglagesGeneraux(formData: FormData) {
@@ -32,8 +33,13 @@ export async function enregistrerReglagesGeneraux(formData: FormData) {
     hold_days: Math.round(nombre(formData, "hold_days", 0, 60, "Délai d’attente (jours)")),
     min_payout_xof: Math.round(nombre(formData, "min_payout_xof", 0, 1_000_000, "Retrait minimum")),
     withdrawal_fee_pct: nombre(formData, "withdrawal_fee_pct", 0, 50, "Frais de retrait (%)"),
+    max_payout_xof: Math.round(nombre(formData, "max_payout_xof", 0, 1_000_000, "Retrait maximum")) || null,
+    max_commission_xof: Math.round(nombre(formData, "max_commission_xof", 0, 1_000_000, "Plafond par commission")) || null,
+    premier_paiement_seulement: formData.get("premier_paiement_seulement") === "on",
+    retraits_ouverts: formData.get("retraits_ouverts") === "on",
     updated_at: new Date().toISOString(),
   };
+  if (valeurs.max_payout_xof && valeurs.max_payout_xof < valeurs.min_payout_xof) retour("Le retrait maximum doit dépasser le minimum.");
   const { error } = await createAdminClient().from("referral_config").update(valeurs).eq("singleton", true);
   if (error) retour("Réglages non enregistrés.");
   await logAdminAction({ actorId: acces.userId, action: "referral.config.updated", resourceType: "referral_config", details: valeurs });
@@ -44,18 +50,26 @@ export async function enregistrerReglagesGeneraux(formData: FormData) {
 export async function enregistrerTauxOffre(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const tier = String(formData.get("tier") ?? "");
-  if (tier !== "standard" && tier !== "premium") retour("Offre invalide.");
+  if (tier !== "standard" && tier !== "premium" && tier !== "special") retour("Offre invalide.");
+  const date = (cle: string) => String(formData.get(cle) ?? "") || null;
+  const promo = String(formData.get("promo_pct") ?? "").trim() !== "";
+  if (promo && (!date("promo_debut") || !date("promo_fin") || date("promo_fin")! < date("promo_debut")!))
+    retour("Promotion : indiquez le taux, la date de début et la date de fin.");
   const valeurs = {
     commission_pct: nombre(formData, "commission_pct", 0, 90, "Commission (%)"),
     commission_fixed_xof: Math.round(nombre(formData, "commission_fixed_xof", 0, 1_000_000, "Commission fixe")),
     invitee_discount_pct: nombre(formData, "invitee_discount_pct", 0, 50, "Réduction invité (%)"),
+    eligible: formData.get("eligible") === "on",
+    promo_pct: promo ? nombre(formData, "promo_pct", 0, 90, "Promotion (%)") : null,
+    promo_debut: promo ? date("promo_debut") : null,
+    promo_fin: promo ? date("promo_fin") : null,
     updated_at: new Date().toISOString(),
   };
   const { error } = await createAdminClient().from("referral_settings").update(valeurs).eq("tier", tier);
   if (error) retour("Taux non enregistrés.");
   await logAdminAction({ actorId: acces.userId, action: "referral.rates.updated", resourceType: "referral_settings", resourceId: tier, details: valeurs });
   fini();
-  retour(`Taux ${tier === "standard" ? "Standard" : "Premium"} enregistrés.`, true);
+  retour(`Taux ${{ standard: "Standard", premium: "Premium", special: "LEI Spécial" }[tier]} enregistrés.`, true);
 }
 
 export async function modifierParrain(formData: FormData) {
@@ -97,7 +111,9 @@ export async function traiterRetrait(formData: FormData) {
     p_paid: paye,
     p_note: note,
   });
-  if (error || data !== "ok") retour(data === "ALREADY_PROCESSED" ? "Ce retrait a déjà été traité." : "Retrait non traité.");
+  if (error || data !== "ok") retour(data === "ALREADY_PROCESSED" ? "Ce retrait a déjà été traité."
+    : data === "PROOF_REQUIRED" ? "Indiquez la référence de l’envoi avant de valider."
+    : data === "FORBIDDEN" ? "Vous ne pouvez pas valider votre propre retrait." : "Retrait non traité.");
   await logAdminAction({
     actorId: acces.userId,
     action: paye ? "referral.withdrawal.paid" : "referral.withdrawal.rejected",

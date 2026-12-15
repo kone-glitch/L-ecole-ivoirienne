@@ -13,7 +13,7 @@ import {
   NOMS_PERIODES,
 } from "@/lib/abonnements-affichage";
 import PaymentChooser from "./PaymentChooser";
-import { prixPourPayeur } from "@/lib/parrainage";
+import { prixPourPayeur, soldeDuParrain } from "@/lib/parrainage";
 
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 
@@ -86,6 +86,7 @@ export default async function Page({
   // Même calcul que lors du paiement : le montant affiché est celui facturé
   const { prix: montant, reductionPct } = await prixPourPayeur(offre.price_xof, offre.tier, user.id, studentId);
 
+  const { solde } = await soldeDuParrain(user.id);
   const configure = saspayEstConfigure();
   let moyens: string[] = [];
   if (configure) {
@@ -128,7 +129,8 @@ export default async function Page({
         studentId={studentId}
         moyens={moyens}
         configure={configure}
-        montant={prix(montant)}
+        montant={montant}
+        solde={solde}
       />
 
       <p className="mt-4 text-xs text-slate-700">

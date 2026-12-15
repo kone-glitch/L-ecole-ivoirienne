@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Actualiser from "./Actualiser";
 import { reconcilierPaiementSasPay } from "@/lib/paiement-saspay";
 
@@ -20,7 +21,7 @@ export default async function Page({
   let retour = moi?.role === "student" ? "/eleve/offres" : "/parent/offres";
   const { data: paiementLu } = await supabase
     .from("payments")
-    .select("id, status, provider, student_id")
+    .select("id, status, provider, student_id, special")
     .eq("id", p ?? "")
     .eq("parent_id", user.id)
     .in("provider", ["saspay", "saspay_sandbox", "jeko"])
@@ -45,6 +46,10 @@ export default async function Page({
     );
   }
 
+  if (paiement.special) {
+    const { data: commande } = await createAdminClient().from("special_commandes").select("parcours").eq("payment_id", paiement.id).maybeSingle();
+    retour = commande?.parcours === "concours" ? "/candidat/abonnements" : "/eleve/special";
+  }
   let nomBeneficiaire = "";
   if (moi?.role === "parent" && paiement.student_id) {
     const { data: enfant } = await supabase
