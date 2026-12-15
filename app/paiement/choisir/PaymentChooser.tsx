@@ -59,7 +59,7 @@ export default function PaymentChooser({
       ) : null}
 
       <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
-        Tu choisiras ton opérateur sur la page de paiement sécurisée. Des frais de réseau peuvent s’ajouter : vérifie le montant total avant de confirmer.
+        Tu choisiras ton opérateur sur la page de paiement sécurisée. Vérifie le montant affiché avant de confirmer.
       </p>
 
       <button

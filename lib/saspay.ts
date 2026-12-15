@@ -289,6 +289,9 @@ export async function creerSessionSasPay(p: {
       customer_name: p.customerName.trim().slice(0, 120),
       return_url: retour,
       metadata: { payment_id: p.paymentId },
+      // Les frais de réseau sont à la charge de l'école, pas du client (décision du 15/12/2026).
+      // SasPay n'applique ce choix que si le compte autorise la surcharge ; sinon le réglage du compte prime.
+      fee_charge_mode: "DEDUCTED",
     }),
   });
   if (!uuid(session.id)) throw new Error("SASPAY_SESSION_INVALIDE");
