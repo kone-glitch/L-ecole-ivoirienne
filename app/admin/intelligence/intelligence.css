@@ -82,3 +82,12 @@
 .lei-leader .lei-etat { border-color: rgb(255 255 255 / 35%); }
 .lei-x9 :is(select, textarea),
 .lei-leader :is(select, textarea) { background: #fff; color: #14201b; }
+
+.lei-lecons {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.8rem;
+  padding-left: 1.4rem;
+  list-style: decimal;
+  font-size: 0.9rem;
+}

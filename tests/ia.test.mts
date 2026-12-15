@@ -57,10 +57,11 @@ beforeEach(async () => {
   await db.exec(`
     create table public.levels (id int primary key, name text not null);
     create table public.subjects (id int primary key, name text not null);
-    create table public.level_subjects (level_id int, subject_id int, coefficient numeric default 1);
+    create table public.level_subjects (level_id int, subject_id int, coefficient numeric not null, primary key (level_id, subject_id));
     create table public.chapters (id serial primary key, level_id int not null, subject_id int not null, position int not null, title text not null);
   `);
   await db.exec(SQL_PERIMETRE);
+  await db.exec(readFileSync(new URL("../supabase/migrations/20270104_lei_import_programmes.sql", import.meta.url), "utf8"));
 });
 
 const accord = async (parent: string, donner: boolean, version = 1) =>
@@ -523,17 +524,99 @@ test("périmètre : aucun tuteur ne répond en dehors de ce chemin", async () =>
 });
 
 test("périmètre : programme protégé en base", async () => {
-  await db.exec("insert into levels values (5, 'Troisième'); insert into subjects values (1, 'Mathématiques'); insert into level_subjects values (5, 1)");
+  await db.exec("insert into levels values (5, 'Troisième'); insert into subjects values (1, 'Mathématiques'); insert into level_subjects values (5, 1, 1)");
   await assert.rejects(db.exec("insert into chapters (level_id, subject_id, position, title, validated_at) values (5, 1, 1, 'Sans source', now())"), /validated_source/);
   await db.exec("insert into chapters (level_id, subject_id, position, title, validated_at, source_url) values (5, 1, 1, 'Leçon', now(), 'https://exemple.test/p.pdf')");
   assert.deepEqual((await lire("select ai_scope_summary() s"))[0].s.classes, [{ nom: "Troisième", lecons: 1 }]);
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`set role ${role}`);
     await assert.rejects(db.exec("update chapters set title = 'x'"), /permission denied/);
-    await assert.rejects(db.exec("insert into level_subjects values (5, 9)"), /permission denied/);
+    await assert.rejects(db.exec("insert into level_subjects values (5, 9, 1)"), /permission denied/);
     await assert.rejects(db.query("select * from ai_scope_refusals"), /permission denied/);
     await assert.rejects(db.query("select ai_scope_summary()"), /permission denied/);
     await assert.rejects(db.query("select ai_block_answer(null)"), /permission denied/);
+    await db.exec("reset role");
+  }
+});
+
+// --- Import des programmes depuis Clair --------------------------------------------------------
+// @ts-ignore extension requise par Node
+const { lireProgrammes, telechargerProgrammes } = await import("../lib/ia/programme-clair.ts");
+
+const NIVEAUX = [{ id: 5, code: "3EME" }, { id: 4, code: "4EME" }];
+const MATIERES = [{ id: 1, slug: "maths" }, { id: 2, slug: "francais" }];
+const lecon = (plus = {}) => ({
+  classe: "3EME", matiere: "maths", lecon: "Leçon fictive A", mots_cles: ["mot fictif"], source: "https://exemple.test/p.pdf", ...plus,
+});
+const lu = (...l: unknown[]) => lireProgrammes(JSON.stringify(l), NIVEAUX, MATIERES);
+
+test("import : fichier correct lu dans l'ordre", () => {
+  const r = lu(lecon(), lecon({ lecon: "Leçon fictive B", mots_cles: undefined }), lecon({ matiere: "Francais" }));
+  assert.ok(r.ok);
+  assert.deepEqual(r.lecons.map((l) => [l.level_id, l.subject_id, l.position]), [[5, 1, 1], [5, 1, 2], [5, 2, 1]]);
+});
+
+test("import : une seule erreur refuse tout le fichier", () => {
+  for (const faux of [
+    { classe: "9EME" }, { matiere: "magie" }, { lecon: "" }, { lecon: "x".repeat(201) }, { source: undefined },
+    { source: "javascript:alert(1)" }, { source: "http://exemple.test" }, { mots_cles: "texte" }, { mots_cles: [3] },
+    { lecon: "LEÇON fictive a" },
+  ]) assert.equal(lu(lecon(), lecon({ lecon: "Autre", ...faux })).ok, false, JSON.stringify(faux));
+  for (const t of ["", "{}", "[]", "[null]", "<html>"]) assert.equal(lireProgrammes(t, NIVEAUX, MATIERES).ok, false, t);
+});
+
+test("import : fichier absent, trop gros ou site injoignable", async () => {
+  const avec = (r: () => Response) => telechargerProgrammes((async () => r()) as any);
+  assert.match(((await avec(() => new Response("", { status: 404 }))) as any).erreur, /pas encore publié/);
+  assert.equal((await avec(() => new Response("x".repeat(2_000_001)))).ok, false);
+  assert.equal((await avec(() => { throw new Error("coupure"); })).ok, false);
+  assert.deepEqual(await avec(() => new Response("[]")), { ok: true, texte: "[]" });
+});
+
+test("import : sans effet avant validation, puis mise à jour et retrait contrôlés", async () => {
+  await db.exec("insert into levels values (5, 'Troisième'); insert into subjects values (1, 'Mathématiques'), (2, 'Français')");
+  await db.exec("set role service_role");
+  const importer = async (...l: unknown[]) => {
+    const r = lu(...l);
+    assert.ok(r.ok);
+    return (await lire("select ai_programme_import($1::jsonb) n", [JSON.stringify(r.lecons)]))[0].n;
+  };
+  const etat = async () => (await lire("select ai_programme_state() s"))[0].s;
+  const valider = async (empreinte: string) =>
+    (await lire("select ai_programme_validate(5, 1, $1, $2) r", [empreinte, ELEVE]))[0].r;
+  const actives = async () => (await lire("select ai_scope_summary() s"))[0].s.classes;
+
+  assert.equal(await importer(lecon(), lecon({ lecon: "Leçon fictive B" }), lecon({ matiere: "francais" })), 3);
+  assert.deepEqual(await actives(), []);
+  const [maths] = await etat();
+  assert.deepEqual([maths.classe, maths.matiere, maths.valides, maths.proposees], ["Troisième", "Mathématiques", 0, 2]);
+  assert.equal(await valider("autre"), "changee");
+  assert.equal(await valider(maths.empreinte), "ok");
+  assert.deepEqual(await actives(), [{ nom: "Troisième", lecons: 2 }]);
+  assert.deepEqual((await etat())[0].lecons.map((l: any) => l.statut), ["identique", "identique"]);
+
+  // Clair change : le programme validé reste tel quel jusqu'à la nouvelle validation.
+  await importer(lecon({ mots_cles: ["nouveau mot"] }), lecon({ lecon: "Leçon fictive C" }));
+  assert.equal(await valider(maths.empreinte), "changee");
+  const apres = (await etat())[0];
+  assert.deepEqual(apres.lecons.map((l: any) => [l.titre.at(-1), l.statut]).sort(),
+    [["A", "modifiee"], ["B", "retiree"], ["C", "nouvelle"]]);
+  await db.exec("reset role");
+  const mots = async () => (await lire("select keywords k from chapters where title = 'Leçon fictive A'"))[0].k;
+  assert.deepEqual(await mots(), ["mot fictif"]);
+  assert.equal(await valider(apres.empreinte), "ok");
+  assert.deepEqual(await mots(), ["nouveau mot"]);
+  assert.equal((await lire("select count(*)::int n from chapters"))[0].n, 3); // la leçon retirée est conservée
+  assert.deepEqual(await actives(), [{ nom: "Troisième", lecons: 2 }]);
+
+  assert.equal((await lire("select ai_programme_suspend(5, 1) n"))[0].n, 2);
+  assert.deepEqual(await actives(), []);
+  await assert.rejects(db.query("select ai_programme_import('[]')"), /vide/);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    for (const q of ["ai_programme_import('[]')", "ai_programme_state()", "ai_programme_validate(5,1,'',null)", "ai_programme_suspend(5,1)"])
+      await assert.rejects(db.query(`select ${q}`), /permission denied/, q);
+    await assert.rejects(db.query("select * from ai_programme_proposals"), /permission denied/);
     await db.exec("reset role");
   }
 });

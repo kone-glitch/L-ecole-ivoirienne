@@ -77,6 +77,10 @@ le routeur refuse (`perimetre_requis`) tout agent destiné aux élèves appelé 
 - Le tuteur en ligne (`lib/gemini.ts`) n'applique pas encore cette règle.
 - Parcours de concours et enseignement supérieur : aucun programme enregistré, donc aucune réponse.
 
+Import : le propriétaire publie les programmes sur Clair, dans `programmes.json` (liste de `classe`, `matiere`, `lecon`,
+`mots_cles`, `source`). `/admin/intelligence/programmes` lit ce fichier, montre les différences et valide par classe et
+matière. Une erreur dans le fichier refuse tout l'import. Une nouvelle lecture ne change jamais un programme validé.
+
 Source officielle repérée : programmes éducatifs de la DPFC, par classe et série (https://dpfc-ci.net).
 
 ## Accès selon l'abonnement
@@ -121,7 +125,7 @@ Fonctionnement si le réglage est activé :
 
 ## Mise en service (avec l'accord du propriétaire)
 
-1. Appliquer `20270101_lei_intelligence_fondation.sql`, puis `20270103_lei_perimetre_pedagogique.sql`.
+1. Appliquer `20270101_lei_intelligence_fondation.sql`, `20270103_lei_perimetre_pedagogique.sql`, puis `20270104_lei_import_programmes.sql`.
 2. Ajouter `OPENROUTER_API_KEY` sur le serveur, avec un plafond de 2,25 $ sur la clé.
 3. Construire et tester un agent, puis passer `ready` à vrai dans une migration.
 

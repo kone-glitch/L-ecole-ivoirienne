@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AlertTriangle, CalendarDays, CircleDollarSign, KeyRound, Power, Wallet } from "lucide-react";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -332,6 +333,9 @@ export default async function Page({
               classe dont le programme n’est pas validé.
             </p>
           )}
+          <Link href="/admin/intelligence/programmes" className="self-start font-semibold underline">
+            Gérer les programmes
+          </Link>
         </div>
         <div className="tdb-panneau">
           <h3>Questions refusées sur 7 jours</h3>
