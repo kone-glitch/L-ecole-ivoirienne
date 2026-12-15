@@ -29,4 +29,4 @@ $$;
 
 create unique index if not exists profiles_student_username_unique
   on public.profiles (username)
-  where role::text = 'student' and username is not null;
+  where role = 'student' and username is not null;
