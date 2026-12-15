@@ -81,6 +81,35 @@ function extraireParts(article: string, tier: Tier): PartieCours[] {
   return parts;
 }
 
+// Nom lisible et mots associés à chaque matière : la matière n'apparaît que dans l'en-tête
+// de la fiche, que la recherche ne lisait pas (une question « cours de français » ne trouvait rien).
+const MATIERES: Record<string, { nom: string; mots: string }> = {
+  francais: { nom: "Français", mots: "français francais langue grammaire conjugaison orthographe lecture rédaction dissertation résumé commentaire argumentatif" },
+  maths: { nom: "Mathématiques", mots: "mathématiques mathematiques maths math algèbre géométrie" },
+  physique: { nom: "Physique-Chimie", mots: "physique chimie physique-chimie pc" },
+  svt: { nom: "SVT", mots: "svt sciences vie terre biologie géologie" },
+  histoire: { nom: "Histoire", mots: "histoire" },
+  geographie: { nom: "Géographie", mots: "géographie geographie géo" },
+  anglais: { nom: "Anglais", mots: "anglais english" },
+  allemand: { nom: "Allemand", mots: "allemand" },
+  espagnol: { nom: "Espagnol", mots: "espagnol" },
+  philosophie: { nom: "Philosophie", mots: "philosophie philo" },
+  edhc: { nom: "EDHC", mots: "edhc civique citoyenneté" },
+  tice: { nom: "TICE", mots: "tice informatique" },
+  technique: { nom: "Enseignement technique", mots: "technique technologie" },
+  arts: { nom: "Arts", mots: "arts dessin" },
+  musique: { nom: "Musique", mots: "musique" },
+  eps: { nom: "EPS", mots: "eps sport" },
+};
+
+function matieresFiche(attrs: string) {
+  const codes = attribut(attrs, "data-subject").toLowerCase().split(/\s+/).filter((code) => Object.hasOwn(MATIERES, code));
+  return {
+    nom: codes.map((code) => MATIERES[code].nom).join(", "),
+    mots: codes.map((code) => `${MATIERES[code].nom} ${MATIERES[code].mots}`).join(" "),
+  };
+}
+
 function serieEleve(nomNiveau: string): { classe: "3e" | "terminale"; serie: string | null } | null {
   const nom = normaliser(nomNiveau);
   if (/troisieme|\b3e\b|\b3eme\b/.test(nom)) return { classe: "3e", serie: null };
@@ -162,7 +191,9 @@ function extraireConnaissances(
     if (cible.serie && !series.includes("all") && !series.includes(cible.serie)) continue;
 
     const body = match[2];
-    const title = texteHtml(body.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "Ressource de cours");
+    const matiere = matieresFiche(attrs);
+    const titreFiche = texteHtml(body.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "Ressource de cours");
+    const title = matiere.nom ? `${matiere.nom} — ${titreFiche}` : titreFiche;
     const topic = texteHtml(body.match(/<p\b[^>]*class="[^"]*card-topic[^"]*"[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? "");
     const summary = texteHtml(body.match(/<p\b[^>]*class="[^"]*card-summary[^"]*"[^>]*>([\s\S]*?)<\/p>/i)?.[1] ?? "");
     const parts = extraireParts(body, tier);
@@ -189,12 +220,14 @@ function extraireConnaissances(
       title,
       topic,
       excerpt: extrait,
-      score: scoreTexte(title, mots, 7) + scoreTexte(topic, mots, 4)
+      score: scoreTexte(matiere.mots, mots, 10) + scoreTexte(title, mots, 7) + scoreTexte(topic, mots, 4)
         + scoreTexte(summary, mots, 3) + scoreTexte(cours, mots, 1),
     });
   }
 
-  return ressources.sort((a, b) => b.score - a.score).slice(0, 2)
+  // Une fiche sans aucun lien avec la question n'est pas envoyée : sinon le tuteur recevait
+  // des fiches d'une autre matière et en déduisait que la matière demandée n'existait pas.
+  return ressources.filter((r) => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 2)
     .map(({ title, excerpt }) => ({ title, excerpt }));
 }
 
