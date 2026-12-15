@@ -205,7 +205,9 @@ export async function poserQuestion(formData: FormData) {
   }
 
   const sources = Array.from(new Set(passages.map((p) => p.title)));
-  await supabase.from("messages").insert({
+  // La réponse du tuteur est écrite par le serveur : un élève ne peut pas en fabriquer.
+  // La conversation appartient bien à l'élève (sa question vient d'y être enregistrée sous RLS).
+  await admin.from("messages").insert({
     conversation_id: conversationId,
     role: "assistant",
     content: sources.length ? `${reponse}\n\nSources : ${sources.join(", ")}` : reponse,
