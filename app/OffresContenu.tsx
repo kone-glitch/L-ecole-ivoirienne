@@ -26,7 +26,6 @@ type Limites = {
 function decrire(l: Limites, role: "parent" | "eleve"): string[] {
   const lignes = [
     `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
-    l.tier === "gratuit" ? "1 quiz par jour" : l.quizzes_per_day == null ? "Quiz illimités" : `${l.quizzes_per_day} quiz par jour`,
   ];
   if (role === "parent") {
     lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);
@@ -34,8 +33,7 @@ function decrire(l: Limites, role: "parent" | "eleve"): string[] {
   lignes.push(
     l.can_download ? "Téléchargement des cours et des réponses du tuteur" : "Pas de téléchargement"
   );
-  if (role === "parent")
-    lignes.push(l.full_dashboard ? "Suivi complet pour le parent" : "Suivi simple pour le parent");
+  if (role === "parent") lignes.push("Espace parent pour suivre l’enfant");
   if (l.detailed_ai) lignes.push("Explications détaillées de l'IA");
   return lignes;
 }

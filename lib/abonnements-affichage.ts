@@ -32,13 +32,10 @@ export function avantagesOffre(limites?: LimitesOffre | null): string[] {
 
   return [
     `${limites.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(limites.ai_questions_per_day)} messages question + réponse)`,
-    limites.tier === "gratuit"
-      ? "1 quiz par jour"
-      : limites.quizzes_per_day == null
-      ? "Quiz illimités"
-      : `${limites.quizzes_per_day} quiz par jour`,
+    // N'afficher que des avantages réellement disponibles : les quiz ne sont pas encore
+    // proposés et l'espace parent est le même pour toutes les offres.
     limites.can_download ? "Cours et réponses à télécharger" : "Lecture en ligne",
-    limites.full_dashboard ? "Suivi complet pour les parents" : "Suivi simple pour les parents",
+    "Espace parent pour suivre l’élève",
     `Jusqu’à ${limites.max_children} enfant${limites.max_children === 1 ? "" : "s"} pour un compte parent`,
     ...(limites.detailed_ai ? ["Explications détaillées du tuteur IA"] : []),
   ];
