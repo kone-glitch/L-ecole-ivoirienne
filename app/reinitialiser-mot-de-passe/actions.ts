@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { sessionDeRecuperation } from "@/lib/session-recente";
 
 function versErreur(code: string, planId: number | null): never {
   const queryPlan = planId ? `&plan=${planId}` : "";
@@ -14,7 +15,7 @@ export async function definirNouveauMotDePasse(formData: FormData) {
   const motDePasse = String(formData.get("password") ?? "");
   const confirmation = String(formData.get("confirmation") ?? "");
 
-  if (motDePasse.length < 8) versErreur("longueur", planId);
+  if (motDePasse.length < 8 || motDePasse.length > 72) versErreur("longueur", planId);
   if (motDePasse !== confirmation) versErreur("confirmation", planId);
 
   const supabase = await createClient();
@@ -22,6 +23,13 @@ export async function definirNouveauMotDePasse(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect(`/mot-de-passe-oublie?erreur=lien${planId ? `&plan=${planId}` : ""}`);
+
+  // Réservé aux personnes passées par un lien ou un code de récupération. Une simple session ouverte
+  // ne suffit pas : le changement se fait alors dans les paramètres, avec le mot de passe actuel.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!sessionDeRecuperation(session?.access_token)) {
+    redirect(`/mot-de-passe-oublie?erreur=lien${planId ? `&plan=${planId}` : ""}`);
+  }
 
   const { error } = await supabase.auth.updateUser({ password: motDePasse });
   if (error) versErreur("mise-a-jour", planId);

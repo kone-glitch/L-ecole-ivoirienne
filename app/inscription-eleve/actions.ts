@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
 import { smsActif } from "@/lib/sms";
+import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
 import { parrainDeLInscription } from "@/lib/parrainage";
 
 function echec(message: string, planId: number | null): never {
@@ -57,6 +58,11 @@ export async function inscrireEleve(formData: FormData) {
     .eq("is_open", true)
     .maybeSingle();
   if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
+
+  // Contre la création de comptes en série, qui épuiserait le quota du tuteur pour tout le monde.
+  if (!(await essaiAutorise("inscriptionAdresse", await adresseVisiteur()))) {
+    echec("Trop de comptes créés depuis cette connexion internet. Réessaie dans une heure.", planId);
+  }
 
   const email = `${identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
   const { data: cree, error } = await admin.auth.admin.createUser({

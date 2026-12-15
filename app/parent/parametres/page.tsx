@@ -70,6 +70,16 @@ export default async function Page({
             Impossible de modifier l’adresse. Vérifie-la et réessaie.
           </p>
         ) : null}
+        {erreur === "email-mot-de-passe" ? (
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            Le mot de passe actuel est incorrect. L’adresse n’a pas été modifiée.
+          </p>
+        ) : null}
+        {erreur === "trop-essais-email" ? (
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            Trop d’essais. Par sécurité, patiente un quart d’heure avant de réessayer.
+          </p>
+        ) : null}
         {erreur === "identique" ? (
           <p role="alert" className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
             Cette adresse est déjà celle de ton compte.
@@ -91,6 +101,10 @@ export default async function Page({
             Nouvelle adresse email
             <input name="email" type="email" required maxLength={254} autoComplete="email" />
           </label>
+          <label>
+            Mot de passe actuel
+            <input name="current_password" type="password" required maxLength={200} autoComplete="current-password" />
+          </label>
           <button type="submit" className="parent-button parent-button-primary justify-self-start">
             <Mail size={16} aria-hidden="true" /> Envoyer le lien de confirmation
           </button>
@@ -111,6 +125,11 @@ export default async function Page({
         {erreur === "mot-de-passe-actuel" ? (
           <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
             Le mot de passe actuel est incorrect.
+          </p>
+        ) : null}
+        {erreur === "trop-essais" ? (
+          <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            Trop d’essais. Par sécurité, patiente un quart d’heure avant de réessayer.
           </p>
         ) : null}
         {erreur === "confirmation" ? (

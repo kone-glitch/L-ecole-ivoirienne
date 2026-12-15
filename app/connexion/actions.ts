@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone, ressembleATelephone, variantesTelephone } from "@/lib/telephone";
+import { adresseVisiteur, essaiAutorise, oublierEssais, TROP_D_ESSAIS } from "@/lib/limites";
 
 function retourBibliothequeEleve(retour: string): string | null {
   try {
@@ -32,10 +33,27 @@ export async function seConnecter(formData: FormData) {
   const suitePlan = planId ? `&plan=${planId}` : "";
 
   const supabase = await createClient();
-  const echecIdentifiants = (): never => {
+  const echec = (message: string): never => {
     const suiteRetour = retour ? `&retour=${encodeURIComponent(retour)}` : "";
-    redirect(`/connexion?erreur=${encodeURIComponent("Identifiants incorrects.")}${suitePlan}${suiteRetour}`);
+    redirect(`/connexion?erreur=${encodeURIComponent(message)}${suitePlan}${suiteRetour}`);
   };
+  if (!identifiant || !motDePasse || identifiant.length > 254 || motDePasse.length > 200) {
+    echec("Identifiants incorrects.");
+  }
+
+  // Essais limités par compte et par adresse, avant toute vérification du mot de passe.
+  // Un même numéro écrit différemment compte pour un seul compte.
+  const compteVise = (ressembleATelephone(identifiant) && normaliserTelephone(identifiant)) || identifiant;
+  const adresse = await adresseVisiteur();
+  const compteEtAdresse = `${compteVise}|${adresse}`;
+  // L'un après l'autre : une adresse déjà bloquée n'use pas les essais du vrai propriétaire du compte.
+  if (
+    !(await essaiAutorise("connexionAdresse", adresse)) ||
+    !(await essaiAutorise("connexionCompteEtAdresse", compteEtAdresse)) ||
+    !(await essaiAutorise("connexionCompte", compteVise))
+  ) {
+    echec(TROP_D_ESSAIS);
+  }
 
   // Connexion par numéro de téléphone (tous réseaux) : on retrouve le ou les comptes liés
   // à ce numéro — un parent et son enfant peuvent le partager — et on essaie le mot de passe.
@@ -84,9 +102,13 @@ export async function seConnecter(formData: FormData) {
   let data: { user: { id: string } } = { user: utilisateurTelephone! };
   if (!utilisateurTelephone) {
     const resultat = await supabase.auth.signInWithPassword({ email, password: motDePasse });
-    if (resultat.error || !resultat.data.user) echecIdentifiants();
+    if (resultat.error || !resultat.data.user) echec("Identifiants incorrects.");
     data = { user: resultat.data.user! };
   }
+  await Promise.all([
+    oublierEssais("connexionCompteEtAdresse", compteEtAdresse),
+    oublierEssais("connexionCompte", compteVise),
+  ]);
 
   const { data: profil } = await supabase
     .from("profiles")

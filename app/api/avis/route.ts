@@ -56,38 +56,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "L’adresse email n’est pas valide." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
-  const expediteur = empreinteExpediteur(request);
-  const ilYaUneHeure = new Date(Date.now() - 3_600_000).toISOString();
-  const [{ count: recentsExpediteur, error: e1 }, { count: recentsTotal, error: e2 }] = await Promise.all([
-    admin.from("site_reviews").select("id", { count: "exact", head: true }).eq("sender_hash", expediteur).gte("created_at", ilYaUneHeure),
-    admin.from("site_reviews").select("id", { count: "exact", head: true }).gte("created_at", ilYaUneHeure),
-  ]);
-  if (e1 || e2) {
-    console.error("[avis] Contrôle du volume indisponible:", e1?.code ?? e2?.code);
-    return NextResponse.json(
-      { error: "L’envoi des avis est momentanément indisponible. Réessaie plus tard." },
-      { status: 503 },
-    );
-  }
-  if ((recentsExpediteur ?? 0) >= MAX_PAR_EXPEDITEUR || (recentsTotal ?? 0) >= MAX_GLOBAL) {
+  // Comptage et enregistrement dans une seule opération en base : une rafale ne dépasse pas la limite.
+  const { data: statut, error } = await createAdminClient().rpc("enregistrer_avis", {
+    p_rating: rating,
+    p_message: message,
+    p_display_name: displayName || null,
+    p_email: email || null,
+    p_sender_hash: empreinteExpediteur(request),
+    p_max_expediteur: MAX_PAR_EXPEDITEUR,
+    p_max_global: MAX_GLOBAL,
+  });
+
+  if (!error && statut === "limite") {
     return NextResponse.json(
       { error: "Merci, nous avons bien reçu tes avis. Réessaie un peu plus tard pour en envoyer un autre." },
       { status: 429 },
     );
   }
-
-  const { error } = await admin.from("site_reviews").insert({
-    rating,
-    message,
-    display_name: displayName || null,
-    email: email || null,
-    status: "new",
-    sender_hash: expediteur,
-  });
-
-  if (error) {
-    console.error("[avis] Échec de l’enregistrement:", error.code);
+  if (error || statut !== "ok") {
+    console.error("[avis] Échec de l’enregistrement:", error?.code);
     return NextResponse.json(
       { error: "L’envoi des avis est momentanément indisponible. Réessaie plus tard." },
       { status: 503 },

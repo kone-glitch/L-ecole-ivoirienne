@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
 import { numeroDAdministrateur, numeroRetenu, oublierNumero, retenirNumero, smsActif, versE164 } from "@/lib/sms";
+import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,6 +17,14 @@ export async function demanderReinitialisation(formData: FormData) {
 
   if (email.length > 254 || !EMAIL.test(email)) {
     redirect(`/mot-de-passe-oublie?erreur=email${planId ? `&plan=${planId}` : ""}`);
+  }
+
+  // Au-delà de la limite, même réponse que d'habitude : rien n'est révélé et aucun email ne part.
+  if (
+    !(await essaiAutorise("lienAdresse", await adresseVisiteur())) ||
+    !(await essaiAutorise("lienParEmail", email))
+  ) {
+    redirect(`/mot-de-passe-oublie?etat=envoye${queryPlan}`);
   }
 
   const siteUrl = process.env.SITE_URL || "http://localhost:3000";
@@ -58,8 +67,12 @@ export async function demanderCodeSms(formData: FormData) {
   const national = normaliserTelephone(String(formData.get("phone") ?? ""));
   if (!national) redirect(`/mot-de-passe-oublie?mode=sms&erreur=numero${queryPlan}`);
 
+  const envoiPermis =
+    (await essaiAutorise("smsAdresse", await adresseVisiteur())) &&
+    (await essaiAutorise("smsNumero", national!));
+
   // Jamais d'ouverture de session par SMS pour un compte administrateur.
-  if (!(await numeroDAdministrateur(national!))) {
+  if (envoiPermis && !(await numeroDAdministrateur(national!))) {
     const supabase = await createClient();
     const { error } = await supabase.auth.signInWithOtp({
       phone: versE164(national!),

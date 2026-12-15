@@ -11,34 +11,14 @@ function retour(message: string, ok = false, planId: number | null = null): neve
   redirect(`/parent?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}${plan}`);
 }
 
-async function limiteEnfants(parentId: string) {
-  const admin = createAdminClient();
-  const { data: enfants } = await admin
-    .from("profiles")
-    .select("id")
-    .eq("parent_id", parentId)
-    .eq("role", "student");
-  const comptes = [parentId, ...(enfants ?? []).map((enfant) => enfant.id)];
-  const { data: abonnements } = await admin
-    .from("subscriptions")
-    .select("parent_id, tier, starts_at, ends_at")
-    .in("parent_id", comptes)
-    .eq("status", "active");
-  const rang: Record<string, number> = { gratuit: 0, standard: 1, premium: 2 };
-  const maintenant = Date.now();
-  const meilleureOffre = (abonnements ?? [])
-    .filter((abonnement) => new Date(abonnement.starts_at).getTime() <= maintenant && new Date(abonnement.ends_at).getTime() > maintenant)
-    .reduce((meilleure, abonnement) =>
-      (rang[abonnement.tier] ?? 0) > (rang[meilleure] ?? 0) ? abonnement.tier : meilleure,
-      "gratuit",
-    );
-  const { data: limites } = await admin
-    .from("tier_limits")
-    .select("max_children")
-    .eq("tier", meilleureOffre)
-    .maybeSingle();
-  return limites?.max_children ?? 1;
-}
+const CAPACITE_ATTEINTE = "Vous avez atteint le nombre d'enfants autorisé par votre offre.";
+const AJOUT_INDISPONIBLE = "L'ajout d'un enfant est momentanément indisponible. Réessayez dans quelques minutes.";
+const LIAISON_INDISPONIBLE = "La liaison est momentanément indisponible. Réessayez dans quelques minutes.";
+
+// Codes famille incorrects autorisés par heure : par parent, et au total contre les essais
+// répartis sur plusieurs comptes.
+const CODES_FAUX_PAR_PARENT = 5;
+const CODES_FAUX_AU_TOTAL = 300;
 
 export async function ajouterEnfant(formData: FormData) {
   const planId = lireIdForfait(formData.get("plan_id"));
@@ -67,17 +47,18 @@ export async function ajouterEnfant(formData: FormData) {
     retour("Mot de passe : entre 8 et 72 caractères.");
   if (!niveau) retour("Choisissez un niveau.");
 
-  // La capacité de la famille suit sa meilleure offre active, même si celle-ci
-  // est achetée pour un enfant précis.
-  const maxEnfants = await limiteEnfants(user.id);
-  const { count } = await supabase
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("parent_id", user.id);
-  if ((count ?? 0) >= maxEnfants)
-    retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
-
+  // Premier contrôle, pour ne pas créer de compte inutilement. La capacité suit la meilleure
+  // offre active de la famille ; elle est revérifiée sous verrou à l'enregistrement.
   const admin = createAdminClient();
+  const { data: places, error: erreurPlaces } = await admin.rpc("famille_capacite_restante", {
+    p_parent: user.id,
+  });
+  if (erreurPlaces || typeof places !== "number") {
+    console.error("[famille] Contrôle de capacité indisponible:", erreurPlaces?.code);
+    retour(AJOUT_INDISPONIBLE);
+  }
+  if (places <= 0) retour(CAPACITE_ATTEINTE);
+
   const email = `${identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
 
   const { data: cree, error } = await admin.auth.admin.createUser({
@@ -87,17 +68,18 @@ export async function ajouterEnfant(formData: FormData) {
   });
   if (error || !cree.user) retour("Cet identifiant est déjà utilisé. Essayez-en un autre.");
 
-  const { error: erreurProfil } = await admin.from("profiles").insert({
-    id: cree.user!.id,
-    role: "student",
-    full_name: nom,
-    username: identifiant,
-    parent_id: user.id,
-    level_id: niveau,
+  const { data: statut, error: erreurProfil } = await admin.rpc("famille_ajouter_enfant", {
+    p_parent: user.id,
+    p_student: cree.user!.id,
+    p_full_name: nom,
+    p_username: identifiant,
+    p_level: niveau,
   });
-  if (erreurProfil) {
-    await admin.auth.admin.deleteUser(cree.user!.id);
-    retour("Erreur lors de la création du compte de l'enfant.");
+  if (erreurProfil || statut !== "ok") {
+    const { error: erreurNettoyage } = await admin.auth.admin.deleteUser(cree.user!.id);
+    if (erreurNettoyage) console.error("[famille] Compte sans profil à supprimer:", cree.user!.id);
+    if (erreurProfil) console.error("[famille] Création du profil refusée:", erreurProfil.code);
+    retour(statut === "capacite" ? CAPACITE_ATTEINTE : "Erreur lors de la création du compte de l'enfant.");
   }
 
   revalidatePath("/parent");
@@ -117,58 +99,37 @@ export async function lierEnfant(formData: FormData) {
   if (moi?.role !== "parent") retour("Action réservée aux parents.");
   if (!/^[A-Z0-9]{6}$/.test(code)) retour("Code invalide : il contient 6 caractères.");
 
-  // Une offre enfant peut aussi augmenter la capacité de liaison familiale.
-  const maxEnfants = await limiteEnfants(user.id);
-  const { count } = await supabase
-    .from("profiles")
-    .select("id", { count: "exact", head: true })
-    .eq("parent_id", user.id);
-  if ((count ?? 0) >= maxEnfants)
-    retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
-
-  const admin = createAdminClient();
-
-  // Limite des essais : 5 codes faux par heure et par parent, et un plafond global
-  // contre les essais répartis sur plusieurs comptes.
-  const ilYaUneHeure = new Date(Date.now() - 3_600_000).toISOString();
-  const [{ count: ratesParent, error: e1 }, { count: ratesTotal, error: e2 }] = await Promise.all([
-    admin.from("family_link_attempts").select("id", { count: "exact", head: true })
-      .eq("parent_id", user.id).eq("success", false).gte("created_at", ilYaUneHeure),
-    admin.from("family_link_attempts").select("id", { count: "exact", head: true })
-      .eq("success", false).gte("created_at", ilYaUneHeure),
-  ]);
-  if (e1 || e2) retour("La liaison est momentanément indisponible. Réessayez dans quelques minutes.");
-  if ((ratesParent ?? 0) >= 5)
-    retour("Trop de codes incorrects. Par sécurité, réessayez dans une heure, avec le code affiché dans l'espace de votre enfant.");
-  if ((ratesTotal ?? 0) >= 300)
-    retour("La liaison est momentanément limitée. Réessayez un peu plus tard.");
-
-  const { data: eleve } = await admin
-    .from("profiles")
-    .select("id, full_name")
-    .eq("family_code", code)
-    .eq("role", "student")
-    .is("parent_id", null)
+  // Capacité, limite d'essais, liaison et enregistrement de l'essai : une seule opération en base,
+  // pour que des demandes simultanées ne contournent aucune limite.
+  const { data, error } = await createAdminClient()
+    .rpc("famille_lier_par_code", {
+      p_parent: user.id,
+      p_code: code,
+      p_max_rates_parent: CODES_FAUX_PAR_PARENT,
+      p_max_rates_total: CODES_FAUX_AU_TOTAL,
+    })
     .maybeSingle();
-  if (!eleve) {
-    await admin.from("family_link_attempts").insert({ parent_id: user.id, success: false });
-    const restants = Math.max(0, 4 - (ratesParent ?? 0));
+  const liaison = data as { statut: string; nom_eleve: string | null; essais_restants: number } | null;
+  if (error || !liaison) {
+    console.error("[famille] Liaison indisponible:", error?.code);
+    retour(LIAISON_INDISPONIBLE);
+  }
+  if (liaison.statut === "capacite") retour(CAPACITE_ATTEINTE);
+  if (liaison.statut === "trop_essais")
+    retour("Trop de codes incorrects. Par sécurité, réessayez dans une heure, avec le code affiché dans l'espace de votre enfant.");
+  if (liaison.statut === "limite_globale")
+    retour("La liaison est momentanément limitée. Réessayez un peu plus tard.");
+  if (liaison.statut === "introuvable") {
+    const restants = liaison.essais_restants;
     retour(
       "Code introuvable, ou cet élève est déjà lié à un parent." +
         (restants > 0 ? ` Il vous reste ${restants} essai${restants > 1 ? "s" : ""} cette heure-ci.` : " Réessayez dans une heure."),
     );
   }
-
-  const { error } = await admin
-    .from("profiles")
-    .update({ parent_id: user.id })
-    .eq("id", eleve.id)
-    .is("parent_id", null);
-  if (error) retour("Impossible de lier ce compte.");
-  await admin.from("family_link_attempts").insert({ parent_id: user.id, success: true });
+  if (liaison.statut !== "ok") retour("Impossible de lier ce compte.");
 
   revalidatePath("/parent");
-  retour(`${eleve.full_name} est maintenant lié à votre compte. Choisissez son offre depuis sa fiche dans l'espace parent.`, true, planId);
+  retour(`${liaison.nom_eleve} est maintenant lié à votre compte. Choisissez son offre depuis sa fiche dans l'espace parent.`, true, planId);
 }
 
 export async function reinitialiserMotDePasseEnfant(formData: FormData) {

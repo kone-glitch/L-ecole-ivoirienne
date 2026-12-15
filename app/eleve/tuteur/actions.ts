@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { demanderIA } from "@/lib/gemini";
 import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
+import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${c}&` : "/eleve/tuteur?";
@@ -67,17 +68,14 @@ export async function poserQuestion(formData: FormData) {
   const admin = createAdminClient();
   let gratuit = false;
   if (conversationId && estPetitMot(question)) {
-    const debutJour = new Date();
-    debutJour.setUTCHours(0, 0, 0, 0);
-    const { data: messagesDuJour } = await admin
-      .from("messages")
-      .select("content, conversations!inner(student_id)")
-      .eq("conversations.student_id", user.id)
-      .eq("role", "user")
-      .gte("created_at", debutJour.toISOString())
-      .limit(500);
-    const petitsMots = (messagesDuJour ?? []).filter((m) => estPetitMot(String(m.content))).length;
-    gratuit = messagesDuJour !== null && petitsMots < PETITS_MOTS_MAX;
+    // Réservation atomique en base. Si elle échoue, le message suit le décompte normal :
+    // jamais de petit mot gratuit non compté.
+    const { data: reserve, error: erreurReserve } = await admin.rpc("reserver_petit_mot", {
+      p_student: user.id,
+      p_max: PETITS_MOTS_MAX,
+    });
+    if (erreurReserve) console.error("[tuteur] Réservation du petit mot indisponible:", erreurReserve.code);
+    gratuit = !erreurReserve && reserve === true;
   }
   if (!gratuit) {
     const { data: statut } = await admin.rpc("consume_ai_question", { p_student: user.id });
@@ -112,6 +110,7 @@ export async function poserQuestion(formData: FormData) {
     .insert({ conversation_id: conversationId, role: "user", content: question });
   if (erreurMessage) {
     await rembourser();
+    if (gratuit) await admin.rpc("liberer_petit_mot", { p_student: user.id });
     retour(null, "Conversation introuvable.");
   }
 
@@ -146,15 +145,15 @@ export async function poserQuestion(formData: FormData) {
     p_limit: 3,
     p_tier: tier,
   });
-  const { data: extraits } = await admin.rpc("search_course_passages", {
-    p_level_id: moi.level_id,
-    p_question: question,
-    p_limit: 3,
+  const passages = await chercherExtraitsAutorises(admin, {
+    niveauId: moi.level_id,
+    question,
+    offre: tier,
+    maximum: 3,
   });
   const { data: consignesData } = await admin.rpc("get_guidelines", { p_level_id: moi.level_id });
 
   const connaissances = (fiches ?? []) as { id: string; title: string; kind: string; extrait: string }[];
-  const passages = (extraits ?? []) as { id: string; title: string; extrait: string }[];
   const consignesClasse = ((consignesData ?? []) as { title: string; body: string }[])
     .map((c) => c.body)
     .join("\n\n");

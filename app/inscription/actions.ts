@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
 import { smsActif } from "@/lib/sms";
+import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
 import { parrainDeLInscription } from "@/lib/parrainage";
 
 function echec(message: string, planId: number | null): never {
@@ -22,7 +23,8 @@ export async function inscrireParent(formData: FormData) {
 
   if (!nom || !email) echec("Nom, téléphone et email sont obligatoires.", planId);
   if (!telephone) echec("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.", planId);
-  if (motDePasse.length < 8) echec("Le mot de passe doit contenir au moins 8 caractères.", planId);
+  if (motDePasse.length < 8 || motDePasse.length > 72)
+    echec("Le mot de passe doit contenir entre 8 et 72 caractères.", planId);
 
   const supabase = await createClient();
   if (planId) {
@@ -36,6 +38,10 @@ export async function inscrireParent(formData: FormData) {
     if (!forfait) echec("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.", null);
   }
 
+  if (!(await essaiAutorise("inscriptionAdresse", await adresseVisiteur()))) {
+    echec("Trop de comptes créés depuis cette connexion internet. Réessaie dans une heure.", planId);
+  }
+
   const callback = new URL("/auth/callback", process.env.SITE_URL || "http://localhost:3000");
   callback.searchParams.set("next", planId ? `/parent/offres?plan=${planId}` : "/parent");
   const { data, error } = await supabase.auth.signUp({
@@ -47,6 +53,17 @@ export async function inscrireParent(formData: FormData) {
 
   // Le profil est créé côté serveur
   const admin = createAdminClient();
+
+  // Email déjà inscrit mais pas encore confirmé : le service renvoie le compte existant.
+  // On ne touche ni à son profil ni à son compte, qui appartiennent peut-être à quelqu'un d'autre.
+  const { data: dejaInscrit, error: erreurLecture } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("id", data.user!.id)
+    .maybeSingle();
+  if (erreurLecture) echec("Inscription momentanément indisponible. Réessaie dans quelques minutes.", planId);
+  if (dejaInscrit) redirect(`/inscription?succes=confirmation${planId ? `&plan=${planId}` : ""}`);
+
   const { error: erreurProfil } = await admin
     .from("profiles")
     .insert({
@@ -58,7 +75,13 @@ export async function inscrireParent(formData: FormData) {
     });
 
   if (erreurProfil) {
-    await admin.auth.admin.deleteUser(data.user!.id);
+    // Deux envois simultanés du formulaire : le profil de l'autre envoi ne doit pas être supprimé.
+    const { data: existant, error: erreurExistant } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", data.user!.id)
+      .maybeSingle();
+    if (!existant && !erreurExistant) await admin.auth.admin.deleteUser(data.user!.id);
     echec("Ce numéro de téléphone est déjà utilisé, ou une erreur est survenue.", planId);
   }
 
