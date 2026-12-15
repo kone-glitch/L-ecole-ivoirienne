@@ -10,6 +10,7 @@ import {
   type LimitesOffre,
 } from "@/lib/abonnements-affichage";
 import "./home.css";
+import { lienWhatsApp, WHATSAPP_AFFICHE } from "@/lib/contact";
 
 type ForfaitAccueil = {
   id: number;
@@ -311,6 +312,9 @@ export default async function Home() {
             <Link href="/connexion">Connexion</Link>
             <Link href="/inscription">Inscription parent</Link>
             <Link href="/inscription-eleve">Inscription élève</Link>
+            <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer">
+              Plus d’infos sur WhatsApp · {WHATSAPP_AFFICHE}
+            </a>
           </nav>
         </footer>
       </div>

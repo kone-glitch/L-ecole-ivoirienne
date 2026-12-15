@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
 import { Bricolage_Grotesque, Atkinson_Hyperlegible } from "next/font/google";
 import AvisWidget from "./AvisWidget";
+import WhatsAppBouton from "./WhatsAppBouton";
 import { getSiteConfig } from "@/lib/site-config";
 import "./avis.css";
 
@@ -46,6 +47,7 @@ export default async function RootLayout({
       <body className="min-h-screen bg-papier text-encre antialiased">
         {children}
         <AvisWidget />
+        <WhatsAppBouton />
       </body>
     </html>
   );
