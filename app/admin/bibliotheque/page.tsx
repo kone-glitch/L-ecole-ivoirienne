@@ -1,4 +1,5 @@
 import { requireAdminPermission } from "@/lib/admin-access";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ajouterContenu, basculerPublication, supprimerContenu } from "../actions";
 
@@ -10,7 +11,8 @@ export default async function Page({
   searchParams: Promise<{ erreur?: string; ok?: string }>;
 }) {
   const { erreur, ok } = await searchParams;
-  await requireAdminPermission("content:manage");
+  const acces = await requireAdminPermission("content:manage");
+  const peutAlimenterTuteur = acces.isPrincipal || hasAdminPermission(acces.permissions, "knowledge:manage");
   const supabase = createAdminClient();
 
   const { data: niveaux } = await supabase
@@ -29,6 +31,17 @@ export default async function Page({
 
   const nomNiveau = (id: number) => niveaux?.find((n) => n.id === id)?.name ?? "";
   const nomMatiere = (id: number | null) => matieres?.find((m) => m.id === id)?.name ?? "";
+
+  // Carte de couverture : contenus publiés par niveau et par matière
+  const publies = (contenus ?? []).filter((c) => c.published);
+  const compte = (niveau: number, matiere: number) =>
+    publies.filter((c) => c.level_id === niveau && c.subject_id === matiere).length;
+  const matieresCarte = matieres ?? [];
+  const casesVides = (niveaux ?? []).reduce(
+    (total, n) => total + matieresCarte.filter((m) => compte(n.id, m.id) === 0).length,
+    0,
+  );
+  const casesTotal = (niveaux?.length ?? 0) * matieresCarte.length;
 
   return (
     <main className="dashboard-motion flex flex-col gap-6">
@@ -65,6 +78,50 @@ export default async function Page({
           {ok}
         </p>
       )}
+
+      <section className="verre-fort p-5 sm:p-6" aria-labelledby="couverture-titre">
+        <div className="couv-entete">
+          <div>
+            <h2 id="couverture-titre" className="font-display text-xl font-bold">Carte de couverture</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Contenus publiés par classe et par matière. Les cases rouges sont à produire en priorité.
+            </p>
+          </div>
+          <span className="puce puce-gris">
+            {casesTotal - casesVides} / {casesTotal} cases couvertes
+          </span>
+        </div>
+        <div className="couv-wrap">
+          <table className="couv-table">
+            <thead>
+              <tr>
+                <th scope="col">Classe</th>
+                {matieresCarte.map((m) => (
+                  <th key={m.id} scope="col"><span>{m.name}</span></th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {(niveaux ?? []).map((n) => (
+                <tr key={n.id}>
+                  <th scope="row">{n.name}</th>
+                  {matieresCarte.map((m) => {
+                    const nb = compte(n.id, m.id);
+                    return (
+                      <td key={m.id} className={nb === 0 ? "is-vide" : nb < 3 ? "is-peu" : "is-ok"} title={`${n.name} · ${m.name} : ${nb} contenu${nb > 1 ? "s" : ""}`}>
+                        {nb}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="couv-legende">
+          <span className="is-vide">0</span> rien · <span className="is-peu">1–2</span> à compléter · <span className="is-ok">3+</span> correct
+        </p>
+      </section>
 
       <section className="verre-fort p-5 sm:p-6">
         <h2 className="font-display text-xl font-bold">Ajouter un contenu</h2>
@@ -136,14 +193,13 @@ export default async function Page({
           </label>
 
           <label className="admin-field">
-            <span>Source / auteur <span className="admin-required">Obligatoire</span></span>
+            <span>Auteur <span className="admin-field-optional">Facultatif</span></span>
             <input
               name="source"
-              placeholder="Auteur, éditeur ou origine du document"
-              required
+              placeholder="L’École Ivoirienne"
               className="w-full"
             />
-            <span className="admin-field-hint">Indique la source pour garder la trace des droits.</span>
+            <span className="admin-field-hint">Laissé vide : « L’École Ivoirienne ».</span>
           </label>
 
           <label className="admin-field sm:col-span-2">
@@ -169,6 +225,16 @@ export default async function Page({
             />
             <span className="admin-field-hint">Seuls les fichiers PDF sont acceptés.</span>
           </div>
+
+          {peutAlimenterTuteur && (
+            <label className="couv-case sm:col-span-2">
+              <input type="checkbox" name="pour_tuteur" />
+              <span>
+                <strong>Utiliser aussi pour le tuteur</strong>
+                <small>Le texte du cours sert aussi au tuteur IA pour répondre aux élèves : une seule saisie. Il faut coller le texte ci-dessus.</small>
+              </span>
+            </label>
+          )}
 
           <div className="admin-form-actions sm:col-span-2">
             <button type="reset" className="btn btn-verre">

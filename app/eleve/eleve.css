@@ -2204,3 +2204,75 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
     padding-bottom: 12mm !important;
   }
 }
+
+/* Filtres et recherche de la bibliothèque */
+.student-library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0.25rem 0 1.25rem;
+}
+
+.student-library-filters select,
+.student-library-search {
+  min-height: 2.75rem;
+  border: 1px solid var(--theme-border, #d6e3dc);
+  border-radius: 0.8rem;
+  background: var(--theme-surface, #fff);
+  color: inherit;
+  font-size: 0.9rem;
+}
+
+.student-library-filters select {
+  padding: 0 0.75rem;
+}
+
+.student-library-search {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.85rem;
+  color: var(--theme-muted, #60716b);
+}
+
+.student-library-search input {
+  width: 100%;
+  min-height: 2.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--theme-text, #123d31);
+  outline: none;
+}
+
+.student-library-search:focus-within,
+.student-library-filters select:focus-visible {
+  outline: 2px solid var(--theme-primary, #0B7A4B);
+  outline-offset: 1px;
+}
+
+.student-library-filter-btn {
+  min-height: 2.75rem;
+  padding: 0 1.15rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--cta, #F77F00);
+  color: var(--cta-ink, #1F1300);
+  font-weight: 800;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .student-library-filters label:not(.student-library-search) {
+    flex: 1 1 calc(50% - 0.3rem);
+  }
+
+  .student-library-filters select {
+    width: 100%;
+  }
+
+  .student-library-filter-btn {
+    flex: 1 1 100%;
+  }
+}

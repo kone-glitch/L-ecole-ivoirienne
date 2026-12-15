@@ -19,6 +19,7 @@ type Ressource = {
   has_body: boolean;
   file_path: string | null;
   level_id: number;
+  subject_id?: number | null;
 };
 
 type Classe = {
@@ -30,16 +31,20 @@ type Classe = {
 export default function BibliothequeEleve({
   classes,
   ressourceId,
+  filtre = false,
 }: {
   classes: Classe[];
   ressourceId?: string;
+  filtre?: boolean;
 }) {
   const classesAvecDocuments = classes.filter((classe) => classe.ressources.length > 0);
 
   if (classesAvecDocuments.length === 0) {
     return (
       <p className="student-library-empty">
-        Les cours, documents, annales et corrigés publiés apparaîtront ici.
+        {filtre
+          ? "Aucun document ne correspond pour l’instant. Essaie une autre matière, ou « Toutes les classes »."
+          : "Les cours, documents, annales et corrigés publiés apparaîtront ici."}
       </p>
     );
   }

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/admin-access";
+import { hasAdminPermission } from "@/lib/admin-permissions";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,13 +21,20 @@ export async function ajouterContenu(formData: FormData) {
   const niveau = Number(formData.get("level_id"));
   const matiere = Number(formData.get("subject_id")) || null;
   const annee = Number(formData.get("exam_year")) || null;
-  const source = String(formData.get("source") ?? "").trim();
+  const source = String(formData.get("source") ?? "").trim() || "L’École Ivoirienne";
+  const pourTuteur = formData.get("pour_tuteur") === "on";
   const accessTier = String(formData.get("access_tier") ?? "standard");
   const fichier = formData.get("file"); const texte = String(formData.get("body") ?? "").trim();
 
   if (!titre) retour("Le titre est obligatoire.");
   if (!niveau) retour("Choisissez un niveau ou une série.");
-  if (!source) retour("Indiquez la source (auteur ou origine) pour garder la trace des droits.");
+  if (!["gratuit", "standard", "premium"].includes(accessTier)) retour("Niveau d’accès invalide.");
+  const tuteurAutorise = acces.isPrincipal || hasAdminPermission(acces.permissions, "knowledge:manage");
+  if (pourTuteur) {
+    if (!tuteurAutorise) retour("Votre compte ne peut pas ajouter de fiches au tuteur.");
+    if (texte.length < 30) retour("Pour le tuteur, collez le texte de la fiche (au moins quelques phrases).");
+    if (texte.length > 12000) retour("Texte trop long pour le tuteur (12 000 caractères maximum). Découpez en plusieurs fiches.");
+  }
 
   const admin = createAdminClient();
   let cheminFichier: string | null = null;
@@ -70,9 +78,52 @@ export async function ajouterContenu(formData: FormData) {
     details: { title: titre, level_id: niveau, published: false },
   });
 
+  let tuteurOk = false;
+  if (pourTuteur) {
+    // Même texte, une seule saisie : le tuteur s'en sert pour répondre aux élèves
+    const GENRE: Record<string, string> = {
+      cours: "cours",
+      fiche: "methode",
+      programme: "programme",
+      exercice: "exercice",
+      corrige: "exercice",
+      annale: "exercice",
+      examen_blanc: "exercice",
+    };
+    const { error: erreurTuteur } = await admin.from("ai_knowledge").insert({
+      level_id: niveau,
+      subject_id: matiere,
+      title: titre,
+      kind: GENRE[type] ?? "cours",
+      access_tier: accessTier,
+      body: texte,
+      source,
+    });
+    tuteurOk = !erreurTuteur;
+    if (tuteurOk) {
+      await logAdminAction({
+        actorId: acces.userId,
+        action: "ai_knowledge.created",
+        resourceType: "ai_knowledge",
+        details: { title: titre, level_id: niveau, from_resource: ressource.id },
+      });
+      revalidatePath("/admin/connaissances");
+    } else {
+      console.error("[admin] Fiche tuteur non créée", erreurTuteur?.code);
+    }
+  }
+
   revalidatePath("/admin/bibliotheque");
   revalidatePath("/admin");
-  retour("Contenu ajouté. Il n'est pas encore publié.", true);
+  if (pourTuteur && !tuteurOk) {
+    retour("Contenu ajouté (non publié), mais la fiche du tuteur n’a pas pu être créée. Ajoutez-la depuis Connaissances IA.");
+  }
+  retour(
+    pourTuteur
+      ? "Contenu ajouté et non publié. Le tuteur peut déjà s’en servir ; publiez-le pour l’afficher aux élèves."
+      : "Contenu ajouté. Il n'est pas encore publié.",
+    true,
+  );
 }
 
 export async function basculerPublication(formData: FormData) {

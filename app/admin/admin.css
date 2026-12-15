@@ -1956,3 +1956,109 @@
     overflow-wrap: anywhere;
   }
 }
+
+/* Carte de couverture de la bibliothèque */
+.couv-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.couv-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--theme-border, #dfe7e3);
+  border-radius: 0.9rem;
+}
+
+.couv-table {
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.couv-table th,
+.couv-table td {
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-border, #dfe7e3) 70%, transparent);
+}
+
+.couv-table thead th {
+  height: 8.5rem;
+  padding: 0.4rem 0.2rem;
+  vertical-align: bottom;
+  font-weight: 700;
+}
+
+.couv-table thead th span {
+  display: inline-block;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+}
+
+.couv-table thead th:first-child,
+.couv-table tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  padding: 0.45rem 0.75rem;
+  background: var(--theme-surface, #fff);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.couv-table td {
+  min-width: 2.3rem;
+  padding: 0.45rem 0.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  text-align: center;
+}
+
+.couv-table td.is-vide,
+.couv-legende .is-vide { background: #FDE8E8; color: #9B1C1C; }
+.couv-table td.is-peu,
+.couv-legende .is-peu { background: #FFF1E0; color: #8A4300; }
+.couv-table td.is-ok,
+.couv-legende .is-ok { background: #E3F5EC; color: #0B5E3A; }
+
+.couv-legende {
+  margin-top: 0.6rem;
+  color: var(--theme-muted, #5b6b66);
+  font-size: 0.8rem;
+}
+
+.couv-legende span {
+  padding: 0.1rem 0.45rem;
+  border-radius: 0.4rem;
+  font-weight: 800;
+}
+
+.couv-case {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--admin-accent-border, #b9d8c9);
+  border-radius: 0.8rem;
+  cursor: pointer;
+}
+
+.couv-case input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  accent-color: var(--admin-accent, #0B7A4B);
+}
+
+.couv-case span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.couv-case small {
+  color: var(--theme-muted, #5b6b66);
+  font-size: 0.8rem;
+}
