@@ -1,0 +1,121 @@
+import Link from "next/link";
+import { ArrowRight, ListChecks } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { accesQuiz } from "./acces";
+import "./quiz.css";
+
+const ERREURS: Record<string, string> = {
+  limite: "Tu as fait tous tes quiz du jour. Reviens demain !",
+  indisponible: "Ce quiz n’a pas pu être corrigé. Réessaie dans un instant.",
+};
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
+  const { erreur } = await searchParams;
+  const { supabase, userId, niveauId, autorise } = await accesQuiz();
+
+  const entete = (
+    <header className="student-page-header">
+      <div>
+        <span className="student-page-eyebrow">Entraîne-toi</span>
+        <h1 className="font-display text-3xl font-extrabold leading-tight">Quiz</h1>
+        <p>Réponds, vois ta note et découvre les points à revoir.</p>
+      </div>
+    </header>
+  );
+  if (!autorise)
+    return (
+      <main className="quiz-page">
+        {entete}
+        <div className="student-empty-state quiz-ferme" role="status">
+          <p>
+            <strong>Réservé aux offres Standard et Premium.</strong>
+          </p>
+          <p>L’offre Gratuit ne comprend pas les quiz. Ton tuteur reste disponible.</p>
+          <Link href="/eleve/offres" className="student-button student-button-primary">
+            Voir les abonnements
+          </Link>
+        </div>
+      </main>
+    );
+
+  const [{ data: quiz, error }, { data: essais }] = await Promise.all([
+    createAdminClient()
+      .from("quiz")
+      .select("id, title, subjects(name), quiz_questions(count)")
+      .eq("published", true)
+      .eq("level_id", niveauId ?? 0)
+      .order("title"),
+    supabase
+      .from("quiz_attempts")
+      .select("id, quiz_id, score, total")
+      .eq("student_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
+
+  const matieres = new Map<string, { id: string; titre: string; questions: number }[]>();
+  for (const q of quiz ?? []) {
+    const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
+    const questions = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
+    matieres.set(matiere, [...(matieres.get(matiere) ?? []), { id: q.id, titre: q.title, questions }]);
+  }
+
+  return (
+    <main className="quiz-page">
+      {entete}
+      {erreur && ERREURS[erreur] ? (
+        <p role="alert" className="quiz-alerte">
+          {ERREURS[erreur]}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="student-empty-state" role="alert">
+          Les quiz n’ont pas pu être chargés. Recharge la page.
+        </p>
+      ) : matieres.size === 0 ? (
+        <p className="student-empty-state">Aucun quiz pour ta classe pour l’instant.</p>
+      ) : (
+        [...matieres]
+          .sort(([a], [b]) => a.localeCompare(b, "fr"))
+          .map(([matiere, liste]) => (
+            <section key={matiere} className="quiz-matiere">
+              <h2>{matiere}</h2>
+              <ul className="student-resource-list">
+                {liste.map((q) => {
+                  const dernier = essais?.find((e) => e.quiz_id === q.id);
+                  const verbe = dernier ? "Recommencer" : "Commencer";
+                  return (
+                    <li key={q.id} className="student-resource-row">
+                      <span className="student-resource-icon">
+                        <ListChecks size={19} aria-hidden="true" />
+                      </span>
+                      <div className="student-resource-copy">
+                        <strong>{q.titre}</strong>
+                        <span className="student-resource-meta">
+                          <span>
+                            {q.questions} question{q.questions > 1 ? "s" : ""}
+                          </span>
+                          {dernier ? (
+                            <Link href={`/eleve/quiz/resultat/${dernier.id}`} className="student-inline-link">
+                              Dernière note : {dernier.score}/{dernier.total}
+                            </Link>
+                          ) : null}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/eleve/quiz/${q.id}`}
+                        className="student-resource-open"
+                        aria-label={`${verbe} : ${q.titre}`}
+                      >
+                        {verbe} <ArrowRight size={15} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
+      )}
+    </main>
+  );
+}

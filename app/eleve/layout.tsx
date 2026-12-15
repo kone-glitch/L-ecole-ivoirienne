@@ -1,3 +1,4 @@
+import { quizPublies } from "@/lib/quiz-publies";
 import CoqueApp from "../CoqueApp";
 import "./eleve.css";
 
@@ -10,9 +11,13 @@ const LIENS = [
   { href: "/eleve/parametres", nom: "Paramètres" },
 ];
 
-export default function EleveLayout({ children }: { children: React.ReactNode }) {
+export default async function EleveLayout({ children }: { children: React.ReactNode }) {
+  // Le menu n'annonce les quiz que s'il y en a.
+  const liens = (await quizPublies())
+    ? [LIENS[0], { href: "/eleve/quiz", nom: "Quiz" }, ...LIENS.slice(1)]
+    : LIENS;
   return (
-    <CoqueApp liens={LIENS} accueil="/eleve" variant="eleve">
+    <CoqueApp liens={liens} accueil="/eleve" variant="eleve">
       {children}
     </CoqueApp>
   );

@@ -4,11 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CreditCard, Gift, History, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
+import { BookOpen, CreditCard, Gift, History, ListChecks, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
 import { seDeconnecter } from "../actions";
 
 const ICONES: Record<string, typeof BookOpen> = {
   "/eleve/bibliotheque": BookOpen,
+  "/eleve/quiz": ListChecks,
   "/eleve/historique": History,
   "/eleve/offres": CreditCard,
   "/eleve/parrainage": Gift,

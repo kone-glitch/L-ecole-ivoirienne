@@ -1,0 +1,31 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { accesQuiz } from "./acces";
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export async function corrigerQuiz(formData: FormData) {
+  const { userId } = await accesQuiz();
+  const quiz = String(formData.get("quiz") ?? "");
+  if (!UUID.test(quiz)) redirect("/eleve/quiz");
+
+  const reponses: Record<string, number> = {};
+  for (const [cle, valeur] of formData) {
+    const id = cle.startsWith("q-") ? cle.slice(2) : "";
+    if (UUID.test(id) && /^[0-5]$/.test(String(valeur))) reponses[id] = Number(valeur);
+  }
+
+  // La base vérifie l'abonnement, la classe et la limite du jour, puis calcule la note.
+  const { data, error } = await createAdminClient().rpc("quiz_corriger", {
+    p_student: userId,
+    p_quiz: quiz,
+    p_reponses: reponses,
+  });
+  const ligne = data?.[0];
+  if (error) console.error("[quiz] Correction impossible", error.code);
+  if (!error && ligne?.status === "ok") redirect(`/eleve/quiz/resultat/${ligne.attempt_id}`);
+  if (ligne?.status === "vide") redirect(`/eleve/quiz/${quiz}?erreur=vide`);
+  redirect(`/eleve/quiz?erreur=${ligne?.status === "limite" ? "limite" : "indisponible"}`);
+}
