@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VERSION_ACCORD } from "@/lib/ia/accord";
 import { etatAbonnement } from "@/lib/abonnement";
+import { quizPublies } from "@/lib/quiz-publies";
 import BandeauAbonnement from "../BandeauAbonnement";
 import AvisDashboardSummary from "../AvisDashboardSummary";
 import { ajouterEnfant, lierEnfant, reinitialiserMotDePasseEnfant } from "./actions";
@@ -66,6 +67,12 @@ export default async function Page({
         .order("created_at", { ascending: false })
         .limit(100)
     : { data: [] };
+
+  // Le lien des résultats apparaît avec le premier quiz en ligne, et reste tant qu'il y a des notes.
+  const { data: essais } = ids.length
+    ? await supabase.from("quiz_attempts").select("id").in("student_id", ids).limit(1)
+    : { data: [] };
+  const voirResultats = Boolean(essais?.length) || (await quizPublies());
 
   // Ligne affichée seulement si l'accord du parent est exigé pour LEI Intelligence.
   const { data: reglageIA } = await createAdminClient()
@@ -167,6 +174,11 @@ export default async function Page({
                     Voir les offres <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
+                {voirResultats ? (
+                  <Link href={`/parent/resultats?enfant=${e.id}`} className="parent-child-link">
+                    Résultats aux quiz <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                ) : null}
                 <Link href="/parent/historique" className="parent-child-link">
                   Voir l’historique <ArrowRight size={16} aria-hidden="true" />
                 </Link>

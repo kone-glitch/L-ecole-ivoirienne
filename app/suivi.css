@@ -1,0 +1,37 @@
+.suivi { display: grid; gap: 1rem; color: var(--theme-text); }
+.suivi small { color: var(--theme-muted); font-weight: 500; }
+.suivi-chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; }
+.suivi-chiffres > div,
+.suivi-carte,
+.suivi-vide {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius-card);
+  background: var(--theme-surface);
+}
+.suivi-chiffres dt { color: var(--theme-muted); font-size: 0.8rem; font-weight: 700; line-height: 1.25; }
+.suivi-chiffres dd { margin: 0.25rem 0 0; font-size: 1.7rem; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.suivi-chiffres dd small { font-size: 0.9rem; }
+.suivi-aide { margin: 0; color: var(--theme-muted); font-size: 0.85rem; }
+.suivi-carte h2 { margin: 0 0 0.7rem; font-size: 1.1rem; font-weight: 800; }
+.suivi-carte ul { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.suivi-carte .suivi-aide { margin-top: 0.8rem; }
+.suivi-notions li,
+.suivi-matieres p,
+.suivi-essais li { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; margin: 0; }
+.suivi-notions span,
+.suivi-matieres p > span,
+.suivi-essais li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.suivi-notions em { flex: none; color: #a32020; font-size: 0.85rem; font-style: normal; font-weight: 700; }
+.suivi-barre { display: block; height: 0.5rem; margin-top: 0.35rem; overflow: hidden; border-radius: 1rem; background: var(--theme-border); }
+.suivi-barre i { display: block; height: 100%; border-radius: inherit; background: var(--theme-primary); }
+.suivi-essais li + li { padding-top: 0.7rem; border-top: 1px solid var(--theme-border); }
+.suivi-essais li > div { display: grid; gap: 0.15rem; }
+.suivi-essais li > div:last-child { flex: none; text-align: right; }
+.suivi-essais a { color: var(--theme-primary); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.suivi-essais small.est-hausse { color: #0b6b41; font-weight: 700; }
+.suivi-essais small.est-baisse { color: #a32020; font-weight: 700; }
+.suivi-enfants { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
+.suivi-enfants a { padding: 0.6rem 1rem; border: 1px solid var(--theme-border); border-radius: 2rem; background: var(--theme-surface); font-weight: 700; }
+.suivi-enfants a[aria-current] { border-color: var(--theme-primary); color: var(--theme-primary); }

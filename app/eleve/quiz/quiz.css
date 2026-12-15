@@ -2,6 +2,7 @@
 .quiz-page h2 { font-size: 1.1rem; font-weight: 800; }
 .quiz-matiere { margin-top: 1.5rem; }
 .quiz-matiere h2 { margin-bottom: 0.6rem; }
+.quiz-matiere .student-resource-copy strong { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .quiz-titre { margin: 0.9rem 0 0.3rem; font-size: 1.6rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
 .quiz-sous-titre { margin: 1.6rem 0 0.7rem; }
 .quiz-consigne { margin-bottom: 1rem; color: var(--student-muted); }

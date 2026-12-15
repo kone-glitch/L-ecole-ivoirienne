@@ -20,6 +20,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <h1 className="font-display text-3xl font-extrabold leading-tight">Quiz</h1>
         <p>Réponds, vois ta note et découvre les points à revoir.</p>
       </div>
+      <Link href="/eleve/quiz/resultats" className="student-button student-button-secondary">
+        Mes résultats
+      </Link>
     </header>
   );
   if (!autorise)
