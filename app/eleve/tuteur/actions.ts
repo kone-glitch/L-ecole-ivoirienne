@@ -91,9 +91,10 @@ export async function poserQuestion(formData: FormData) {
 
 
 
-  // Conversation
+  // Conversation. Seul le serveur écrit ici : l'identité vient de la session et
+  // une conversation existante a été vérifiée plus haut comme appartenant à l'élève.
   if (!conversationId) {
-    const { data: nouvelle } = await supabase
+    const { data: nouvelle } = await admin
       .from("conversations")
       .insert({ student_id: user.id, title: question.slice(0, 60) })
       .select("id")
@@ -105,7 +106,7 @@ export async function poserQuestion(formData: FormData) {
     retour(null, "Impossible de démarrer la conversation.");
   }
 
-  const { error: erreurMessage } = await supabase
+  const { error: erreurMessage } = await admin
     .from("messages")
     .insert({ conversation_id: conversationId, role: "user", content: question });
   if (erreurMessage) {
@@ -248,7 +249,7 @@ export async function poserQuestion(formData: FormData) {
 
   const sources = Array.from(new Set(passages.map((p) => p.title)));
   // La réponse du tuteur est écrite par le serveur : un élève ne peut pas en fabriquer.
-  // La conversation appartient bien à l'élève (sa question vient d'y être enregistrée sous RLS).
+  // La conversation appartient bien à l'élève (vérifié avant d'y enregistrer sa question).
   await admin.from("messages").insert({
     conversation_id: conversationId,
     role: "assistant",
