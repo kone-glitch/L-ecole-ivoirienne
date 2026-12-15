@@ -42,9 +42,19 @@ Complète `docs/LEI-INTELLIGENCE.md`. Demande du propriétaire du 15/12/2026. Ri
 7. **Accueil** : nouvelle présentation, limitée aux services réellement ouverts à cette date.
 8. **Automatisation** : MERCURY, IRIS, rapports de LEADER et de X9.
 
+## Tarifs préparés (délégués par le propriétaire le 15/12/2026)
+
+Table `plans_parcours`, modifiable dans Offres et prix, **non achetable** avant l'étape 4. `plans` reste inchangée.
+
+| FCFA | 1 jour | 1 semaine | 1 mois | 1 an |
+|---|---|---|---|---|
+| Concours Standard | 420 | 1 520 | 4 020 | 35 020 |
+| Concours Premium | 720 | 2 520 | 7 020 | 60 020 |
+| Combinée Standard | 620 | 2 020 | 5 520 | 48 020 |
+| Combinée Premium | 1 020 | 3 520 | 9 520 | 84 020 |
+
 ## Décisions attendues du propriétaire
 
-- Prix des offres concours et combinée (étape 4).
 - Choix d'un modèle d'IA accepté pour les mineurs et accord parental, avant toute ouverture d'un tuteur LEI.
 - Ordre d'ouverture des classes, selon les programmes publiés sur Clair.
 
