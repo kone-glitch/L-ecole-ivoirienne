@@ -37,6 +37,30 @@ export default async function Page({
     .single();
   if (moi?.role !== "student") redirect("/parent");
 
+  // L'offre Gratuit n'ouvre pas la bibliothèque. La base applique la même règle.
+  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
+  if (offre !== "standard" && offre !== "premium") {
+    return (
+      <main className="student-library-page">
+        <header className="student-library-page-heading">
+          <Link href="/eleve" className="student-inline-link">
+            <ArrowLeft size={16} aria-hidden="true" /> Retour à mon espace
+          </Link>
+          <h1>Bibliothèque</h1>
+        </header>
+        <div className="student-empty-state" role="status">
+          <p>
+            <strong>Réservé aux offres Standard et Premium.</strong>
+          </p>
+          <p>L’offre Gratuit ne comprend pas la bibliothèque, les quiz et les examens. Ton tuteur reste disponible.</p>
+          <p>
+            <Link href="/eleve/offres" className="student-button student-button-primary">Voir les abonnements</Link>
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   // Filtres : sa classe par défaut, « tout » pour voir toutes les classes
   const niveauFiltre =
     niveauParam === "tout" ? null : /^[1-9]\d*$/.test(niveauParam ?? "") ? Number(niveauParam) : ressourceSelectionnee ? null : moi.level_id ?? null;

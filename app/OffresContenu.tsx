@@ -4,7 +4,7 @@ import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
-import { dureeForfait, lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
+import { dureeForfait, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -33,6 +33,7 @@ function decrire(l: Limites, role: "parent" | "eleve"): string[] {
   lignes.push(
     l.can_download ? "Téléchargement des cours et des réponses du tuteur" : "Pas de téléchargement"
   );
+  if (l.tier === "gratuit") lignes.push(SANS_BIBLIOTHEQUE);
   if (role === "parent") lignes.push("Espace parent pour suivre l’enfant");
   if (l.detailed_ai) lignes.push("Explications détaillées de l'IA");
   return lignes;

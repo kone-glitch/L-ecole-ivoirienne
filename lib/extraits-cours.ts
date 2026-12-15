@@ -16,6 +16,8 @@ export async function chercherExtraitsAutorises(
   admin: Pick<SupabaseClient, "rpc" | "from">,
   recherche: { niveauId: number; question: string; offre: Offre; maximum: number },
 ): Promise<ExtraitCours[]> {
+  // L'offre Gratuit n'a pas accès à la bibliothèque, même par l'intermédiaire du tuteur.
+  if (recherche.offre === "gratuit") return [];
   const { data, error } = await admin.rpc("search_course_passages", {
     p_level_id: recherche.niveauId,
     p_question: recherche.question,

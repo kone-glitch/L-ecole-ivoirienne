@@ -156,7 +156,7 @@ export default async function Home() {
               {
                 tier: "gratuit",
                 suffixe: "Sans frais",
-                description: "Découvrir les ressources et le tuteur avec les limites de l’offre gratuite.",
+                description: "Découvrir le tuteur avec les limites de l’offre gratuite.",
                 href: "/inscription-eleve",
                 action: "Commencer gratuitement",
               },

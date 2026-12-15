@@ -38,13 +38,13 @@ const chercher = async (offre: Offre, maximum = 10, panne = false) =>
   (await chercherExtraitsAutorises(client(panne), { niveauId: 1, question: "fractions", offre, maximum })).map((c) => c.id);
 
 test("chaque offre ne reçoit que ses cours, dans l'ordre de pertinence", async () => {
-  assert.deepEqual(await chercher("gratuit"), ["g1", "g3"]);
+  assert.deepEqual(await chercher("gratuit"), []);
   assert.deepEqual(await chercher("standard"), ["s1", "g1", "g3"]);
   assert.deepEqual(await chercher("premium"), ["p1", "s1", "g1", "p2", "g3"]);
 });
 
 test("le nombre d'extraits est limité après le filtre", async () => {
-  assert.deepEqual(await chercher("gratuit", 1), ["g1"]);
+  assert.deepEqual(await chercher("standard", 1), ["s1"]);
 });
 
 test("offre invérifiable : aucun extrait", async () => {
