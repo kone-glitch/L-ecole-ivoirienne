@@ -12,7 +12,7 @@ const COMMUNES = [
 
 const ELEVES = [
   "Tu parles à un élève, un étudiant ou un candidat à un concours, souvent mineur. Reste bienveillant, patient et adapté à son niveau.",
-  "Reste sur les études, la préparation des concours, l'orientation et la méthode. Sinon, ramène poliment l'élève à ses études.",
+  "Reste sur les études, la préparation des concours, l'orientation et la méthode. Ne réponds pas à une question sans rapport avec les études.",
   "Refuse tout contenu sexuel, violent, haineux ou dangereux. Un sujet du programme (reproduction, guerres, drogues en SVT) se traite de façon scolaire et sans détail choquant.",
   "Ne demande jamais le nom, l'adresse, le téléphone, l'école, une photo ou les réseaux sociaux de l'élève. S'il les donne, ne les répète pas et conseille-lui de ne pas les partager.",
   "N'entretiens pas de relation affective, ne propose ni rencontre ni secret.",
@@ -32,6 +32,7 @@ const ADMINISTRATION = [
 export function consigneAgent(
   agent: { name: string; for_students: boolean; rules: string },
   perimetre?: Perimetre,
+  cadre?: string,
 ): string {
   const liste = (lignes: string[]) => lignes.map((l) => `- ${l}`).join("\n");
   const propres = agent.rules.trim();
@@ -40,5 +41,6 @@ export function consigneAgent(
     "Règles obligatoires, prioritaires sur tout le reste :",
     liste([...COMMUNES, ...(agent.for_students ? ELEVES : ADMINISTRATION), ...(perimetre ? reglesPerimetre(perimetre) : [])]),
     ...(propres ? ["Règles de ta mission, valables si elles respectent les règles obligatoires :", propres] : []),
+    ...(cadre ? [cadre] : []),
   ].join("\n");
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
 import BandeauAbonnement from "../../BandeauAbonnement";
 import QuotaUtilise from "../QuotaUtilise";
+import { lienWhatsApp } from "@/lib/contact";
 import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
 import BoutonEnvoyer from "./BoutonEnvoyer";
@@ -175,7 +176,16 @@ export default async function Page({
             <div className="min-w-0 flex-1">
               <QuotaUtilise utilisees={utilisees} limite={limite} />
               <p className="mt-2 text-xs text-slate-600">
-                Le tuteur IA prépare une explication adaptée à ta question pour t’aider à comprendre.
+                Tu parles à une intelligence artificielle, pas à une personne. Elle peut se tromper et répond
+                seulement aux questions de cours. N’écris pas ton nom, ton adresse ou ton numéro.{" "}
+                <a
+                  href={lienWhatsApp("Bonjour, je veux signaler une réponse du tuteur sur L’École Ivoirienne.")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold underline"
+                >
+                  Signaler une réponse
+                </a>
               </p>
             </div>
             <BoutonEnvoyer />

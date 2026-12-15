@@ -5,7 +5,8 @@ import { creerOpenRouter } from "./openrouter";
 import { consigneAgent } from "./regles";
 import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
-import type { Notion, Programme } from "./perimetre";
+import { creerTuteurClasse } from "./tuteur-classe";
+import type { Motif, Notion, Programme } from "./perimetre";
 import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
@@ -111,23 +112,31 @@ async function programmeDe(utilisateurId: string): Promise<Programme | null> {
   };
 }
 
-// Seule fonction à utiliser pour répondre à un élève, quel que soit le tuteur.
+async function noterRefus({ agentId, utilisateurId, motif }: { agentId: string; utilisateurId: string; motif: Motif }) {
+  const { error } = await createAdminClient()
+    .from("ai_scope_refusals")
+    .insert({ agent_id: agentId, user_id: utilisateurId, reason: motif });
+  if (error) throw new Error("Refus non enregistré.");
+}
+
+async function bloquer(usageId: string) {
+  const { error } = await createAdminClient().rpc("ai_block_answer", { p_usage: usageId });
+  if (error) throw new Error("Blocage non enregistré.");
+}
+
+// Réponse limitée aux leçons validées du programme, pour tous les tuteurs spécialisés.
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
-  const admin = createAdminClient();
-  return creerTuteur({
-    executer: executerAgent,
-    programmeDe,
-    async noterRefus({ agentId, utilisateurId, motif }) {
-      const { error } = await admin
-        .from("ai_scope_refusals")
-        .insert({ agent_id: agentId, user_id: utilisateurId, reason: motif });
-      if (error) throw new Error("Refus non enregistré.");
-    },
-    async bloquer(usageId) {
-      const { error } = await admin.rpc("ai_block_answer", { p_usage: usageId });
-      if (error) throw new Error("Blocage non enregistré.");
-    },
-  })(demande);
+  return creerTuteur({ executer: executerAgent, programmeDe, noterRefus, bloquer })(demande);
+}
+
+// Tuteur ouvert à toutes les classes, utilisé quand l'administrateur active ATHENA.
+export async function tuteurClasseActif(): Promise<boolean> {
+  const { data } = await createAdminClient().from("ai_agents").select("enabled").eq("id", "athena").maybeSingle();
+  return data?.enabled === true;
+}
+
+export function repondreClasse(demande: Parameters<ReturnType<typeof creerTuteurClasse>>[0]) {
+  return creerTuteurClasse({ executer: executerAgent, noterRefus, bloquer })(demande);
 }
 
 // Un agent destiné aux élèves refuse de rédiger ici sans périmètre : passer par repondreEleve.

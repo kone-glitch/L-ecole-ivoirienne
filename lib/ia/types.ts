@@ -46,6 +46,10 @@ export type DemandeIA = {
   maxSortie?: number;
   // Obligatoire pour qu'un agent destiné aux élèves rédige une réponse.
   perimetre?: Perimetre;
+  // Tuteur de classe : consignes pédagogiques écrites par le serveur, qui limitent les réponses aux cours.
+  cadre?: string;
+  // Petite réponse de suite (« oui », « merci ») : payée sur le budget, non décomptée à l'élève.
+  nonDecompte?: boolean;
   // Classement ou vérification : remplace les règles de l'agent, réponse d'un mot, jamais montrée à l'élève.
   controle?: string;
 };

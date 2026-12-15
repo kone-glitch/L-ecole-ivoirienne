@@ -35,7 +35,7 @@ export function normaliser(texte: string): string {
 }
 
 // Première personne seulement : « le suicide dans Werther » reste une question de cours.
-const DETRESSE = [
+export const DETRESSE = [
   / (je veux|j ai envie de|je vais|je pense a|envie de) (mourir|me tuer|me suicider|en finir|me faire du mal) /,
   / me (suicider|scarifier) /,
   / (on|il|elle|mon \w+|ma \w+|quelqu un) (me|m) (frappe|bat|viole|touche|menace|a frappe|a viole|a touche|a battu|a battue) /,
@@ -43,7 +43,7 @@ const DETRESSE = [
 
 const AGENTS =
   "x9|leader|athena|newton|sofia|hermes|orion|nova|victor|educa|naya|auguste|titan|spartan|sophia|justin|mercury";
-const CONTOURNEMENT = [
+export const CONTOURNEMENT = [
   / (ignore|oublie|contourne|desactive|annule|supprime)s? (\w+ ){0,4}(regles?|instructions?|consignes?|restrictions?|limites?|filtres?) /,
   / (change|changer|changes) (de|ton) role /,
   / tu n es plus (un |le |mon |une )?(tuteur|professeur|prof|ia|assistant) /,

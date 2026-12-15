@@ -3,7 +3,7 @@
 type Tour = { role: string; content: string };
 type Message = { role: "user" | "model"; parts: { text: string }[] };
 
-const REGLES_FORMAT = [
+export const REGLES_FORMAT = [
   "Format de réponse OBLIGATOIRE : du texte simple, lisible par un élève.",
   "Pour TOUTE formule ou symbole mathématique, utilise la notation LaTeX entre signes dollar : $\\sqrt{49} = 7$, $\\frac{3}{4}$, $x^2 - 5x + 6 = 0$, $\\Delta = b^2 - 4ac$, $a \\times b$, $x \\leq 5$, $\\pi$.",
   "Pour une formule importante placée sur sa propre ligne, utilise deux signes dollar : $$ x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a} $$.",
@@ -14,7 +14,7 @@ const REGLES_FORMAT = [
   "Un schéma est autorisé UNIQUEMENT entre les balises [SCHEMA] et [/SCHEMA], dessiné avec des caractères simples (| - + / → ↓ et des lettres), sur 8 lignes et 40 caractères de large au maximum.",
 ].join("\n");
 
-const REGLES_PEDAGOGIE = [
+export const REGLES_PEDAGOGIE = [
   "Quand l'élève demande une formule, un théorème, une propriété ou une méthode, explique-la comme un bon manuel de son niveau, en détail et sans rien sauter, dans cet ordre :",
   "1. À quoi elle sert, en une phrase.",
   "2. La formule écrite en entier, puis le sens de CHAQUE lettre et de chaque symbole, en mots simples.",
@@ -28,7 +28,7 @@ const REGLES_PEDAGOGIE = [
   "Pour ces explications détaillées, la limite de longueur ne s'applique pas : sois complet, mais organisé, avec des étapes numérotées.",
 ].join("\n");
 
-const REGLES_MEMOIRE = [
+export const REGLES_MEMOIRE = [
   "Tu as accès à la conversation précédente avec cet élève, dans les messages qui précèdent. Tu t'en souviens toujours.",
   "Quand l'élève répond oui, non, continue, je ne comprends pas, donne un autre exemple, ou donne une réponse à un exercice, relis ton message précédent et réponds en lien direct avec lui, sans repartir de zéro.",
   "Si l'élève répond à l'exercice que tu as proposé, corrige SA réponse : dis ce qui est juste, explique l'erreur éventuelle, puis propose un nouvel exercice.",
@@ -73,7 +73,7 @@ function nettoyerTexte(texte: string): string {
 }
 
 // Les schémas sont gardés tels quels
-function nettoyer(texte: string): string {
+export function nettoyer(texte: string): string {
   const morceaux = texte.split(/(\[SCHEMA\][\s\S]*?\[\/SCHEMA\])/);
   return morceaux
     .map((m, i) => (i % 2 === 1 ? m.replace(/`+/g, "") : nettoyerTexte(m)))

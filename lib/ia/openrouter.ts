@@ -23,7 +23,8 @@ export function creerOpenRouter(cle: string | undefined, appel: typeof fetch = f
           model: modele.id,
           messages,
           max_tokens: maxSortie,
-          temperature: temperature ?? 0.4,
+          // Les modèles Claude refusent une température différente de leur réglage d'origine.
+          ...(modele.id.startsWith("anthropic/") ? {} : { temperature: temperature ?? 0.4 }),
           ...(modele.reasoning ? { reasoning: { enabled: false } } : {}),
           provider: {
             // Ni conservation ni réutilisation des messages des élèves.
@@ -64,6 +65,10 @@ export function creerOpenRouter(cle: string | undefined, appel: typeof fetch = f
     const choix = corps?.choices?.[0];
     if (!corps || corps.error || choix?.error || choix?.finish_reason === "error")
       return { ...infos, ok: false, facture, code: "generation", essayerAutre: true };
+
+    // Contenu refusé par le modèle : rien n'est montré, même si un début de texte est arrivé.
+    if (choix?.finish_reason === "content_filter")
+      return { ...infos, ok: false, facture, code: "refus_contenu", essayerAutre: false };
 
     const texte = typeof choix?.message?.content === "string" ? choix.message.content.trim() : "";
     if (!texte) return { ...infos, ok: false, facture, code: "reponse_vide", essayerAutre: false };

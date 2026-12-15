@@ -22,18 +22,18 @@ export function creerRouteur({
 }: {
   depot: Depot;
   fournisseur: Fournisseur;
-  consigne: (agent: AgentIA, perimetre?: Perimetre) => string;
+  consigne: (agent: AgentIA, perimetre?: Perimetre, cadre?: string) => string;
 }): Executer {
   return async function executer(demande: DemandeIA): Promise<ReponseIA> {
     const agent = await depot.agent(demande.agentId, demande.utilisateurId ?? null);
     if (!agent) return { ok: false, code: "agent_inactif" };
-    // Verrou : aucun tuteur, présent ou futur, ne répond à un élève sans leçon autorisée.
-    if (agent.for_students && !demande.controle && !demande.perimetre) return { ok: false, code: "perimetre_requis" };
+    // Verrou : aucun tuteur, présent ou futur, ne répond à un élève sans leçon autorisée ou cadre scolaire.
+    if (agent.for_students && !demande.controle && !demande.perimetre && !demande.cadre) return { ok: false, code: "perimetre_requis" };
     if (!demande.messages.some((m) => m.role === "user" && m.content.trim()))
       return { ok: false, code: "demande_vide" };
 
     // Les règles passent toujours en premier ; l'appelant ne peut pas les retirer.
-    const messages: MessageIA[] = [{ role: "system", content: demande.controle ?? consigne(agent, demande.perimetre) }, ...demande.messages];
+    const messages: MessageIA[] = [{ role: "system", content: demande.controle ?? consigne(agent, demande.perimetre, demande.cadre) }, ...demande.messages];
     const jetonsEntree = majorerJetons(messages);
     const maxSortie = Math.min(
       demande.controle ? SORTIE_CONTROLE : (demande.maxSortie ?? agent.max_output_tokens),
@@ -53,7 +53,7 @@ export function creerRouteur({
         utilisateurId: demande.utilisateurId ?? null,
         jetonsEntree,
         jetonsSortie: maxSortie,
-        objet: demande.controle ? "controle" : "reponse",
+        objet: demande.controle || demande.nonDecompte ? "controle" : "reponse",
       });
       if (statut !== "ok" || !usageId) {
         code = statut === "ok" ? "erreur_budget" : statut;
