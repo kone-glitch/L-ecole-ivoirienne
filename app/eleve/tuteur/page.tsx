@@ -70,7 +70,7 @@ export default async function Page({
           <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {c && messages && messages.length > 0 ? (
+          {peutTelecharger && c && messages && messages.length > 0 ? (
             <a
               href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
               download

@@ -24,6 +24,14 @@ export default async function Page({
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role !== "student") redirect("/parent");
 
+  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
+  const { data: limites } = await supabase
+    .from("tier_limits")
+    .select("can_download")
+    .eq("tier", offre ?? "gratuit")
+    .single();
+  const peutTelecharger = Boolean(limites?.can_download);
+
   const { data: conversations } = await supabase
     .from("conversations")
     .select("id, title, created_at")
@@ -54,7 +62,9 @@ export default async function Page({
       {jours > 0 && (
         <p className="mb-4 text-sm text-slate-600">
           Tes conversations sont supprimées automatiquement après {jours} jours sans activité.
-          Pour en garder une, utilise le bouton « Télécharger » : elle sera enregistrée sur ton appareil.
+          {peutTelecharger
+            ? "Pour en garder une, utilise le bouton « Télécharger » : elle sera enregistrée sur ton appareil."
+            : "Le téléchargement pour les garder est inclus dans les offres Standard et Premium."}
         </p>
       )}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
@@ -72,14 +82,16 @@ export default async function Page({
                   </span>
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
-                <a
-                  href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c.id)}`}
-                  download
-                  className="student-button student-button-secondary student-history-download"
-                  aria-label={`Télécharger la conversation ${c.title ?? ""}`}
-                >
-                  <Download size={15} aria-hidden="true" /> Télécharger
-                </a>
+                {peutTelecharger && (
+                  <a
+                    href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c.id)}`}
+                    download
+                    className="student-button student-button-secondary student-history-download"
+                    aria-label={`Télécharger la conversation ${c.title ?? ""}`}
+                  >
+                    <Download size={15} aria-hidden="true" /> Télécharger
+                  </a>
+                )}
                 <form action={supprimerConversation}>
                   <input type="hidden" name="id" value={c.id} />
                   <BoutonConfirme

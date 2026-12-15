@@ -1156,3 +1156,17 @@ html[data-theme="bleu-safran"] .home-plan-standard {
     transition: none;
   }
 }
+
+.home-action-contest:disabled {
+  color: var(--theme-muted);
+  border-color: var(--theme-border);
+  background: var(--theme-surface);
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.home-action-contest:disabled span {
+  font-size: 0.72rem;
+  font-weight: 600;
+}
