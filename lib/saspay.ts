@@ -224,7 +224,10 @@ function urlCheckout(value: unknown, mode: ModeSasPay): string {
   // Jamais vers les adresses techniques (API, documentation),
   // ni vers un environnement de test quand le site encaisse pour de vrai.
   const hoteTechnique = /^(api|sandbox-api|docs)\./.test(hote);
-  const mauvaisEnvironnement = mode === "production" && hote.includes("sandbox");
+  // En test, la documentation SasPay (docs.saspay.me/sandbox.md) fixe un hôte unique ; en production,
+  // les sous-domaines restent ouverts car une liste trop courte a déjà bloqué tous les paiements.
+  const mauvaisEnvironnement =
+    mode === "sandbox" ? hote !== "sandbox-checkout.saspay.me" : hote.includes("sandbox");
   if (
     checkout.protocol !== "https:" ||
     !domaineSasPay ||

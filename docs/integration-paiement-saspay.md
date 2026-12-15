@@ -8,6 +8,7 @@ Le site crée une session de checkout SasPay depuis le serveur puis redirige le 
 - Créer une clé API avec le scope `PAYIN`.
 - Les comptes et clés sandbox sont séparés de la production.
 - La production utilise `https://api.saspay.me`; le sandbox utilise `https://sandbox-api.saspay.me`. Le mode est choisi par l'hôte, pas seulement par le préfixe de la clé.
+- En sandbox, la page de règlement est toujours sur `sandbox-checkout.saspay.me` ([documentation sandbox](https://docs.saspay.me/sandbox.md)) : tout autre hôte est refusé. En production, les sous-domaines de `saspay.me` restent acceptés, sauf ceux de test et les adresses techniques.
 - SasPay se décrit comme une couche technique d'intégration; les conditions et l'éligibilité des prestataires de paiement sous-jacents s'appliquent aussi.
 
 ## Moyens disponibles pour la Côte d'Ivoire
