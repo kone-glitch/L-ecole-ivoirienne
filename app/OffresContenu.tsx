@@ -199,7 +199,15 @@ export default async function OffresContenu({
               <h2 className="text-lg font-bold">{NOMS[tier]}</h2>
               {actuelle && <p className="mb-2 text-xs font-semibold text-emerald-700">Offre actuelle</p>}
               <ul className="mb-4 mt-2 space-y-1 text-sm text-slate-700">
-                {l && decrire(l, role).map((ligne) => <li key={ligne}>✓ {ligne}</li>)}
+                {l && decrire(l, role).map((ligne) => {
+                  const inclus = !ligne.startsWith("Pas de");
+                  return (
+                    <li key={ligne} className={inclus ? undefined : "text-slate-500"}>
+                      <span aria-hidden="true" className={inclus ? "font-bold text-emerald-700" : "font-bold text-slate-400"}>{inclus ? "✓" : "✕"}</span>{" "}
+                      {ligne}
+                    </li>
+                  );
+                })}
               </ul>
               {tier === "gratuit" ? (
                 <p className="text-sm text-slate-500">Toujours disponible.</p>
@@ -211,7 +219,11 @@ export default async function OffresContenu({
                       <input type="hidden" name="retour" value={retour} />
                       {parent && beneficiaireId ? <input type="hidden" name="student_id" value={beneficiaireId} /> : null}
                       <span>
-                        {PERIODES[p.period] ?? p.period} · {dureeForfait(p.duration_days)} : <strong>{prix(p.price_xof)}</strong>
+                        <strong className="text-base">{prix(p.price_xof)}</strong>{" "}
+                        <span className="text-slate-600">
+                          · {PERIODES[p.period] ?? p.period}
+                          {(PERIODES[p.period] ?? p.period) === dureeForfait(p.duration_days) ? "" : ` (${dureeForfait(p.duration_days)})`}
+                        </span>
                       </span>
                       <button
                         type="submit"

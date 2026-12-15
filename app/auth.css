@@ -202,3 +202,47 @@
     padding: 1.35rem 1.1rem 1.2rem;
   }
 }
+
+/* Pages de paiement : même cadre que l'authentification, contenu en carte centrée */
+.pay-secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--theme-link);
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.pay-shell > main {
+  width: 100%;
+  max-width: 30rem !important;
+  margin: clamp(1.5rem, 5vw, 3.5rem) auto 0 !important;
+  padding: 1.75rem 1.6rem 1.25rem !important;
+  border: 1px solid var(--theme-border);
+  border-top: 4px solid var(--brand-secondary, var(--theme-accent));
+  border-radius: var(--theme-radius-card);
+  background: var(--theme-surface);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--theme-text) 9%, transparent);
+}
+
+.pay-shell > main h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.pay-shell section[aria-label="Détail de l’offre"] {
+  border-radius: var(--theme-radius-control);
+  background: var(--theme-surface-alt);
+  box-shadow: none;
+}
+
+@media (max-width: 520px) {
+  .pay-secure {
+    font-size: 0.78rem;
+  }
+
+  .pay-shell > main {
+    margin-top: 1rem !important;
+    padding: 1.35rem 1.1rem 1rem !important;
+  }
+}
