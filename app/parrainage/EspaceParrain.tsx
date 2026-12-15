@@ -54,7 +54,7 @@ export default async function EspaceParrain({
   }
 
   const code = await codeDuParrain(profil.id, profil.full_name);
-  const [{ data: parrain }, { data: reglages }, solde, { count: invites }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }] =
+  const [{ data: parrain }, { data: reglages }, solde, { count: invites }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }] =
     await Promise.all([
       admin.from("referrers").select("custom_pct, payout_operator, payout_phone, payout_name, active").eq("user_id", profil.id).single(),
       admin.from("referral_settings").select("tier, commission_pct, commission_fixed_xof, invitee_discount_pct").order("tier"),
@@ -65,7 +65,7 @@ export default async function EspaceParrain({
         .select("id, amount_xof, status, available_at, created_at")
         .eq("referrer_id", profil.id)
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(30),
       admin.from("plans").select("id, tier, period, price_xof").eq("active", true).in("tier", ["standard", "premium"]).order("price_xof"),
       role === "parent"
         ? admin.from("profiles").select("id, full_name").eq("parent_id", profil.id).eq("role", "student")
@@ -76,6 +76,19 @@ export default async function EspaceParrain({
         .eq("referrer_id", profil.id)
         .eq("status", "requested")
         .maybeSingle(),
+      admin
+        .from("referral_payouts")
+        .select("id, mode, amount_xof, created_at")
+        .eq("referrer_id", profil.id)
+        .order("created_at", { ascending: false })
+        .limit(30),
+      admin
+        .from("referral_withdrawals")
+        .select("id, amount_xof, created_at, processed_at")
+        .eq("referrer_id", profil.id)
+        .eq("status", "rejected")
+        .order("created_at", { ascending: false })
+        .limit(10),
     ]);
   const compteComplet = Boolean(parrain?.payout_operator && parrain?.payout_phone && parrain?.payout_name);
 
@@ -83,13 +96,52 @@ export default async function EspaceParrain({
   const lienEleve = `${site}/inscription-eleve?ref=${code}`;
   const lienParent = `${site}/inscription?ref=${code}`;
   const reduction = Math.max(0, ...(reglages ?? []).map((r) => Number(r.invitee_discount_pct)));
-  const message = encodeURIComponent(
-    `Je révise le BEPC et le BAC avec L’École Ivoirienne : un tuteur qui explique pas à pas, des cours et des annales.` +
-      (reduction > 0 ? ` Avec mon lien tu as ${reduction} % de réduction :` : " Inscris-toi avec mon lien :") +
-      ` ${lienEleve}`,
-  );
+  const messageBase = "Je révise le BEPC et le BAC avec L’École Ivoirienne : un tuteur qui explique pas à pas, des cours et des annales.";
+  const mentionReduction = reduction > 0
+    ? " Avec mon lien, tu peux bénéficier d’une réduction allant jusqu’à " + reduction + " % :"
+    : " Inscris-toi avec mon lien :";
+  const messageEleve = messageBase + mentionReduction;
+  const messageParent = "Je te recommande L’École Ivoirienne pour accompagner les révisions de ton enfant." + mentionReduction;
   const argentPossible = peutRecevoirArgent(profil);
   const plansConvertibles = (plans ?? []).filter((p) => p.price_xof <= solde.solde);
+  const totalGagne = solde.attente + solde.disponible;
+  type Mouvement = { cle: string; date: string; libelle: string; detail: string; montant: number; neutre?: boolean; barre?: boolean };
+  const releve: Mouvement[] = [
+    ...(commissions ?? []).map((c) => ({
+      cle: `c${c.id}`,
+      date: c.created_at,
+      libelle: "Commission",
+      detail:
+        c.status === "cancelled"
+          ? "Annulée"
+          : new Date(c.available_at) > new Date()
+            ? `Disponible le ${new Date(c.available_at).toLocaleDateString("fr-FR")}`
+            : "Disponible",
+      montant: c.amount_xof,
+      neutre: c.status === "cancelled",
+      barre: c.status === "cancelled",
+    })),
+    ...(versements ?? []).map((v) => ({
+      cle: `v${v.id}`,
+      date: v.created_at,
+      libelle: v.mode === "credit" ? "Converti en abonnement" : "Retrait envoyé",
+      detail: v.mode === "credit" ? "Payé avec ton solde" : "Envoyé sur ton compte de retrait",
+      montant: -v.amount_xof,
+    })),
+    ...(retraitEnCours
+      ? [{ cle: "rq", date: new Date().toISOString(), libelle: "Retrait demandé", detail: "En cours de traitement, montant réservé", montant: -retraitEnCours.amount_xof }]
+      : []),
+    ...(retraitsRefuses ?? []).map((w) => ({
+      cle: `w${w.id}`,
+      date: w.processed_at ?? w.created_at,
+      libelle: "Retrait refusé",
+      detail: "Le montant est revenu sur ton solde",
+      montant: w.amount_xof,
+      neutre: true,
+    })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 30);
   const perso = parrain?.custom_pct === null || parrain?.custom_pct === undefined ? null : Number(parrain.custom_pct);
 
   return (
@@ -97,10 +149,7 @@ export default async function EspaceParrain({
       <header className="parrain-entete">
         <p className="parrain-surtitre"><Gift size={16} aria-hidden="true" /> PARRAINAGE</p>
         <h1>Inviter et gagner</h1>
-        <p>
-          Partage ton lien. À chaque paiement d’un ami inscrit avec ton lien, tu gagnes une commission
-          {reduction > 0 ? `, et lui a ${reduction} % de réduction` : ""}.
-        </p>
+        <p>Partage le lien adapté à ton proche. Son inscription sera associée à ton compte et les récompenses suivent les règles affichées ici.</p>
       </header>
 
       {ok && <p className="parrain-ok" role="status">{ok}</p>}
@@ -110,13 +159,23 @@ export default async function EspaceParrain({
       )}
 
       <section className="parrain-carte parrain-lien">
-        <h2><Share2 size={18} aria-hidden="true" /> Ton lien d’invitation</h2>
+        <h2><Share2 size={18} aria-hidden="true" /> 1. Choisis et partage ton lien</h2>
+        <p className="parrain-lien-aide">Utilise le lien correspondant au compte que ton proche veut créer.</p>
         <p className="parrain-code">Code : <strong>{code}</strong></p>
-        <CopierLien lien={lienEleve} libelle="Lien pour un élève" />
-        <CopierLien lien={lienParent} libelle="Lien pour un parent" />
-        <a className="parrain-whatsapp" href={`https://wa.me/?text=${message}`} target="_blank" rel="noopener noreferrer">
-          Partager sur WhatsApp
-        </a>
+        <div className="parrain-destinations">
+          <CopierLien
+            lien={lienEleve}
+            libelle="Inviter un élève"
+            description="Il créera directement son compte élève."
+            message={messageEleve}
+          />
+          <CopierLien
+            lien={lienParent}
+            libelle="Inviter un parent"
+            description="Il créera un compte parent pour suivre son enfant."
+            message={messageParent}
+          />
+        </div>
         <ul className="parrain-taux">
           {(reglages ?? []).map((r) => (
             <li key={r.tier}>
@@ -128,11 +187,29 @@ export default async function EspaceParrain({
         </ul>
       </section>
 
-      <section className="parrain-grille" aria-label="Tes gains">
-        <div className="parrain-chiffre"><span>Amis inscrits</span><strong>{invites ?? 0}</strong></div>
-        <div className="parrain-chiffre"><span>En attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
-        <div className="parrain-chiffre is-fort"><span>Disponible</span><strong>{fcfa(Math.max(0, solde.solde))}</strong></div>
-        <div className="parrain-chiffre"><span>Déjà reçu</span><strong>{fcfa(solde.verse)}</strong>{solde.reserve > 0 && <small>{fcfa(solde.reserve)} en cours de retrait</small>}</div>
+      <section className="parrain-carte parrain-parcours" aria-labelledby="parrain-comment-title">
+        <h2 id="parrain-comment-title">2. Comment ça marche ?</h2>
+        <ol className="parrain-etapes">
+          <li><span>1</span><div><strong>Ton proche ouvre le lien</strong><p>Le code est conservé pendant 30 jours sur son appareil.</p></div></li>
+          <li><span>2</span><div><strong>Il crée son compte</strong><p>Son inscription est alors rattachée à ton invitation.</p></div></li>
+          <li><span>3</span><div><strong>Il règle un abonnement</strong><p>Après confirmation du paiement, la commission apparaît dans ton solde. Elle devient disponible après {config.hold_days} jour{config.hold_days > 1 ? "s" : ""}.</p></div></li>
+        </ol>
+      </section>
+
+      <section className="parrain-carte parrain-compte" aria-labelledby="parrain-compte-titre">
+        <h2 id="parrain-compte-titre"><Wallet size={18} aria-hidden="true" /> Mon compte de commissions</h2>
+        <p className="parrain-compte-aide">Chaque commission s’ajoute ici automatiquement après un paiement confirmé.</p>
+        <div className="parrain-compte-solde">
+          <span>Solde disponible</span>
+          <strong>{fcfa(Math.max(0, solde.solde))}</strong>
+          {solde.reserve > 0 && <small>{fcfa(solde.reserve)} réservés pour ton retrait en cours</small>}
+        </div>
+        <div className="parrain-grille">
+          <div className="parrain-chiffre"><span>Total gagné</span><strong>{fcfa(totalGagne)}</strong></div>
+          <div className="parrain-chiffre"><span>En attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
+          <div className="parrain-chiffre"><span>Déjà utilisé</span><strong>{fcfa(solde.verse)}</strong></div>
+          <div className="parrain-chiffre"><span>Amis inscrits</span><strong>{invites ?? 0}</strong></div>
+        </div>
       </section>
 
       <section className="parrain-carte">
@@ -238,22 +315,22 @@ export default async function EspaceParrain({
       </section>
 
       <section className="parrain-carte">
-        <h2>Dernières commissions</h2>
-        {(commissions ?? []).length === 0 ? (
-          <p className="parrain-note">Pas encore de commission. Partage ton lien pour commencer.</p>
+        <h2>Relevé du compte</h2>
+        {releve.length === 0 ? (
+          <p className="parrain-note">Aucun mouvement pour l’instant. Partage ton lien pour gagner ta première commission.</p>
         ) : (
-          <ul className="parrain-liste">
-            {(commissions ?? []).map((c) => (
-              <li key={c.id}>
-                <span>{new Date(c.created_at).toLocaleDateString("fr-FR")}</span>
-                <strong>{fcfa(c.amount_xof)}</strong>
-                <em>
-                  {c.status === "cancelled"
-                    ? "Annulée"
-                    : new Date(c.available_at) > new Date()
-                      ? `Disponible le ${new Date(c.available_at).toLocaleDateString("fr-FR")}`
-                      : "Disponible"}
-                </em>
+          <ul className="parrain-liste parrain-releve">
+            {releve.map((m) => (
+              <li key={m.cle}>
+                <span>{new Date(m.date).toLocaleDateString("fr-FR")}</span>
+                <div>
+                  <b>{m.libelle}</b>
+                  <em>{m.detail}</em>
+                </div>
+                <strong className={m.barre ? "is-neutre is-barre" : m.neutre ? "is-neutre" : m.montant < 0 ? "is-sortie" : "is-entree"}>
+                  {m.neutre ? "" : m.montant < 0 ? "− " : "+ "}
+                  {fcfa(Math.abs(m.montant))}
+                </strong>
               </li>
             ))}
           </ul>

@@ -65,6 +65,14 @@
 
 .parrain-lien h2 { color: #fff; }
 
+.parrain-lien-aide {
+  margin: -0.35rem 0 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+}
+
+.parrain-code { margin: 0; }
+
 .parrain-code strong {
   padding: 0.15rem 0.5rem;
   border-radius: 0.4rem;
@@ -73,54 +81,138 @@
   letter-spacing: 0.08em;
 }
 
-.parrain-copier {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  opacity: 0.95;
+.parrain-destinations {
+  display: grid;
+  gap: 0.75rem;
 }
 
-.parrain-copier div {
+.parrain-destination {
   display: flex;
-  gap: 0.4rem;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border: 1px solid rgba(11, 61, 42, 0.12);
+  border-radius: 0.9rem;
+  background: #fff;
+  color: #123D31;
+}
+
+.parrain-destination-titre h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.parrain-destination-titre p {
+  margin: 0.2rem 0 0;
+  color: #4A5B55;
+  font-size: 0.84rem;
+}
+
+.parrain-copier {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: #4A5B55;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .parrain-copier input {
+  width: 100%;
   min-width: 0;
-  flex: 1;
-  min-height: 2.6rem;
+  min-height: 2.9rem;
   padding: 0 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid #CFDCD5;
   border-radius: 0.65rem;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  font-size: 0.85rem;
+  background: #F7FAF8;
+  color: #123D31;
+  font-size: 0.82rem;
 }
 
-.parrain-copier button {
+.parrain-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.parrain-copier-bouton,
+.parrain-whatsapp {
   display: inline-flex;
+  min-height: 3rem;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
-  padding: 0 0.85rem;
-  border: 0;
+  padding: 0.55rem 0.75rem;
   border-radius: 0.65rem;
-  background: #fff;
-  color: #0B3D2A;
+  font-size: 0.88rem;
   font-weight: 800;
   cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+}
+
+.parrain-copier-bouton {
+  border: 0;
+  background: #0B7A4B;
+  color: #fff;
 }
 
 .parrain-whatsapp {
-  display: inline-flex;
-  min-height: 2.9rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.8rem;
-  background: var(--cta, #F77F00);
-  color: var(--cta-ink, #1F1300);
+  background: #0D7469;
+  color: #fff;
+}
+
+.parrain-copier-bouton:hover { background: #075B38; }
+.parrain-whatsapp:hover { background: #095B54; }
+.parrain-copier-bouton:focus-visible,
+.parrain-whatsapp:focus-visible,
+.parrain-copier input:focus-visible {
+  outline: 3px solid #B35600;
+  outline-offset: 2px;
+}
+
+.parrain-retour-copie {
+  min-height: 1.1rem;
+  margin: 0;
+  color: #0B5E3A;
+  font-size: 0.78rem;
+}
+
+.parrain-parcours h2 { margin: 0; }
+
+.parrain-etapes {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parrain-etapes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.parrain-etapes li > span {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #E7F4EE;
+  color: #075B38;
   font-weight: 800;
-  text-decoration: none;
+}
+
+.parrain-etapes strong { color: #123D31; }
+.parrain-etapes p { margin: 0.1rem 0 0; color: #4A5B55; font-size: 0.86rem; }
+
+@media (min-width: 640px) {
+  .parrain-destinations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .parrain-taux {
@@ -238,3 +330,26 @@
 .parrain-bouton-clair { background: #E7F4EE; color: #0B5E3A; }
 .parrain-bouton:disabled { cursor: not-allowed; opacity: 0.55; }
 .parrain-chiffre small { color: #8A4300; font-size: 0.72rem; }
+
+/* Compte de commissions */
+.parrain-compte-aide { margin: -0.35rem 0 0; color: #4A5B55; font-size: 0.9rem; }
+.parrain-compte-solde {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid #F7B267;
+  border-radius: 0.9rem;
+  background: #FFF6EA;
+}
+.parrain-compte-solde span { color: #8A4300; font-size: 0.85rem; font-weight: 700; }
+.parrain-compte-solde strong { color: #1F1300; font-size: 2rem; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.parrain-compte-solde small { color: #8A4300; font-size: 0.8rem; }
+.parrain-releve li { grid-template-columns: 5.8rem 1fr auto; align-items: center; }
+.parrain-releve li div { display: flex; min-width: 0; flex-direction: column; }
+.parrain-releve b { font-weight: 700; }
+.parrain-releve strong { white-space: nowrap; }
+.parrain-releve .is-entree { color: #0B6B42; }
+.parrain-releve .is-sortie { color: #9B1C1C; }
+.parrain-releve .is-neutre { color: #60716B; }
+.parrain-releve .is-barre { text-decoration: line-through; }
