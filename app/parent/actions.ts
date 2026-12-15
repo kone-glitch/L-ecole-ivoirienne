@@ -127,6 +127,22 @@ export async function lierEnfant(formData: FormData) {
     retour("Vous avez atteint le nombre d'enfants autorisé par votre offre.");
 
   const admin = createAdminClient();
+
+  // Limite des essais : 5 codes faux par heure et par parent, et un plafond global
+  // contre les essais répartis sur plusieurs comptes.
+  const ilYaUneHeure = new Date(Date.now() - 3_600_000).toISOString();
+  const [{ count: ratesParent, error: e1 }, { count: ratesTotal, error: e2 }] = await Promise.all([
+    admin.from("family_link_attempts").select("id", { count: "exact", head: true })
+      .eq("parent_id", user.id).eq("success", false).gte("created_at", ilYaUneHeure),
+    admin.from("family_link_attempts").select("id", { count: "exact", head: true })
+      .eq("success", false).gte("created_at", ilYaUneHeure),
+  ]);
+  if (e1 || e2) retour("La liaison est momentanément indisponible. Réessayez dans quelques minutes.");
+  if ((ratesParent ?? 0) >= 5)
+    retour("Trop de codes incorrects. Par sécurité, réessayez dans une heure, avec le code affiché dans l'espace de votre enfant.");
+  if ((ratesTotal ?? 0) >= 300)
+    retour("La liaison est momentanément limitée. Réessayez un peu plus tard.");
+
   const { data: eleve } = await admin
     .from("profiles")
     .select("id, full_name")
@@ -134,7 +150,14 @@ export async function lierEnfant(formData: FormData) {
     .eq("role", "student")
     .is("parent_id", null)
     .maybeSingle();
-  if (!eleve) retour("Code introuvable, ou cet élève est déjà lié à un parent.");
+  if (!eleve) {
+    await admin.from("family_link_attempts").insert({ parent_id: user.id, success: false });
+    const restants = Math.max(0, 4 - (ratesParent ?? 0));
+    retour(
+      "Code introuvable, ou cet élève est déjà lié à un parent." +
+        (restants > 0 ? ` Il vous reste ${restants} essai${restants > 1 ? "s" : ""} cette heure-ci.` : " Réessayez dans une heure."),
+    );
+  }
 
   const { error } = await admin
     .from("profiles")
@@ -142,6 +165,7 @@ export async function lierEnfant(formData: FormData) {
     .eq("id", eleve.id)
     .is("parent_id", null);
   if (error) retour("Impossible de lier ce compte.");
+  await admin.from("family_link_attempts").insert({ parent_id: user.id, success: true });
 
   revalidatePath("/parent");
   retour(`${eleve.full_name} est maintenant lié à votre compte. Choisissez son offre depuis sa fiche dans l'espace parent.`, true, planId);

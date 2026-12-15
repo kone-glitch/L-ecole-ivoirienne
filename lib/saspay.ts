@@ -221,7 +221,20 @@ function urlCheckout(value: unknown, mode: ModeSasPay): string {
   // on accepte uniquement le domaine du prestataire, en HTTPS, sans identifiants ni port.
   const hote = checkout.hostname.toLowerCase();
   const domaineSasPay = hote === "saspay.me" || hote.endsWith(".saspay.me");
-  if (checkout.protocol !== "https:" || !domaineSasPay || checkout.username || checkout.password || checkout.port) {
+  // Jamais vers les adresses techniques (API, documentation),
+  // ni vers un environnement de test quand le site encaisse pour de vrai.
+  const hoteTechnique = /^(api|sandbox-api|docs)\./.test(hote);
+  const mauvaisEnvironnement = mode === "production" && hote.includes("sandbox");
+  if (
+    checkout.protocol !== "https:" ||
+    !domaineSasPay ||
+    hoteTechnique ||
+    mauvaisEnvironnement ||
+    checkout.username ||
+    checkout.password ||
+    checkout.port ||
+    checkout.pathname.startsWith("/api/")
+  ) {
     // Seul le nom d'hôte est journalisé : jamais l'URL complète ni ses paramètres.
     console.error("[saspay] Adresse de règlement refusée", checkout.protocol, hote.slice(0, 120), mode);
     throw new Error("SASPAY_URL_INVALIDE");

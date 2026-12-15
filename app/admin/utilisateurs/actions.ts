@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireAdminPermission } from "@/lib/admin-access";
+import { requireAdminPermission, requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -13,7 +13,9 @@ function retour(message: string, ok = false): never {
 }
 
 export async function activerManuellement(formData: FormData) {
-  const acces = await requireAdminPermission("users:manage");
+  // Un paiement reçu hors plateforme ne peut pas être vérifié automatiquement :
+  // seul l'administrateur principal peut le déclarer et activer l'abonnement.
+  const acces = await requirePrincipalAdmin();
   const userId = String(formData.get("user_id") ?? "");
   const planId = Number(formData.get("plan_id"));
   const moyen = String(formData.get("moyen") ?? "");

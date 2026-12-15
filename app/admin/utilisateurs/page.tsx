@@ -156,6 +156,11 @@ export default async function Page({
                   <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
                     Gérer l'abonnement
                   </summary>
+                  {!access.isPrincipal ? (
+                    <p className="mt-3 text-sm text-slate-600">
+                      L'activation d'un paiement reçu hors du site est réservée à l'administrateur principal.
+                    </p>
+                  ) : (
                   <form action={activerManuellement} className="mt-3 grid gap-2 sm:grid-cols-2">
                     <input type="hidden" name="user_id" value={c.id} />
                     <select name="plan_id" required defaultValue="" className="rounded border p-2">
@@ -185,6 +190,7 @@ export default async function Page({
                       Activer l'abonnement
                     </button>
                   </form>
+                  )}
                   {o.offre !== "gratuit" && (
                     <form action={retirerAbonnement} className="mt-2">
                       <input type="hidden" name="user_id" value={c.id} />
