@@ -2149,3 +2149,14 @@
   padding: 0 0.9rem 0.6rem;
   font-size: 0.85rem;
 }
+
+/* Visiteurs */
+.tdb-barres { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 0.3rem; height: 9.5rem; align-items: end; margin: 0; padding: 0; list-style: none; }
+.tdb-barres li { display: flex; height: 100%; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0.2rem; min-width: 0; }
+.tdb-barres-barre { width: 100%; max-width: 1.6rem; border-radius: 0.3rem 0.3rem 0 0; background: var(--theme-primary, #0B7A4B); }
+.tdb-barres-valeur { font-size: 0.7rem; font-weight: 700; color: var(--theme-text, #123D31); }
+.tdb-barres-jour { font-size: 0.62rem; color: var(--theme-muted, #60716B); white-space: nowrap; }
+.tdb-classement { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.tdb-classement li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--theme-border, #EEF3F0); font-size: 0.9rem; }
+.tdb-classement span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 540px) { .tdb-barres-jour { font-size: 0.55rem; writing-mode: vertical-rl; transform: rotate(180deg); } }

@@ -1,7 +1,8 @@
 ﻿import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { enregistrerVisite } from "@/lib/visites";
 
-export async function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest, event: NextFetchEvent) {
   // Webhooks publics, authentifiés par leurs secrets dédiés.
   if (
     request.nextUrl.pathname === "/api/webhooks/jeko" ||
@@ -62,6 +63,9 @@ export async function middleware(request: NextRequest) {
       path: "/",
     });
   }
+
+  // Compteur de visiteurs (anonyme, sans cookie)
+  enregistrerVisite(request, event);
   return response;
 }
 

@@ -8,6 +8,7 @@ import {
   CalendarClock,
   CircleDollarSign,
   Database,
+  Eye,
   Target,
   TrendingUp,
   UserPlus,
@@ -103,6 +104,7 @@ export default async function TableauDeBord() {
     { data: tailleBase },
     { data: fichiers },
     { count: brouillons },
+    { data: visites },
   ] = await Promise.all([
     admin.from("subscriptions").select("tier, status, starts_at, ends_at, student_id, parent_id").eq("status", "active"),
     admin
@@ -128,6 +130,7 @@ export default async function TableauDeBord() {
     admin.rpc("admin_db_size"),
     admin.from("resources").select("file_size"),
     admin.from("resources").select("id", { count: "exact", head: true }).eq("published", false),
+    admin.rpc("site_visits_stats"),
   ]);
 
   const actifs = (abonnements ?? []).filter(
@@ -172,6 +175,21 @@ export default async function TableauDeBord() {
 
   const pObjectif = pourcent(payants, OBJECTIF_PAYANTS);
 
+  type Stats = {
+    aujourdhui: number;
+    pages_aujourdhui: number;
+    visiteurs_7j: number;
+    visiteurs_30j: number;
+    pages_30j: number;
+    mobile_30j: number;
+    par_jour: { jour: string; visiteurs: number; pages: number }[];
+    pages_top: { path: string; visiteurs: number }[];
+    sources_top: { source: string; visiteurs: number }[];
+  };
+  const vs = (visites ?? null) as Stats | null;
+  const maxJour = Math.max(1, ...(vs?.par_jour ?? []).map((j) => j.visiteurs));
+  const visiteursVersInscrits = vs && vs.visiteurs_30j > 0 ? Math.round((inscrits30j / vs.visiteurs_30j) * 1000) / 10 : 0;
+
   return (
     <main className="tdb">
       <header className="tdb-entete">
@@ -215,6 +233,59 @@ export default async function TableauDeBord() {
         <Indicateur icone={Target} titre="Passage à l’abonnement" valeur={`${conversion} %`} aide="abonnés payants sur comptes inscrits" />
         <Indicateur icone={BrainCircuit} titre="Questions au tuteur" valeur={nombre(Number(r.questions_ia_aujourdhui ?? 0))} aide="aujourd’hui" />
       </div>
+
+      <h3 className="tdb-section">Visiteurs du site</h3>
+      {!vs ? (
+        <p className="tdb-vide">Le compteur de visiteurs n’est pas encore activé.</p>
+      ) : (
+        <>
+          <div className="tdb-grille">
+            <Indicateur icone={Eye} titre="Visiteurs aujourd’hui" valeur={nombre(vs.aujourdhui)} aide={`${nombre(vs.pages_aujourdhui)} page${vs.pages_aujourdhui > 1 ? "s" : ""} ouverte${vs.pages_aujourdhui > 1 ? "s" : ""}`} />
+            <Indicateur icone={Eye} titre="Visiteurs sur 7 jours" valeur={nombre(vs.visiteurs_7j)} />
+            <Indicateur icone={Eye} titre="Visiteurs sur 30 jours" valeur={nombre(vs.visiteurs_30j)} aide={`${pourcent(vs.mobile_30j, vs.visiteurs_30j)} % sur téléphone`} />
+            <Indicateur icone={UserPlus} titre="Visiteurs qui s’inscrivent" valeur={`${visiteursVersInscrits.toLocaleString("fr-FR")} %`} aide="inscrits sur visiteurs, 30 jours" />
+          </div>
+          <section className="tdb-panneau" aria-labelledby="tdb-visites-jour">
+            <h3 id="tdb-visites-jour">Visiteurs par jour (14 jours)</h3>
+            <ol className="tdb-barres">
+              {vs.par_jour.map((j) => (
+                <li key={j.jour} title={`${new Date(j.jour).toLocaleDateString("fr-FR")} : ${j.visiteurs} visiteur${j.visiteurs > 1 ? "s" : ""}`}>
+                  <span className="tdb-barres-valeur">{j.visiteurs}</span>
+                  <span className="tdb-barres-barre" style={{ height: `${Math.max(2, (j.visiteurs / maxJour) * 100)}%` }} />
+                  <span className="tdb-barres-jour">{new Date(j.jour).toLocaleDateString("fr-FR", { day: "numeric", month: "numeric", timeZone: "UTC" })}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <div className="tdb-deux">
+            <section className="tdb-panneau" aria-labelledby="tdb-visites-pages">
+              <h3 id="tdb-visites-pages">Pages d’arrivée (30 jours)</h3>
+              {vs.pages_top.length === 0 ? (
+                <p className="tdb-vide">Pas encore de visite enregistrée.</p>
+              ) : (
+                <ul className="tdb-classement">
+                  {vs.pages_top.map((p) => (
+                    <li key={p.path}><span>{p.path === "/" ? "Accueil" : p.path}</span><strong>{nombre(p.visiteurs)}</strong></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="tdb-panneau" aria-labelledby="tdb-visites-sources">
+              <h3 id="tdb-visites-sources">D’où viennent-ils ? (30 jours)</h3>
+              {vs.sources_top.length === 0 ? (
+                <p className="tdb-vide">Pas encore de visite enregistrée.</p>
+              ) : (
+                <ul className="tdb-classement">
+                  {vs.sources_top.map((s) => (
+                    <li key={s.source}><span>{s.source === "direct" ? "Accès direct" : s.source}</span><strong>{nombre(s.visiteurs)}</strong></li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+          <p className="tdb-note">Comptage anonyme : ni nom, ni adresse IP, ni cookie. Robots et administration exclus.</p>
+        </>
+      )}
 
       <div className="tdb-deux">
         <section className="tdb-panneau" aria-labelledby="tdb-alertes">
