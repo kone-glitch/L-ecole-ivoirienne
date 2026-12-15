@@ -69,7 +69,7 @@ export default async function CoqueApp({
       {user ? (
         <header className="parent-app-header verre-nav mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden">
           <Link href={accueil} className="flex items-center gap-3">
-            <Image src="/logo.png" alt="École Ivoirienne" width={320} height={160} priority className="h-10 w-auto" />
+            <Image src="/logo-ecole.png" alt="École Ivoirienne" width={245} height={256} priority className="h-11 w-auto" />
             <span className="hidden font-display text-lg font-bold lg:block">École Ivoirienne</span>
           </Link>
           <NavApp liens={liens} />

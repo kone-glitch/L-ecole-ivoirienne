@@ -1009,3 +1009,144 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   color: #1F1300;
   background: #FFE5C2;
 }
+
+/* Exemple pédagogique : un échange concret élève ↔ tuteur */
+.home-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.15rem !important;
+  border-top: 4px solid #F77F00 !important;
+  box-shadow: 0 22px 50px color-mix(in srgb, var(--theme-text) 12%, transparent);
+  transform: rotate(0.6deg);
+}
+
+.home-demo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.home-demo-top .home-example-label {
+  margin: 0;
+}
+
+.home-demo-chip {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  color: var(--theme-link);
+  background: var(--theme-accent-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.home-demo-bubble {
+  position: relative;
+  padding: 0.7rem 0.85rem;
+  border-radius: 1rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.home-demo-bubble p,
+.home-demo-bubble ol {
+  margin: 0;
+}
+
+.home-demo-who {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.home-demo-student {
+  align-self: flex-end;
+  max-width: 92%;
+  border-bottom-right-radius: 0.3rem;
+  color: #3A2200;
+  background: #FFE9CC;
+}
+
+.home-demo-tutor {
+  max-width: 100%;
+  border: 1px solid var(--theme-border);
+  border-bottom-left-radius: 0.3rem;
+  color: var(--theme-text);
+  background: var(--theme-surface);
+}
+
+.home-demo-tutor ol {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.45rem 0 0.5rem !important;
+  padding-left: 1.15rem;
+}
+
+.home-demo-tutor code {
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.3rem;
+  background: var(--theme-accent-soft);
+  font-family: inherit;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.home-demo-answer {
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid var(--theme-primary);
+  border-radius: 0.4rem;
+  background: var(--theme-accent-soft);
+}
+
+.home-demo-check {
+  margin-top: 0.35rem !important;
+  color: var(--theme-muted);
+  font-size: 0.8rem;
+}
+
+.home-demo-foot {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 0.25rem;
+}
+
+.home-demo-foot .home-example-practice {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.home-demo-cta {
+  justify-self: start;
+  padding: 0.55rem 0.95rem;
+  border-radius: var(--theme-radius-control);
+  color: #1F1300;
+  background: #F77F00;
+  box-shadow: 0 6px 16px rgba(247, 127, 0, 0.3);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform 160ms ease, background-color 160ms ease;
+}
+
+.home-demo-cta:hover {
+  background: #FF9420;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 860px) {
+  .home-demo {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-demo-cta {
+    transition: none;
+  }
+}

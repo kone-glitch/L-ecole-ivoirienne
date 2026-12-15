@@ -1,9 +1,10 @@
-import { BookOpen } from "lucide-react";
+import Image from "next/image";
 
-export default function MarqueEcole() {
+/** Écusson de L’École Ivoirienne (décoratif : le nom est toujours écrit à côté). */
+export default function MarqueEcole({ taille = 44 }: { taille?: number }) {
   return (
-    <span className="site-brand-mark" aria-hidden="true">
-      <BookOpen size={22} strokeWidth={2.1} />
+    <span className="site-brand-mark" aria-hidden="true" style={{ width: taille, height: taille, flexBasis: taille }}>
+      <Image src="/logo-ecole.png" alt="" width={245} height={256} priority />
     </span>
   );
 }

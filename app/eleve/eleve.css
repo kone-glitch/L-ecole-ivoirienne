@@ -2110,3 +2110,22 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
     display: none !important;
   }
 }
+
+/* Écusson sur fond clair dans la barre latérale sombre */
+.student-brand .student-brand-badge {
+  display: grid;
+  width: 3.1rem;
+  height: 3.1rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0.2rem;
+  border-radius: 0.85rem;
+  background: #FFFDF8;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.student-brand .student-brand-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

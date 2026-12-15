@@ -109,15 +109,34 @@ export default async function Home() {
             <p className="home-reassurance">{copy.reassurance}</p>
           </div>
 
-          <aside className="home-example" aria-label="Exemple d’explication du tuteur">
-            <p className="home-example-label">EXEMPLE PÉDAGOGIQUE</p>
-            <h2>Résoudre une équation du second degré</h2>
-            <p className="home-example-question">Comment résoudre x² − 5x + 6 = 0 ?</p>
-            <ol>
-              <li>On calcule le discriminant : Δ = 25 − 24 = 1.</li>
-              <li>Comme Δ est positif, l’équation a deux solutions : 2 et 3.</li>
-            </ol>
-            <p className="home-example-practice">À ton tour : essaie avec x² − 7x + 12 = 0.</p>
+          <aside className="home-example home-demo" aria-label="Exemple d’échange avec le tuteur">
+            <div className="home-demo-top">
+              <p className="home-example-label">EXEMPLE PÉDAGOGIQUE</p>
+              <span className="home-demo-chip">3e · Maths · BEPC</span>
+            </div>
+
+            <div className="home-demo-bubble home-demo-student">
+              <span className="home-demo-who">Élève</span>
+              Au marché, 3 mangues et 2 avocats coûtent 1 100 F. 1 mangue et 2 avocats coûtent 700 F.
+              Combien coûte une mangue ?
+            </div>
+
+            <div className="home-demo-bubble home-demo-tutor">
+              <span className="home-demo-who">Tuteur</span>
+              <p>Appelons <b>m</b> le prix d’une mangue et <b>a</b> celui d’un avocat.</p>
+              <ol>
+                <li><code>3m + 2a = 1 100</code> et <code>m + 2a = 700</code></li>
+                <li>On soustrait : <code>2m = 400</code>, donc <code>m = 200</code>.</li>
+                <li>On remplace : <code>200 + 2a = 700</code>, donc <code>a = 250</code>.</li>
+              </ol>
+              <p className="home-demo-answer">Une mangue coûte <strong>200 F</strong>, un avocat <strong>250 F</strong>.</p>
+              <p className="home-demo-check">Vérification : 3 × 200 + 2 × 250 = 1 100 ✓</p>
+            </div>
+
+            <div className="home-demo-foot">
+              <p className="home-example-practice">À ton tour : 2 cahiers et 1 stylo coûtent 900 F, 1 cahier et 1 stylo 500 F. Prix d’un cahier ?</p>
+              <Link href="/inscription-eleve" className="home-demo-cta">Essayer avec le tuteur →</Link>
+            </div>
           </aside>
         </section>
 
