@@ -217,18 +217,13 @@ function urlCheckout(value: unknown, mode: ModeSasPay): string {
   } catch {
     throw new Error("SASPAY_URL_INVALIDE");
   }
-  // SasPay documents pay.saspay.me for hosted sessions; softpay can return
-  // provider-owned paths other than /checkout, so validate the origin instead.
-  const domainesAutorises = mode === "sandbox"
-    ? new Set(["pay.saspay.me", "sandbox-checkout.saspay.me"])
-    : new Set(["pay.saspay.me"]);
-  if (
-    checkout.protocol !== "https:" ||
-    !domainesAutorises.has(checkout.hostname) ||
-    checkout.username ||
-    checkout.password ||
-    checkout.port
-  ) {
+  // SasPay peut servir le règlement depuis plusieurs sous-domaines (pay., checkout., etc.) :
+  // on accepte uniquement le domaine du prestataire, en HTTPS, sans identifiants ni port.
+  const hote = checkout.hostname.toLowerCase();
+  const domaineSasPay = hote === "saspay.me" || hote.endsWith(".saspay.me");
+  if (checkout.protocol !== "https:" || !domaineSasPay || checkout.username || checkout.password || checkout.port) {
+    // Seul le nom d'hôte est journalisé : jamais l'URL complète ni ses paramètres.
+    console.error("[saspay] Adresse de règlement refusée", checkout.protocol, hote.slice(0, 120), mode);
     throw new Error("SASPAY_URL_INVALIDE");
   }
   return checkout.toString();
