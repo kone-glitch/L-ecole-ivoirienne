@@ -56,7 +56,7 @@ export default async function Page({
         </label>
         <label className="block text-sm font-bold">
           Mot de passe (8 caractères minimum)
-          <input name="password" type="password" required minLength={8} autoComplete="new-password" className={CHAMP} />
+          <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={CHAMP} />
         </label>
         <button className="btn btn-primaire w-full">Créer mon compte</button>
       </form>

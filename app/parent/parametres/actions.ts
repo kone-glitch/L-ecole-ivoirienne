@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { motDePasseActuelValide } from "@/lib/mot-de-passe-actuel";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -23,6 +24,12 @@ export async function changerEmailParent(formData: FormData) {
   if (profil?.role !== "parent") redirect("/eleve");
   if (user.email?.toLowerCase() === email) {
     redirect("/parent/parametres?erreur=identique");
+  }
+
+  // L'email permet de récupérer le compte : le changer demande le mot de passe actuel.
+  const verification = await motDePasseActuelValide(supabase, user, String(formData.get("current_password") ?? ""));
+  if (verification !== "ok") {
+    redirect(`/parent/parametres?erreur=${verification === "trop-essais" ? "trop-essais-email" : "email-mot-de-passe"}`);
   }
 
   const siteUrl = process.env.SITE_URL || "http://localhost:3000";
@@ -64,16 +71,9 @@ export async function changerMotDePasseParent(formData: FormData) {
     .eq("id", user.id)
     .maybeSingle();
   if (profil?.role !== "parent") redirect("/eleve");
-  if (!motDePasseActuel || !user.email) {
-    redirect("/parent/parametres?erreur=mot-de-passe-actuel");
-  }
-
-  const { data: reauthentification, error: erreurConnexion } = await supabase.auth.signInWithPassword({
-    email: user.email,
-    password: motDePasseActuel,
-  });
-  if (erreurConnexion || reauthentification.user?.id !== user.id) {
-    redirect("/parent/parametres?erreur=mot-de-passe-actuel");
+  const verification = await motDePasseActuelValide(supabase, user, motDePasseActuel);
+  if (verification !== "ok") {
+    redirect(`/parent/parametres?erreur=${verification === "trop-essais" ? "trop-essais" : "mot-de-passe-actuel"}`);
   }
 
   const { error } = await supabase.auth.updateUser({ password: nouveauMotDePasse });

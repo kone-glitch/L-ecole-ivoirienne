@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
   const tokenHash = request.nextUrl.searchParams.get("token_hash");
   const type = request.nextUrl.searchParams.get("type");
   const next = request.nextUrl.searchParams.get("next") ?? "";
-  const target = next ? new URL(next, request.url) : null;
+  // Une adresse de retour illisible est ignorée au lieu de provoquer une erreur.
+  const target = next && URL.canParse(next, request.url) ? new URL(next, request.url) : null;
   const cheminChangementEmail = target?.pathname === "/parent/parametres"
     ? "/parent/parametres"
     : target?.pathname === "/eleve/parametres"

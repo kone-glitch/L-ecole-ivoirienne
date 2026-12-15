@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliserTelephone } from "@/lib/telephone";
 import { numeroRetenu, oublierNumero, retenirNumero, smsActif, versE164 } from "@/lib/sms";
 import { lireSuite } from "./suite";
+import { essaiAutorise } from "@/lib/limites";
 
 function vers(etat: string, suite: string | null): never {
   const s = suite ? `&suite=${encodeURIComponent(suite)}` : "";
@@ -26,10 +27,15 @@ async function contexte() {
 export async function envoyerCode(formData: FormData) {
   const suite = lireSuite(formData.get("suite"));
   if (!smsActif()) vers("erreur=indisponible", suite);
-  const { supabase, profil } = await contexte();
+  const { supabase, user, profil } = await contexte();
 
   const national = normaliserTelephone(String(formData.get("phone") ?? profil.phone ?? ""));
   if (!national) vers("erreur=numero", suite);
+
+  // Chaque SMS est payant : envois limités par compte et par numéro.
+  if (!(await essaiAutorise("smsNumero", user.id)) || !(await essaiAutorise("smsNumero", national!))) {
+    vers("erreur=envoi", suite);
+  }
 
   const { error } = await supabase.auth.updateUser({ phone: versE164(national!) });
   if (error) {
