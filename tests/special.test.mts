@@ -90,6 +90,7 @@ beforeEach(async () => {
     update referral_settings set commission_pct = 20;
     insert into referrers (user_id, code) values ('${PARRAIN}', 'PARR1'), ('${PARENT}', 'PARE1'), ('${ELEVE}', 'ELEV1');`);
   await db.exec(sql("20270109_recompenses_special.sql"));
+  if (!process.env.SANS_CORRECTIF) await db.exec(sql("20270110_renouvellement_jours.sql"));
   // Prix fictifs : aucun tarif réel n'est livré par la migration.
   assert.equal((await un("select count(*)::int n from special_tarifs")).n, 0);
   assert.equal((await un("select vente_ouverte v from special_config")).v, false);
@@ -313,4 +314,41 @@ test("spécial : l'affichage calcule comme la base et n'envoie ni prix ni agent"
     { parcours: "scolaire", concoursId: null, lignes: [{ matiere: 1, formule: 2 }] });
   for (const d of [null, {}, { parcours: "concours", lignes: [{ matiere: 1, formule: 1 }] }, { parcours: "scolaire", lignes: [] }, { parcours: "scolaire", lignes: [null] }])
     assert.equal(lireDemande(d), null);
+});
+
+test("renouvellement : les jours restants de l'enfant s'ajoutent, sans toucher aux autres", async () => {
+  const jours = async (id: string, tier = "standard") => (await un(
+    "select coalesce(round(extract(epoch from max(ends_at) - now()) / 86400), 0)::int j from subscriptions where parent_id = $1 and tier = $2", [id, tier])).j;
+  const parentPaie = async (enfant: string, plan = 1, montant = 1000) => {
+    const { id } = await un("insert into payments (parent_id, student_id, plan_id, provider, amount_xof) values ($1, $2, $3, 'saspay', $4) returning id", [PARENT, enfant, plan, montant]);
+    assert.equal(await confirmer(id, montant, "SUCCESS", `r-${id}`), "processed");
+    assert.equal(await confirmer(id, montant, "SUCCESS", `r-${id}`), "already_processed");
+  };
+  await parentPaie(ENFANT);
+  assert.equal(await jours(ENFANT), 30);
+  await parentPaie(ENFANT);
+  assert.equal(await jours(ENFANT), 60);
+  // Les périodes se suivent exactement, sans chevauchement.
+  const [a, b] = await lire("select starts_at, ends_at from subscriptions where parent_id = $1 order by starts_at", [ENFANT]);
+  assert.equal(+b.starts_at, +a.ends_at);
+  // Un deuxième enfant et une autre offre démarrent tout de suite.
+  await db.query("insert into profiles (id, role, level_id, parent_id) values ($1, 'student', 1, $2)", [ID(7), PARENT]);
+  await parentPaie(ID(7));
+  assert.equal(await jours(ID(7)), 30);
+  await parentPaie(ENFANT, 2, 2000);
+  assert.equal(await jours(ENFANT, "premium"), 30);
+  // L'élève qui paie lui-même prolonge aussi ; un abonnement expiré repart d'aujourd'hui.
+  await payer(ENFANT, 1, 1000);
+  assert.equal(await jours(ENFANT), 90);
+  await payer(ELEVE, 1, 1000);
+  await payer(ELEVE, 1, 1000);
+  assert.equal(await jours(ELEVE), 60);
+  await db.query("update subscriptions set starts_at = now() - interval '40 days', ends_at = now() - interval '2 days' where parent_id = $1", [ID(7)]);
+  await parentPaie(ID(7));
+  assert.equal(await jours(ID(7)), 30);
+  // Activation manuelle sur le compte parent, puis achat pour un enfant déjà couvert par la famille.
+  const { id } = await un("insert into payments (parent_id, plan_id, provider, amount_xof) values ($1, 2, 'manuel-wave', 2000) returning id", [PARENT]);
+  assert.equal((await un("select activate_subscription($1) r", [id])).r, "active");
+  await parentPaie(ID(7), 2, 2000);
+  assert.equal(await jours(ID(7), "premium"), 60);
 });
