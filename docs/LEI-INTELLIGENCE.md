@@ -2,7 +2,7 @@
 
 ## État : fondation (phase 1)
 
-Construit : routeur OpenRouter, registre des 16 agents et des modèles, budget strict, écran `/admin/intelligence`
+Construit : routeur OpenRouter, registre des 25 agents et des modèles, budget strict, écran `/admin/intelligence`
 (administrateur principal seulement).
 
 **Aucun agent n'est opérationnel.** Le tuteur en ligne utilise toujours `lib/gemini.ts`.
@@ -51,17 +51,23 @@ Noms modifiables dans l'administration. Ne pas les présenter comme des modèles
 - Aucun modèle n'est marqué ainsi à la livraison.
 - `ai_usage` ne contient aucun texte d'élève. L'identifiant de l'élève n'est pas transmis au fournisseur.
 
+## Hiérarchie
+
+Propriétaire, puis X9, puis LEADER, puis les 23 agents spécialisés (`ai_agents.supervisor_id`, non modifiable
+depuis le site). Premier lot à construire (`first_wave`) : X9, LEADER, ATHENA, VICTOR, EDUCA, MERCURY, IRIS.
+La hiérarchie est enregistrée ; la délégation entre agents n'existe pas encore.
+
 ## Accès selon l'abonnement
 
 | Offre minimale au départ | Agents |
 |---|---|
-| Gratuit | Professeur |
-| Standard | Mathématiques, Sciences, Littérature, Langues, Examens |
-| Premium | Vision, Coach |
+| Gratuit (tuteurs principaux) | ATHENA, ORION, VICTOR, EDUCA, NAYA, AUGUSTE, TITAN, SPARTAN, SOPHIA, JUSTIN |
+| Standard (spécialistes) | NEWTON, SOFIA, HERMES |
+| Premium | NOVA |
 
 - Une offre ouvre aussi les agents des offres inférieures. Réglage dans `/admin/intelligence`.
 - La limite quotidienne est `tier_limits.ai_questions_per_day`, commune à tous les agents élèves et vérifiée sous verrou.
-- Les agents 09 à 16 restent réservés à l'administration, quelle que soit l'offre.
+- X9, LEADER, MERCURY et le département administratif restent réservés à l'administration, quelle que soit l'offre.
 - Lors du remplacement du tuteur actuel, ne pas appeler aussi `consume_ai_question` : la question serait comptée deux fois.
 - Les pages d'offres ne doivent annoncer un agent qu'une fois celui-ci en service.
 
@@ -87,7 +93,7 @@ Fonctionnement si le réglage est activé :
 - `ai_reserve_budget` refuse toute requête d'un agent destiné aux élèves sans accord valable.
 - L'accord cesse d'être valable s'il est retiré, si l'élève change de parent ou si le texte change de version.
 - Date, version et retrait sont conservés dans `ai_parental_consents`.
-- Le texte actuel ne couvre pas les photos : une nouvelle version est obligatoire avant d'ouvrir LEI Vision.
+- Le texte actuel ne couvre pas les photos : une nouvelle version est obligatoire avant d'ouvrir le scanner de devoirs.
 - Le texte (`lib/ia/accord.ts`) est un projet à faire relire par un juriste avant la mise en service.
 - Limites : rien ne prouve qu'un compte « parent » appartient à un adulte ; un élève majeur a aussi besoin d'un parent lié.
 
@@ -106,8 +112,8 @@ deux connexions réellement simultanées (la base de test n'en accepte qu'une), 
 
 ## Pas encore fait
 
-Missions, délégation, validations, tâches programmées, mémoire, images, choix du modèle et activation des agents
-depuis l'écran, graphiques d'historique.
+Missions, délégation, validations, tâches programmées, mémoire, images, création et activation d'un agent
+depuis l'écran, attribution d'un tuteur à un élève, catalogue des concours, graphiques d'historique.
 
 ## Modèles et public mineur : vérification du 15/12/2026
 

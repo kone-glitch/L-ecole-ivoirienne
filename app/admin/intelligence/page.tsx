@@ -3,7 +3,9 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { reglerEnveloppes, reglerModele, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import { reglerEnveloppes, reglerModele, reglerModelesAgent, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import Embleme from "./Embleme";
+import "./intelligence.css";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,31 @@ const ENVELOPPES = [
   { id: "administration", nom: "Agents administratifs" },
   { id: "tests", nom: "Tests et intégrations" },
 ];
+
+const DEPARTEMENTS = [
+  { id: "pedagogie", nom: "Département pédagogique" },
+  { id: "concours", nom: "Département des concours" },
+  { id: "administration", nom: "Département administratif" },
+];
+
+const OFFRES: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
+
+type Agent = {
+  id: string;
+  name: string;
+  role_title: string;
+  description: string;
+  department: string;
+  for_students: boolean;
+  first_wave: boolean;
+  color: string;
+  min_tier: string;
+  rules: string;
+  primary_model: string | null;
+  fallback_model: string | null;
+  ready: boolean;
+  enabled: boolean;
+};
 
 const dollars = (n: number) =>
   `${n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: n > 0 && n < 0.01 ? 6 : 2 })} $`;
@@ -76,7 +103,7 @@ export default async function Page({
   const [controle, budgets, agents, modeles, synthese, cle] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
-    admin.from("ai_agents").select("id, position, name, description, for_students, min_tier, rules, primary_model, ready, enabled").order("position"),
+    admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position"),
     admin.from("ai_models").select("*").order("name"),
     admin.rpc("ai_usage_summary"),
     etatCle(process.env.OPENROUTER_API_KEY),
@@ -119,6 +146,74 @@ export default async function Page({
       : actifs === 0
         ? "Aucun agent n’est actif pour le moment."
         : null;
+
+  const liste = (agents.data ?? []) as Agent[];
+  const nomModele = (id: string | null) => modeles.data?.find((m) => m.id === id)?.name;
+
+  const carteAgent = (a: Agent) => (
+    <article key={a.id} className={`tdb-carte lei-${a.id}`}>
+      <div className="lei-entete">
+        <Embleme id={a.id} couleur={a.color} />
+        <div>
+          <h4 className="lei-nom">{a.name}</h4>
+          <p className="lei-fonction">{a.role_title}</p>
+        </div>
+      </div>
+      <p className="lei-etats">
+        <span className={`lei-etat ${a.enabled ? "is-actif" : ""}`}>
+          {a.enabled ? "Actif" : a.ready ? "Prêt, désactivé" : "À construire"}
+        </span>
+        {a.first_wave && <span className="lei-etat">Prioritaire</span>}
+        <span className="lei-etat">{a.for_students ? `Dès ${OFFRES[a.min_tier] ?? a.min_tier}` : "Administration"}</span>
+      </p>
+      <p className="tdb-carte-aide">{a.description}</p>
+      <p className="tdb-carte-aide">
+        {nomModele(a.primary_model) ?? "Aucun modèle attribué"} · {dollars(Number(s.agents[a.id] ?? 0))}
+      </p>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-semibold">Régler {a.name}</summary>
+        {a.for_students && (
+          <form action={reglerOffreAgent} className="mt-3 flex items-end gap-2">
+            <input type="hidden" name="id" value={a.id} />
+            <label className="min-w-0 flex-1 text-xs">
+              À partir de l’offre
+              <select key={a.min_tier} name="min_tier" defaultValue={a.min_tier} className="mt-1 w-full rounded border p-2">
+                {Object.entries(OFFRES).map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}
+              </select>
+            </label>
+            <button aria-label={`Enregistrer l’offre de ${a.name}`} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+              OK
+            </button>
+          </form>
+        )}
+        <form action={reglerModelesAgent} className="mt-3 flex flex-col gap-2">
+          <input type="hidden" name="id" value={a.id} />
+          {([["primary_model", "Modèle principal"], ["fallback_model", "Modèle de secours"]] as const).map(([champ, titre]) => (
+            <label key={champ} className="text-xs">
+              {titre}
+              <select key={a[champ] ?? ""} name={champ} defaultValue={a[champ] ?? ""} className="mt-1 w-full rounded border p-2">
+                <option value="">Aucun</option>
+                {(modeles.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </label>
+          ))}
+          <button className="self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            Enregistrer les modèles
+          </button>
+        </form>
+        <form action={reglerReglesAgent} className="mt-3 flex flex-col gap-2">
+          <input type="hidden" name="id" value={a.id} />
+          <label className="text-xs">
+            Règles de mission
+            <textarea name="rules" key={a.rules} defaultValue={a.rules} maxLength={2000} rows={7} className="mt-1 w-full rounded border p-2 text-sm" />
+          </label>
+          <button className="self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            Enregistrer les règles
+          </button>
+        </form>
+      </details>
+    </article>
+  );
 
   return (
     <div className="tdb">
@@ -203,48 +298,14 @@ export default async function Page({
         réglé dans « Offres et prix ». Tu peux modifier la mission de chaque agent ; les règles de sécurité communes
         (protection des mineurs, données personnelles, aucune action sans validation) s’ajoutent toujours.
       </p>
-      <div className="tdb-grille">
-        {(agents.data ?? []).map((a) => (
-          <div key={a.id} className="tdb-carte">
-            <p className="tdb-carte-titre">
-              Agent {String(a.position).padStart(2, "0")} · {a.enabled ? "Actif" : a.ready ? "Prêt, désactivé" : "À construire"}
-            </p>
-            <p className="mt-1 font-bold">{a.name}</p>
-            <p className="tdb-carte-aide">{a.description}</p>
-            <p className="tdb-carte-aide">
-              {modeles.data?.find((m) => m.id === a.primary_model)?.name ?? "Aucun modèle attribué"} · {dollars(Number(s.agents[a.id] ?? 0))}
-            </p>
-            {a.for_students ? (
-              <form action={reglerOffreAgent} className="mt-3 flex items-end gap-2">
-                <input type="hidden" name="id" value={a.id} />
-                <label className="min-w-0 flex-1 text-xs">
-                  À partir de l’offre
-                  <select key={a.min_tier} name="min_tier" defaultValue={a.min_tier} className="mt-1 w-full rounded border p-2">
-                    <option value="gratuit">Gratuit</option>
-                    <option value="standard">Standard</option>
-                    <option value="premium">Premium</option>
-                  </select>
-                </label>
-                <button aria-label={`Enregistrer l’offre de ${a.name}`} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
-                  OK
-                </button>
-              </form>
-            ) : (
-              <p className="mt-3 text-xs font-semibold">Réservé à l’administration</p>
-            )}
-            <details className="mt-3">
-              <summary className="cursor-pointer text-sm font-semibold">Règles de l’agent</summary>
-              <form action={reglerReglesAgent} className="mt-2 flex flex-col gap-2">
-                <input type="hidden" name="id" value={a.id} />
-                <textarea name="rules" key={a.rules} defaultValue={a.rules} maxLength={2000} rows={7} aria-label={`Règles de ${a.name}`} className="w-full rounded border p-2 text-sm" />
-                <button className="self-start rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
-                  Enregistrer les règles
-                </button>
-              </form>
-            </details>
-          </div>
-        ))}
-      </div>
+      <p className="tdb-vide">Hiérarchie : propriétaire, puis X9, puis LEADER, puis les agents spécialisés.</p>
+      <div className="lei-direction">{liste.filter((a) => a.department === "direction").map(carteAgent)}</div>
+      {DEPARTEMENTS.map((d) => (
+        <section key={d.id} className="grid gap-3">
+          <h3 className="tdb-section">{d.nom}</h3>
+          <div className="lei-agents">{liste.filter((a) => a.department === d.id).map(carteAgent)}</div>
+        </section>
+      ))}
 
       <p className="tdb-section">Modèles</p>
       <p className="tdb-vide">

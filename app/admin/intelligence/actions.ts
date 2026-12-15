@@ -94,6 +94,33 @@ export async function reglerOffreAgent(formData: FormData) {
   retour(`${data.name} : offre enregistrée.`, true);
 }
 
+export async function reglerModelesAgent(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const principal = String(formData.get("primary_model") ?? "") || null;
+  const secours = String(formData.get("fallback_model") ?? "") || null;
+  if (secours && !principal) retour("Choisis d'abord un modèle principal.");
+  if (secours && secours === principal) retour("Le modèle de secours doit être différent du modèle principal.");
+
+  // La base refuse un modèle inconnu, et un agent actif sans modèle principal.
+  const { data, error } = await createAdminClient()
+    .from("ai_agents")
+    .update({ primary_model: principal, fallback_model: secours })
+    .eq("id", id)
+    .select("id, name")
+    .maybeSingle();
+  if (error || !data) retour("Les modèles de cet agent n'ont pas pu être enregistrés.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.agent.models.updated",
+    resourceType: "ai_agents",
+    resourceId: id,
+    details: { primary_model: principal, fallback_model: secours },
+  });
+  retour(`${data.name} : modèles enregistrés.`, true);
+}
+
 export async function reglerReglesAgent(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const id = String(formData.get("id") ?? "");
