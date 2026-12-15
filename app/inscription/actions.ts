@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
+import { smsActif } from "@/lib/sms";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -52,6 +53,11 @@ export async function inscrireParent(formData: FormData) {
   if (erreurProfil) {
     await admin.auth.admin.deleteUser(data.user!.id);
     echec("Ce numéro de téléphone est déjà utilisé, ou une erreur est survenue.", planId);
+  }
+
+  if (data.session && smsActif()) {
+    const suite = planId ? `/parent/offres?plan=${planId}` : "/parent";
+    redirect(`/verifier-telephone?suite=${encodeURIComponent(suite)}`);
   }
 
   if (planId) {

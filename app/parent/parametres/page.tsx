@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, KeyRound, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, KeyRound, Mail, ShieldCheck, Smartphone } from "lucide-react";
+import { smsActif } from "@/lib/sms";
 import { createClient } from "@/lib/supabase/server";
 import { changerEmailParent, changerMotDePasseParent } from "./actions";
 
@@ -18,7 +19,7 @@ export default async function Page({
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, phone")
     .eq("id", user.id)
     .maybeSingle();
   if (profil?.role !== "parent") redirect(profil?.role === "student" ? "/eleve" : "/connexion");
@@ -33,6 +34,25 @@ export default async function Page({
           <h1>Paramètres</h1>
         </div>
       </header>
+
+      {smsActif() ? (
+        <section className="parent-form-card mb-6" aria-labelledby="telephone-title">
+          <div className="parent-form-heading">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700"><Smartphone size={19} aria-hidden="true" /></span>
+            <div>
+              <h2 id="telephone-title">Numéro de téléphone</h2>
+              <p>
+                {user.phone_confirmed_at
+                  ? "Ton numéro est vérifié : tu peux te connecter avec et récupérer ton compte par SMS."
+                  : "Vérifie ton numéro pour te connecter avec et récupérer ton compte par SMS."}
+              </p>
+            </div>
+          </div>
+          <Link href="/verifier-telephone?suite=%2Fparent" className="parent-button parent-button-primary mt-3 self-start">
+            {user.phone_confirmed_at ? "Changer de numéro" : "Vérifier mon numéro"}
+          </Link>
+        </section>
+      ) : null}
 
       <section className="parent-form-card mb-6" aria-labelledby="parent-email-title">
         <div className="parent-form-heading">

@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { normaliserTelephone } from "@/lib/telephone";
+import { numeroDAdministrateur, numeroRetenu, oublierNumero, retenirNumero, smsActif, versE164 } from "@/lib/sms";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -45,4 +47,51 @@ export async function demanderReinitialisation(formData: FormData) {
 
   // Même réponse pour une adresse existante ou non afin de ne pas révéler les comptes inscrits.
   redirect(`/mot-de-passe-oublie?etat=envoye${queryPlan}`);
+}
+
+/** Récupération par SMS : un code envoyé au numéro vérifié ouvre la page « nouveau mot de passe ». */
+export async function demanderCodeSms(formData: FormData) {
+  const planId = lireIdForfait(formData.get("plan_id"));
+  const queryPlan = planId ? `&plan=${planId}` : "";
+  if (!smsActif()) redirect(`/mot-de-passe-oublie?erreur=sms-indisponible${queryPlan}`);
+
+  const national = normaliserTelephone(String(formData.get("phone") ?? ""));
+  if (!national) redirect(`/mot-de-passe-oublie?mode=sms&erreur=numero${queryPlan}`);
+
+  // Jamais d'ouverture de session par SMS pour un compte administrateur.
+  if (!(await numeroDAdministrateur(national!))) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      phone: versE164(national!),
+      options: { shouldCreateUser: false },
+    });
+    // Numéro inconnu ou non vérifié : même réponse, pour ne pas révéler les comptes.
+    if (error && error.code !== "otp_disabled" && error.status !== 422 && error.status !== 400) {
+      console.error("[mot-de-passe-oublie] Envoi du SMS impossible", error.code);
+    }
+  }
+  await retenirNumero(national!);
+  redirect(`/mot-de-passe-oublie?mode=sms&etat=code${queryPlan}`);
+}
+
+export async function verifierCodeSms(formData: FormData) {
+  const planId = lireIdForfait(formData.get("plan_id"));
+  const queryPlan = planId ? `&plan=${planId}` : "";
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+  const national = await numeroRetenu();
+  if (!smsActif() || !national) redirect(`/mot-de-passe-oublie?mode=sms${queryPlan}`);
+  if (code.length !== 6) redirect(`/mot-de-passe-oublie?mode=sms&etat=code&erreur=code${queryPlan}`);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({ phone: versE164(national!), token: code, type: "sms" });
+  if (error || !data.user) redirect(`/mot-de-passe-oublie?mode=sms&etat=code&erreur=code${queryPlan}`);
+
+  const { data: profil } = await supabase.from("profiles").select("role").eq("id", data.user!.id).maybeSingle();
+  if (profil?.role !== "student" && profil?.role !== "parent") {
+    await supabase.auth.signOut();
+    redirect(`/mot-de-passe-oublie?mode=sms&etat=code&erreur=code${queryPlan}`);
+  }
+
+  await oublierNumero();
+  redirect(planId ? `/reinitialiser-mot-de-passe?plan=${planId}` : "/reinitialiser-mot-de-passe");
 }

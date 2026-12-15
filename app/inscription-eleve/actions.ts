@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
+import { smsActif } from "@/lib/sms";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -96,6 +97,12 @@ export async function inscrireEleve(formData: FormData) {
     password: motDePasse,
   });
   if (erreurConnexion) redirect(planId ? `/connexion?plan=${planId}` : "/connexion");
+  if (smsActif()) {
+    const suite = planId
+      ? `/paiement/choisir?plan=${planId}&retour=${encodeURIComponent("/eleve/offres")}`
+      : "/eleve";
+    redirect(`/verifier-telephone?suite=${encodeURIComponent(suite)}`);
+  }
   if (planId) {
     redirect(`/paiement/choisir?plan=${planId}&retour=${encodeURIComponent("/eleve/offres")}`);
   }
