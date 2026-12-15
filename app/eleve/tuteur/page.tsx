@@ -1,7 +1,7 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { MessageCirclePlus } from "lucide-react";
+import { Download, MessageCirclePlus } from "lucide-react";
 import BandeauAbonnement from "../../BandeauAbonnement";
 import QuotaUtilise from "../QuotaUtilise";
 import { poserQuestion } from "./actions";
@@ -69,9 +69,21 @@ export default async function Page({
           <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
           <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
         </div>
-        <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
-          <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {c && messages && messages.length > 0 ? (
+            <a
+              href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
+              download
+              className="student-button student-button-secondary"
+              title="Enregistrer cette conversation sur ton appareil"
+            >
+              <Download size={17} aria-hidden="true" /> Télécharger
+            </a>
+          ) : null}
+          <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
+            <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+          </Link>
+        </div>
       </header>
 
       <BandeauAbonnement userId={user.id} role="eleve" />

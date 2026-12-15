@@ -2276,3 +2276,14 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
     flex: 1 1 100%;
   }
 }
+
+/* Bouton « Télécharger » d'une conversation dans l'historique */
+.student-history-row > a.student-history-download {
+  flex: none;
+  border-radius: var(--theme-radius-control, 0.75rem);
+}
+
+@media (max-width: 540px) {
+  .student-history-row { flex-wrap: wrap; }
+  .student-history-row > a.student-history-open { flex-basis: 100%; }
+}

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ArrowLeft, ArrowRight, MessageSquare, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, MessageSquare, Trash2 } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
 import { supprimerConversation, supprimerToutes } from "./actions";
 
@@ -54,6 +54,7 @@ export default async function Page({
       {jours > 0 && (
         <p className="mb-4 text-sm text-slate-600">
           Tes conversations sont supprimées automatiquement après {jours} jours sans activité.
+          Pour en garder une, utilise le bouton « Télécharger » : elle sera enregistrée sur ton appareil.
         </p>
       )}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
@@ -71,6 +72,14 @@ export default async function Page({
                   </span>
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
+                <a
+                  href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c.id)}`}
+                  download
+                  className="student-button student-button-secondary student-history-download"
+                  aria-label={`Télécharger la conversation ${c.title ?? ""}`}
+                >
+                  <Download size={15} aria-hidden="true" /> Télécharger
+                </a>
                 <form action={supprimerConversation}>
                   <input type="hidden" name="id" value={c.id} />
                   <BoutonConfirme
