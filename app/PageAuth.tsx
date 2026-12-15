@@ -1,6 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BookOpen, LineChart, MessageCircleQuestion } from "lucide-react";
 import MarqueEcole from "./MarqueEcole";
+import "./auth.css";
+
+const ATOUTS = [
+  { icone: MessageCircleQuestion, texte: "Un tuteur pour travailler les questions de cours" },
+  { icone: BookOpen, texte: "Cours et annales classés par niveau" },
+  { icone: LineChart, texte: "Un espace de suivi pour les parents" },
+];
 
 export default function PageAuth({
   titre,
@@ -14,25 +22,33 @@ export default function PageAuth({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-4 sm:px-6">
-      <header className="verre-nav flex items-center justify-between gap-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-3" aria-label="Accueil — École Ivoirienne">
+    <div className="auth-page">
+      <header className="auth-header">
+        <Link href="/" className="auth-brand" aria-label="Accueil — L’École Ivoirienne">
           <MarqueEcole />
-          <span className="font-display text-base font-bold sm:text-lg">École Ivoirienne</span>
+          <span>L’École Ivoirienne</span>
         </Link>
-        <Link href="/" className="btn btn-verre">Retour à l'accueil</Link>
+        <Link href="/" className="auth-back">Retour à l’accueil</Link>
       </header>
 
-      <main className="grid flex-1 items-center gap-10 py-10 md:grid-cols-2 md:gap-16">
-        <div>
-          <h1 className="font-display text-3xl font-extrabold leading-tight sm:text-4xl">{titre}</h1>
-          <p className="mt-4 max-w-md text-lg leading-relaxed text-slate-700">{intro}</p>
-        </div>
-        <div className="verre-fort w-full max-w-md justify-self-center p-6 md:justify-self-end">
+      <main className="auth-main">
+        <section className="auth-intro">
+          <p className="auth-eyebrow">BEPC · BAC · Programmes ivoiriens</p>
+          <h1>{titre}</h1>
+          <p className="auth-lead">{intro}</p>
+          <ul className="auth-points">
+            {ATOUTS.map(({ icone: Icone, texte }) => (
+              <li key={texte}>
+                <span aria-hidden="true"><Icone size={18} strokeWidth={2.2} /></span>
+                {texte}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <div className="auth-card">
           {children}
-          {pied ? (
-            <div className="mt-6 border-t border-slate-200 pt-4 text-sm leading-relaxed text-slate-700">{pied}</div>
-          ) : null}
+          {pied ? <div className="auth-foot">{pied}</div> : null}
         </div>
       </main>
     </div>
