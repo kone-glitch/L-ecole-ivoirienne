@@ -4,7 +4,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { creerOpenRouter } from "./openrouter";
 import { consigneAgent } from "./regles";
 import { creerRouteur } from "./routeur";
-import type { Depot } from "./types";
+import { creerTuteur } from "./tuteur";
+import type { Notion, Programme } from "./perimetre";
+import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
   const admin = createAdminClient();
@@ -40,6 +42,7 @@ function creerDepot(): Depot {
         p_user: d.utilisateurId,
         p_input_tokens: d.jetonsEntree,
         p_output_tokens: d.jetonsSortie,
+        p_purpose: d.objet,
       });
       const ligne = data?.[0];
       // Sans réponse claire de la base, la requête n'est pas lancée.
@@ -61,7 +64,64 @@ function creerDepot(): Depot {
   };
 }
 
-export function executerAgent(demande: Parameters<ReturnType<typeof creerRouteur>>[0]) {
+// Programme de l'élève connecté : classe, matières autorisées et leçons validées, lus en base.
+async function programmeDe(utilisateurId: string): Promise<Programme | null> {
+  const admin = createAdminClient();
+  const { data: profil } = await admin
+    .from("profiles")
+    .select("level_id, levels(name)")
+    .eq("id", utilisateurId)
+    .eq("role", "student")
+    .maybeSingle();
+  if (!profil?.level_id) return null;
+
+  const colonnes = "id, title, keywords, subject_id, subjects(name)";
+  const valides = () => admin.from("chapters").select(colonnes).not("validated_at", "is", null).order("id").limit(1000);
+  const [permises, classe, ailleurs] = await Promise.all([
+    admin.from("level_subjects").select("subject_id").eq("level_id", profil.level_id),
+    valides().eq("level_id", profil.level_id),
+    valides().neq("level_id", profil.level_id),
+  ]);
+  if (permises.error || classe.error || ailleurs.error) throw new Error("Programme indisponible.");
+
+  const nom = (lien: unknown) => (([lien].flat()[0] as { name?: string } | undefined)?.name ?? "");
+  const notion = (c: NonNullable<typeof classe.data>[number]): Notion => ({
+    id: c.id,
+    matiereId: c.subject_id,
+    matiere: nom(c.subjects),
+    titre: c.title,
+    mots: c.keywords ?? [],
+  });
+  const matieres = permises.data.map((m) => m.subject_id as number);
+  return {
+    niveau: nom(profil.levels),
+    matieres,
+    notions: classe.data.filter((c) => matieres.includes(c.subject_id)).map(notion),
+    autres: [...classe.data.filter((c) => !matieres.includes(c.subject_id)), ...ailleurs.data].map(notion),
+  };
+}
+
+// Seule fonction à utiliser pour répondre à un élève, quel que soit le tuteur.
+export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
+  const admin = createAdminClient();
+  return creerTuteur({
+    executer: executerAgent,
+    programmeDe,
+    async noterRefus({ agentId, utilisateurId, motif }) {
+      const { error } = await admin
+        .from("ai_scope_refusals")
+        .insert({ agent_id: agentId, user_id: utilisateurId, reason: motif });
+      if (error) throw new Error("Refus non enregistré.");
+    },
+    async bloquer(usageId) {
+      const { error } = await admin.rpc("ai_block_answer", { p_usage: usageId });
+      if (error) throw new Error("Blocage non enregistré.");
+    },
+  })(demande);
+}
+
+// Un agent destiné aux élèves refuse de rédiger ici sans périmètre : passer par repondreEleve.
+export function executerAgent(demande: DemandeIA) {
   return creerRouteur({
     depot: creerDepot(),
     fournisseur: creerOpenRouter(process.env.OPENROUTER_API_KEY),

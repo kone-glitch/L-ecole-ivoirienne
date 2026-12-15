@@ -1,10 +1,9 @@
 // LEI Intelligence Engine : seul chemin autorisé vers une requête IA payante.
 // Ordre immuable : réserver le budget, appeler, enregistrer le coût réel.
-import type { AgentIA, Depot, Fournisseur, MessageIA } from "./types";
+import type { Perimetre } from "./perimetre.ts";
+import type { AgentIA, DemandeIA, Depot, Executer, Fournisseur, MessageIA, ReponseIA } from "./types";
 
-export type ReponseIA =
-  | { ok: true; texte: string; tronque: boolean; modele: string; usageId: string }
-  | { ok: false; code: string };
+const SORTIE_CONTROLE = 16;
 
 // Un token représente au moins un octet : le nombre d'octets est donc un majorant,
 // auquel on ajoute une marge pour la mise en forme de chaque message.
@@ -23,23 +22,23 @@ export function creerRouteur({
 }: {
   depot: Depot;
   fournisseur: Fournisseur;
-  consigne: (agent: AgentIA) => string;
-}) {
-  return async function executer(demande: {
-    agentId: string;
-    messages: MessageIA[];
-    utilisateurId?: string | null;
-    maxSortie?: number;
-  }): Promise<ReponseIA> {
+  consigne: (agent: AgentIA, perimetre?: Perimetre) => string;
+}): Executer {
+  return async function executer(demande: DemandeIA): Promise<ReponseIA> {
     const agent = await depot.agent(demande.agentId);
     if (!agent) return { ok: false, code: "agent_inactif" };
+    // Verrou : aucun tuteur, présent ou futur, ne répond à un élève sans leçon autorisée.
+    if (agent.for_students && !demande.controle && !demande.perimetre) return { ok: false, code: "perimetre_requis" };
     if (!demande.messages.some((m) => m.role === "user" && m.content.trim()))
       return { ok: false, code: "demande_vide" };
 
     // Les règles passent toujours en premier ; l'appelant ne peut pas les retirer.
-    const messages: MessageIA[] = [{ role: "system", content: consigne(agent) }, ...demande.messages];
+    const messages: MessageIA[] = [{ role: "system", content: demande.controle ?? consigne(agent, demande.perimetre) }, ...demande.messages];
     const jetonsEntree = majorerJetons(messages);
-    const maxSortie = Math.min(demande.maxSortie ?? agent.max_output_tokens, agent.max_output_tokens);
+    const maxSortie = Math.min(
+      demande.controle ? SORTIE_CONTROLE : (demande.maxSortie ?? agent.max_output_tokens),
+      agent.max_output_tokens,
+    );
     // Deux tentatives au maximum : le modèle principal, puis celui de secours.
     const candidats = [agent.primary_model, agent.fallback_model].filter((id): id is string => Boolean(id));
     let code = "modele_interdit";
@@ -54,6 +53,7 @@ export function creerRouteur({
         utilisateurId: demande.utilisateurId ?? null,
         jetonsEntree,
         jetonsSortie: maxSortie,
+        objet: demande.controle ? "controle" : "reponse",
       });
       if (statut !== "ok" || !usageId) {
         code = statut === "ok" ? "erreur_budget" : statut;
@@ -61,7 +61,7 @@ export function creerRouteur({
         return { ok: false, code };
       }
 
-      const resultat = await fournisseur({ modele, messages, maxSortie });
+      const resultat = await fournisseur({ modele, messages, maxSortie, temperature: demande.controle ? 0 : undefined });
       try {
         await depot.terminer(usageId, resultat);
       } catch {

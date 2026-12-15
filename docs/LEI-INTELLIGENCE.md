@@ -57,6 +57,28 @@ Propriétaire, puis X9, puis LEADER, puis les 23 agents spécialisés (`ai_agent
 depuis le site). Premier lot à construire (`first_wave`) : X9, LEADER, ATHENA, VICTOR, EDUCA, MERCURY, IRIS.
 La hiérarchie est enregistrée ; la délégation entre agents n'existe pas encore.
 
+## Périmètre pédagogique (règle prioritaire du propriétaire, 15/12/2026)
+
+Un tuteur ne répond qu'aux leçons du programme de l'élève. `repondreEleve()` (`lib/ia/index.ts`) est le seul chemin ;
+le routeur refuse (`perimetre_requis`) tout agent destiné aux élèves appelé autrement, délégations et images comprises.
+
+1. Contrôle sans IA (`controler`) : protection de l'élève, contournement, mots des leçons validées.
+2. Doute : classement en un mot par le modèle. Toute réponse inattendue donne une demande de précision.
+3. Réponse limitée à la leçon trouvée.
+4. Vérification de la réponse avant affichage. Non conforme : jamais affichée, non décomptée à l'élève.
+
+- Messages de refus prédéfinis : `MESSAGES` dans `lib/ia/perimetre.ts`. Les deux premiers sont imposés par le propriétaire.
+- Programme : `chapters` (leçons, `validated_at` et `source_url` officielle obligatoires) et `level_subjects` (matières).
+  Sans leçon validée pour sa classe, l'élève n'obtient aucune réponse.
+- Une notion d'une classe précédente est refusée si elle n'est pas dans le programme de la classe.
+- Suivi sans texte d'élève : `ai_scope_refusals`, affiché dans `/admin/intelligence`.
+- Les étapes 2 et 4 reposent sur un modèle : elles réduisent le risque sans le supprimer. À mesurer sur des questions
+  réelles avant toute ouverture.
+- Le tuteur en ligne (`lib/gemini.ts`) n'applique pas encore cette règle.
+- Parcours de concours et enseignement supérieur : aucun programme enregistré, donc aucune réponse.
+
+Source officielle repérée : programmes éducatifs de la DPFC, par classe et série (https://dpfc-ci.net).
+
 ## Accès selon l'abonnement
 
 | Offre minimale au départ | Agents |
@@ -99,7 +121,7 @@ Fonctionnement si le réglage est activé :
 
 ## Mise en service (avec l'accord du propriétaire)
 
-1. Appliquer `supabase/migrations/20270101_lei_intelligence_fondation.sql`.
+1. Appliquer `20270101_lei_intelligence_fondation.sql`, puis `20270103_lei_perimetre_pedagogique.sql`.
 2. Ajouter `OPENROUTER_API_KEY` sur le serveur, avec un plafond de 2,25 $ sur la clé.
 3. Construire et tester un agent, puis passer `ready` à vrai dans une migration.
 

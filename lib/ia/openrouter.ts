@@ -9,7 +9,7 @@ const montant = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && 
 const RIEN = { cout: null, jetonsEntree: null, jetonsSortie: null, generationId: null };
 
 export function creerOpenRouter(cle: string | undefined, appel: typeof fetch = fetch): Fournisseur {
-  return async ({ modele, messages, maxSortie }): Promise<ResultatFournisseur> => {
+  return async ({ modele, messages, maxSortie, temperature }): Promise<ResultatFournisseur> => {
     if (!cle) return { ...RIEN, ok: false, facture: "non", code: "cle_absente", essayerAutre: false };
 
     let reponse: Response;
@@ -23,7 +23,7 @@ export function creerOpenRouter(cle: string | undefined, appel: typeof fetch = f
           model: modele.id,
           messages,
           max_tokens: maxSortie,
-          temperature: 0.4,
+          temperature: temperature ?? 0.4,
           ...(modele.reasoning ? { reasoning: { enabled: false } } : {}),
           provider: {
             // Ni conservation ni réutilisation des messages des élèves.

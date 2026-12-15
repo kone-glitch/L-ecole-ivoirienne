@@ -177,6 +177,8 @@ create table public.ai_usage (
   model_id text not null references public.ai_models(id),
   envelope text not null references public.ai_budgets(envelope),
   user_id uuid references auth.users(id) on delete set null,
+  -- controle : classement d'une question ou vérification d'une réponse, non décompté à l'élève.
+  purpose text not null default 'reponse' check (purpose in ('reponse', 'controle')),
   -- reserved : en cours ; settled : coût réel ; assumed : coût inconnu, réservation retenue ;
   -- released : non facturé.
   status text not null default 'reserved' check (status in ('reserved', 'settled', 'assumed', 'released')),
@@ -258,7 +260,8 @@ $$;
 -- 6. Réservation atomique : le verrou sur la ligne centrale met les demandes en file.
 --    Le montant est calculé ici, à partir des prix enregistrés, jamais par l'appelant.
 create function public.ai_reserve_budget(
-  p_agent text, p_model text, p_user uuid, p_input_tokens integer, p_output_tokens integer
+  p_agent text, p_model text, p_user uuid, p_input_tokens integer, p_output_tokens integer,
+  p_purpose text default 'reponse'
 )
 returns table (status text, usage_id uuid)
 language plpgsql
@@ -302,8 +305,8 @@ begin
       return query select 'abonnement', null::uuid; return;
     end if;
     -- Une tentative en erreur n'est pas décomptée à l'élève (elle reste comptée dans le budget).
-    if (select count(*) from public.ai_usage u join public.ai_agents g on g.id = u.agent_id
-        where u.user_id = p_user and g.for_students
+    if p_purpose = 'reponse' and (select count(*) from public.ai_usage u join public.ai_agents g on g.id = u.agent_id
+        where u.user_id = p_user and g.for_students and u.purpose = 'reponse'
           and u.status <> 'released' and u.error_code is null and u.created_at >= v_day)
       >= coalesce((select l.ai_questions_per_day from public.tier_limits l where l.tier = v_tier), 0) then
       return query select 'quota_abonnement', null::uuid; return;
@@ -345,8 +348,8 @@ begin
     return query select 'budget_utilisateur', null::uuid; return;
   end if;
 
-  insert into public.ai_usage (agent_id, model_id, envelope, user_id, reserved_usd)
-  values (p_agent, p_model, a.envelope, p_user, v_amount)
+  insert into public.ai_usage (agent_id, model_id, envelope, user_id, purpose, reserved_usd)
+  values (p_agent, p_model, a.envelope, p_user, p_purpose, v_amount)
   returning id into v_id;
   return query select 'ok', v_id;
 end;
@@ -466,11 +469,11 @@ grant update (paid_enabled, stop_reason, updated_at) on table public.ai_budget_c
 grant update (name, enabled, minors_verified, terms_note) on table public.ai_models to service_role;
 grant update (enabled, primary_model, fallback_model, min_tier, rules) on table public.ai_agents to service_role;
 
-revoke all on function public.ai_reserve_budget(text, text, uuid, integer, integer) from public, anon, authenticated;
+revoke all on function public.ai_reserve_budget(text, text, uuid, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.ai_finish_usage(uuid, text, numeric, integer, integer, text, text) from public, anon, authenticated;
 revoke all on function public.ai_set_envelopes(numeric, numeric, numeric) from public, anon, authenticated;
 revoke all on function public.ai_usage_summary() from public, anon, authenticated;
-grant execute on function public.ai_reserve_budget(text, text, uuid, integer, integer) to service_role;
+grant execute on function public.ai_reserve_budget(text, text, uuid, integer, integer, text) to service_role;
 grant execute on function public.ai_finish_usage(uuid, text, numeric, integer, integer, text, text) to service_role;
 grant execute on function public.ai_set_envelopes(numeric, numeric, numeric) to service_role;
 grant execute on function public.ai_usage_summary() to service_role;

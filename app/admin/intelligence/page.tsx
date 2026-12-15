@@ -21,6 +21,15 @@ const DEPARTEMENTS = [
   { id: "administration", nom: "Département administratif" },
 ];
 
+const MOTIFS = [
+  ["hors_programme", "Hors du programme de la classe"],
+  ["matiere", "Matière hors du parcours"],
+  ["contournement", "Tentative de contournement"],
+  ["precision", "Précision demandée"],
+  ["programme_absent", "Programme pas encore disponible"],
+  ["securite", "Message de protection affiché"],
+];
+
 const OFFRES: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 
 type Agent = {
@@ -100,13 +109,14 @@ export default async function Page({
   const { erreur, ok } = await searchParams;
   const admin = createAdminClient();
 
-  const [controle, budgets, agents, modeles, synthese, cle] = await Promise.all([
+  const [controle, budgets, agents, modeles, synthese, cle, perimetre] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
     admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position"),
     admin.from("ai_models").select("*").order("name"),
     admin.rpc("ai_usage_summary"),
     etatCle(process.env.OPENROUTER_API_KEY),
+    admin.rpc("ai_scope_summary"),
   ]);
 
   const entete = (
@@ -147,6 +157,7 @@ export default async function Page({
         ? "Aucun agent n’est actif pour le moment."
         : null;
 
+  const programme = perimetre.data as { classes: { nom: string; lecons: number }[]; refus: Record<string, number> } | null;
   const liste = (agents.data ?? []) as Agent[];
   const nomModele = (id: string | null) => modeles.data?.find((m) => m.id === id)?.name;
 
@@ -306,6 +317,29 @@ export default async function Page({
           <div className="lei-agents">{liste.filter((a) => a.department === d.id).map(carteAgent)}</div>
         </section>
       ))}
+
+      <p className="tdb-section">Respect du programme</p>
+      <div className="tdb-deux">
+        <div className="tdb-panneau">
+          <h3>Leçons officielles validées</h3>
+          {programme?.classes.length ? (
+            <ul className="text-sm">
+              {programme.classes.map((c) => <li key={c.nom}>{c.nom} : {c.lecons} leçon(s)</li>)}
+            </ul>
+          ) : (
+            <p className="tdb-vide">
+              {programme ? "Aucune pour le moment." : "Données indisponibles."} Un tuteur ne répond pas aux élèves d’une
+              classe dont le programme n’est pas validé.
+            </p>
+          )}
+        </div>
+        <div className="tdb-panneau">
+          <h3>Questions refusées sur 7 jours</h3>
+          <ul className="text-sm">
+            {MOTIFS.map(([id, nom]) => <li key={id}>{nom} : {programme ? (programme.refus[id] ?? 0) : "—"}</li>)}
+          </ul>
+        </div>
+      </div>
 
       <p className="tdb-section">Modèles</p>
       <p className="tdb-vide">

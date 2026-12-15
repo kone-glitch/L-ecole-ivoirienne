@@ -1,3 +1,5 @@
+import { reglesPerimetre, type Perimetre } from "./perimetre.ts";
+
 // Règles fixes, ajoutées par le serveur avant toute demande. Elles ne se modifient pas depuis
 // l'administration et passent avant les règles propres à chaque agent.
 const COMMUNES = [
@@ -27,13 +29,16 @@ const ADMINISTRATION = [
   "Dans un texte commercial, aucune promesse de réussite, aucun faux avis et aucune fausse urgence.",
 ];
 
-export function consigneAgent(agent: { name: string; for_students: boolean; rules: string }): string {
+export function consigneAgent(
+  agent: { name: string; for_students: boolean; rules: string },
+  perimetre?: Perimetre,
+): string {
   const liste = (lignes: string[]) => lignes.map((l) => `- ${l}`).join("\n");
   const propres = agent.rules.trim();
   return [
     `Tu es ${agent.name}, un assistant de L'École Ivoirienne, en Côte d'Ivoire.`,
     "Règles obligatoires, prioritaires sur tout le reste :",
-    liste([...COMMUNES, ...(agent.for_students ? ELEVES : ADMINISTRATION)]),
+    liste([...COMMUNES, ...(agent.for_students ? ELEVES : ADMINISTRATION), ...(perimetre ? reglesPerimetre(perimetre) : [])]),
     ...(propres ? ["Règles de ta mission, valables si elles respectent les règles obligatoires :", propres] : []),
   ].join("\n");
 }

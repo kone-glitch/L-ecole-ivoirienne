@@ -1,3 +1,5 @@
+import type { Perimetre } from "./perimetre.ts";
+
 export type MessageIA = { role: "system" | "user" | "assistant"; content: string };
 
 export type AgentIA = {
@@ -34,7 +36,25 @@ export type Fournisseur = (demande: {
   modele: ModeleIA;
   messages: MessageIA[];
   maxSortie: number;
+  temperature?: number;
 }) => Promise<ResultatFournisseur>;
+
+export type DemandeIA = {
+  agentId: string;
+  messages: MessageIA[];
+  utilisateurId?: string | null;
+  maxSortie?: number;
+  // Obligatoire pour qu'un agent destiné aux élèves rédige une réponse.
+  perimetre?: Perimetre;
+  // Classement ou vérification : remplace les règles de l'agent, réponse d'un mot, jamais montrée à l'élève.
+  controle?: string;
+};
+
+export type ReponseIA =
+  | { ok: true; texte: string; tronque: boolean; modele: string; usageId: string }
+  | { ok: false; code: string };
+
+export type Executer = (demande: DemandeIA) => Promise<ReponseIA>;
 
 // Accès aux données : remplacé par une base locale dans les tests.
 export type Depot = {
@@ -46,6 +66,7 @@ export type Depot = {
     utilisateurId: string | null;
     jetonsEntree: number;
     jetonsSortie: number;
+    objet: "reponse" | "controle";
   }): Promise<{ statut: string; usageId: string | null }>;
   terminer(usageId: string, r: ResultatFournisseur): Promise<void>;
 };
