@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   if (error) {
     console.error("[avis] Échec de l’enregistrement:", error.code);
     return NextResponse.json(
-      { error: "La réception des avis n’est pas encore configurée. Réessaie plus tard." },
+      { error: "L’envoi des avis est momentanément indisponible. Réessaie plus tard." },
       { status: 503 },
     );
   }

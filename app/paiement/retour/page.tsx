@@ -83,7 +83,7 @@ export default async function Page({
             <p className="mb-5 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-950">Mode test : aucun débit réel et aucun abonnement ne sera activé.</p>
           ) : null}
           {paiement.provider === "jeko" ? (
-            <p className="mb-5 text-sm text-slate-700">L’abonnement sera mis à jour dès que la notification sécurisée de paiement sera reçue.</p>
+            <p className="mb-5 text-sm text-slate-700">L’abonnement sera mis à jour dès que le paiement sera confirmé.</p>
           ) : null}
         </>
       )}

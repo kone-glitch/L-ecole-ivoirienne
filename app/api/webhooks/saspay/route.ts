@@ -15,41 +15,41 @@ function reponse(status: number, body: Record<string, unknown>) {
   return Response.json(body, { status });
 }
 
-// SasPay checks that the configured webhook URL is reachable before saving it.
-// Keep GET side-effect free; payment notifications are handled only by POST.
+// Le prestataire vérifie que l'URL répond avant de l'enregistrer.
+// GET reste sans effet et ne révèle rien ; les notifications passent par POST.
 export async function GET() {
-  return reponse(200, { ok: true, provider: "saspay" });
+  return reponse(200, { ok: true });
 }
 
 export async function POST(request: Request) {
   const mode = modeSasPay();
-  if (!mode) return reponse(503, { error: "Webhook SasPay non configuré." });
+  if (!mode) return reponse(503, { error: "Service indisponible." });
 
   let rawBody: string;
   try {
     rawBody = await lireCorpsLimite(request, 256_000);
   } catch (error) {
     return error instanceof CorpsTropVolumineux
-      ? reponse(413, { error: "Requête trop volumineuse." })
-      : reponse(400, { error: "Corps de requête invalide." });
+      ? reponse(413, { error: "Requête refusée." })
+      : reponse(400, { error: "Requête refusée." });
   }
 
   const signature = request.headers.get("X-Webhook-Signature");
   const timestamp = request.headers.get("X-Webhook-Timestamp");
   if (!signatureWebhookSasPayValide({ rawBody, signature, timestamp })) {
-    return reponse(401, { error: "Signature de webhook invalide ou expirée." });
+    return reponse(401, { error: "Requête refusée." });
   }
 
   let brut: unknown;
   try {
     brut = JSON.parse(rawBody);
   } catch {
-    return reponse(400, { error: "Corps JSON invalide." });
+    return reponse(400, { error: "Requête refusée." });
   }
   const evenement = lireEvenementSasPay(brut);
   if (!evenement) return reponse(200, { received: true, ignored: true });
   if (request.headers.get("X-Webhook-Event") !== evenement.event) {
-    return reponse(400, { error: "Type d'événement incohérent." });
+    return reponse(400, { error: "Requête refusée." });
   }
   if (!new Set(["transaction.success", "transaction.failed", "transaction.cancelled"]).has(evenement.event)) {
     return reponse(200, { received: true, ignored: true });
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (erreurLecture) {
         console.error("[saspay-webhook] Lecture du paiement impossible", erreurLecture.code);
-        return reponse(500, { error: "Lecture du paiement impossible." });
+        return reponse(500, { error: "Service indisponible." });
       }
       if (direct) {
         const facture = await confirmerPaiementSoftPaySasPay(evenement.paymentRef, direct.id, direct.amount_xof);
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
         });
         if (error || !["processed", "already_processed", "ignored"].includes(String(resultat))) {
           console.error("[saspay-webhook] Traitement impossible", error?.code ?? String(resultat));
-          return reponse(500, { error: "Traitement du paiement impossible." });
+          return reponse(500, { error: "Service indisponible." });
         }
         return reponse(200, { received: true, result: resultat });
       }
@@ -93,6 +93,6 @@ export async function POST(request: Request) {
     return reponse(200, { received: true, reconciled: regles });
   } catch (error) {
     console.error("[saspay-webhook] Confirmation impossible", error instanceof Error ? error.message : "ERREUR");
-    return reponse(502, { error: "Confirmation SasPay momentanément indisponible." });
+    return reponse(502, { error: "Service indisponible." });
   }
 }

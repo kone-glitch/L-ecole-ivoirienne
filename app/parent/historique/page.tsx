@@ -8,9 +8,9 @@ const STATUTS: Record<string, string> = { success: "Réussi", pending: "En atten
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const FOURNISSEURS: Record<string, string> = {
-  saspay: "SasPay",
-  saspay_sandbox: "SasPay · test (aucun débit)",
-  jeko: "Jèko · ancien paiement",
+  saspay: "Paiement en ligne",
+  saspay_sandbox: "Paiement de test (aucun débit)",
+  jeko: "Paiement en ligne",
 };
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 const date = (d: string) =>

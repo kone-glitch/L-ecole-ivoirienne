@@ -196,12 +196,12 @@ export async function poserQuestion(formData: FormData) {
     // L'IA a échoué : la question n'est pas décomptée
     await admin.rpc("refund_ai_question", { p_student: user.id });
     const code = e instanceof Error ? e.message : "";
-    if (code === "CLE_ABSENTE") retour(conversationId, "La clé de l'IA n'est pas configurée.");
+    if (code === "CLE_ABSENTE") retour(conversationId, "Le tuteur est momentanément indisponible. Réessaie plus tard : ta question n'a pas été décomptée.");
     if (code === "SURCHARGE")
-      retour(conversationId, "Le service de l'IA est surchargé. Réessaie dans une minute : ta question n'a pas été décomptée.");
+      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute : ta question n'a pas été décomptée.");
     if (code === "TROP_DE_DEMANDES")
-      retour(conversationId, "Le tuteur reçoit trop de demandes. Réessaie dans une minute.");
-    retour(conversationId, `Le tuteur n'a pas pu répondre (${code}). Réessaie dans un instant.`);
+      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute : ta question n'a pas été décomptée.");
+    retour(conversationId, "Le tuteur n'a pas pu répondre. Réessaie dans un instant : ta question n'a pas été décomptée.");
   }
 
   const sources = Array.from(new Set(passages.map((p) => p.title)));

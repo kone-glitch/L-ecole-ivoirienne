@@ -146,7 +146,7 @@ export default async function Home() {
               {
                 tier: "premium",
                 suffixe: "Accès complet",
-                description: "Consulter les forfaits Premium et leurs avantages configurés.",
+                description: "Consulter les forfaits Premium et leurs avantages.",
                 href: "/offres/premium",
                 action: "Voir les forfaits Premium",
               },

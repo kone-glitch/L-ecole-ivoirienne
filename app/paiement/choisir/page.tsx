@@ -118,7 +118,7 @@ export default async function Page({
       />
 
       <p className="mt-4 text-xs text-slate-700">
-        Le paiement se fait sur la page sécurisée de notre prestataire. L’abonnement s’active dès que le paiement est confirmé.
+        Le paiement se fait sur une page de paiement sécurisée. L’abonnement s’active dès que le paiement est confirmé.
       </p>
       <Link href={retour} className="mt-4 inline-block min-h-12 py-3 text-sm font-semibold text-slate-800 underline underline-offset-2">← Annuler</Link>
     </main>

@@ -231,7 +231,7 @@ export default async function OffresContenu({
       </div>
 
       <p className="mt-6 text-xs text-slate-500">
-        Paiement sécurisé : les moyens disponibles s’affichent à l’étape du paiement. Vérifie le montant total, la devise et les frais avant de confirmer.
+        Paiement sécurisé par Mobile Money : les moyens disponibles s’affichent à l’étape du paiement. Vérifie le montant avant de confirmer.
         {parent
           ? enfantChoisi
             ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`
