@@ -4,10 +4,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CreditCard, History, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
+import { BookOpen, CreditCard, Gift, History, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
 import { seDeconnecter } from "../actions";
 
-const ICONES = [BookOpen, History, CreditCard, Settings];
+const ICONES: Record<string, typeof BookOpen> = {
+  "/eleve/bibliotheque": BookOpen,
+  "/eleve/historique": History,
+  "/eleve/offres": CreditCard,
+  "/eleve/parrainage": Gift,
+  "/eleve/parametres": Settings,
+};
 
 export default function NavEleve({
   liens,
@@ -157,8 +163,8 @@ export default function NavEleve({
 
           <p className="student-nav-heading student-nav-heading-secondary">ESPACE ÉLÈVE</p>
           <nav className="student-nav-list" aria-label="Rubriques élève">
-            {liens.map((lien, index) => {
-              const Icone = ICONES[index] ?? BookOpen;
+            {liens.map((lien) => {
+              const Icone = ICONES[lien.href] ?? BookOpen;
               const selectionne = actif(lien.href);
               return (
                 <Link

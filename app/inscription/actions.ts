@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
 import { smsActif } from "@/lib/sms";
+import { parrainDeLInscription } from "@/lib/parrainage";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -48,7 +49,13 @@ export async function inscrireParent(formData: FormData) {
   const admin = createAdminClient();
   const { error: erreurProfil } = await admin
     .from("profiles")
-    .insert({ id: data.user!.id, role: "parent", full_name: nom, phone: telephone });
+    .insert({
+      id: data.user!.id,
+      role: "parent",
+      full_name: nom,
+      phone: telephone,
+      referred_by: await parrainDeLInscription(telephone),
+    });
 
   if (erreurProfil) {
     await admin.auth.admin.deleteUser(data.user!.id);

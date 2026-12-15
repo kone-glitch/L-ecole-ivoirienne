@@ -13,6 +13,7 @@ import {
   NOMS_PERIODES,
 } from "@/lib/abonnements-affichage";
 import PaymentChooser from "./PaymentChooser";
+import { prixPourPayeur } from "@/lib/parrainage";
 
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 
@@ -82,6 +83,9 @@ export default async function Page({
     );
   }
 
+  // Même calcul que lors du paiement : le montant affiché est celui facturé
+  const { prix: montant, reductionPct } = await prixPourPayeur(offre.price_xof, offre.tier, user.id, studentId);
+
   const configure = saspayEstConfigure();
   let moyens: string[] = [];
   if (configure) {
@@ -106,7 +110,17 @@ export default async function Page({
         {nomEnfant ? <p className="mb-2 text-sm text-slate-800">Enfant bénéficiaire : <strong>{nomEnfant}</strong></p> : null}
         <p className="text-sm text-slate-800">Offre <strong>{NOMS_OFFRES[offre.tier] ?? offre.tier}</strong></p>
         <p className="text-sm text-slate-800">Durée : <strong>{dureeForfait(offre.duration_days)}</strong> · {NOMS_PERIODES[offre.period] ?? offre.period}</p>
-        <p className="mt-2 text-lg text-slate-950">Montant : <strong>{prix(offre.price_xof)}</strong></p>
+        {reductionPct > 0 && montant < offre.price_xof ? (
+          <>
+            <p className="mt-2 text-sm text-slate-700">
+              Prix normal : <s>{prix(offre.price_xof)}</s>
+            </p>
+            <p className="text-sm font-semibold text-emerald-800">Réduction invitation : −{reductionPct} %</p>
+            <p className="mt-1 text-lg text-slate-950">Montant : <strong>{prix(montant)}</strong></p>
+          </>
+        ) : (
+          <p className="mt-2 text-lg text-slate-950">Montant : <strong>{prix(montant)}</strong></p>
+        )}
       </section>
 
       <PaymentChooser
@@ -114,7 +128,7 @@ export default async function Page({
         studentId={studentId}
         moyens={moyens}
         configure={configure}
-        montant={prix(offre.price_xof)}
+        montant={prix(montant)}
       />
 
       <p className="mt-4 text-xs text-slate-700">

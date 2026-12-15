@@ -8,6 +8,7 @@ import {
   BookOpen,
   BrainCircuit,
   CreditCard,
+  Gift,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -47,6 +48,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     liens: [
       { href: "/admin/paiements", nom: "Paiements", icone: Wallet, principal: true },
       { href: "/admin/offres", nom: "Offres et prix", icone: CreditCard, principal: true },
+      { href: "/admin/parrainage", nom: "Parrainage", icone: Gift, principal: true },
     ],
   },
   {

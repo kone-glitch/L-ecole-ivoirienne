@@ -50,6 +50,18 @@ export async function middleware(request: NextRequest) {
   if (!user && zoneProtegee) {
     return NextResponse.redirect(new URL("/connexion", request.url));
   }
+
+  // Lien d'invitation : le code est retenu 30 jours pour l'inscription
+  const codeInvitation = (request.nextUrl.searchParams.get("ref") ?? "").trim().toUpperCase();
+  if (!user && /^[A-Z0-9]{4,12}$/.test(codeInvitation)) {
+    response.cookies.set("ei_parrain", codeInvitation, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 30 * 24 * 3600,
+      path: "/",
+    });
+  }
   return response;
 }
 

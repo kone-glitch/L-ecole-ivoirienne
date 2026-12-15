@@ -5,6 +5,7 @@ const LIENS = [
   { href: "/parent", nom: "Mes enfants" },
   { href: "/parent/offres", nom: "Offres" },
   { href: "/parent/historique", nom: "Historique" },
+  { href: "/parent/parrainage", nom: "Inviter et gagner" },
   { href: "/parent/parametres", nom: "Paramètres" },
 ];
 

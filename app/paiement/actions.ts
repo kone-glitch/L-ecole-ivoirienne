@@ -12,6 +12,7 @@ import {
 } from "@/lib/saspay";
 import { fournisseurSasPay, libererPaiementEnAttente } from "@/lib/paiement-saspay";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { prixPourPayeur } from "@/lib/parrainage";
 
 export type DemandePaiement = {
   planId: number;
@@ -63,6 +64,14 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
     .maybeSingle();
   if (!plan || !Number.isSafeInteger(plan.price_xof) || plan.price_xof < 200) {
     return error("Cette offre n’est plus disponible. Actualise la page des offres.");
+  }
+
+  // Prix facturé calculé ici, jamais transmis par le navigateur
+  let montant = plan.price_xof;
+  try {
+    montant = (await prixPourPayeur(plan.price_xof, plan.tier, user.id, studentId)).prix;
+  } catch (cause) {
+    console.error("[paiement] Lecture de la réduction impossible", cause instanceof Error ? cause.message : "ERREUR");
   }
 
   const fournisseur = fournisseurSasPay();
@@ -118,7 +127,7 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
       payment_method: "saspay_checkout",
       plan_id: plan.id,
       provider: fournisseur,
-      amount_xof: plan.price_xof,
+      amount_xof: montant,
       status: "pending",
     })
     .select("id")
@@ -131,7 +140,7 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
   try {
     const session = await creerSessionSasPay({
       paymentId: paiement.id,
-      amount: plan.price_xof,
+      amount: montant,
       customerName: (profil?.full_name ?? "").trim() || "Client École Ivoirienne",
       customerEmail: user.email,
     });

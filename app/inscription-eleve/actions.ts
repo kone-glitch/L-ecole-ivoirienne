@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
 import { smsActif } from "@/lib/sms";
+import { parrainDeLInscription } from "@/lib/parrainage";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -65,6 +66,7 @@ export async function inscrireEleve(formData: FormData) {
   });
   if (error || !cree.user) echec("Cet identifiant est déjà utilisé. Essaie-en un autre.", planId);
 
+  const parrain = await parrainDeLInscription(telephone);
   let reussi = false;
   let derniereErreur = "";
   for (let essai = 0; essai < 3 && !reussi; essai++) {
@@ -78,6 +80,7 @@ export async function inscrireEleve(formData: FormData) {
       parent_id: null,
       self_registered: true,
       family_code: codeFamille(),
+      referred_by: parrain,
     });
     if (!erreurProfil) reussi = true;
     else derniereErreur = erreurProfil.message;
