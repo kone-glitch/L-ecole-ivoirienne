@@ -22,6 +22,17 @@ export async function GET(request: NextRequest) {
     .maybeSingle();
   if (!conversation) return new NextResponse("Conversation introuvable.", { status: 404 });
 
+  // Même règle que pour une seule réponse ou un cours : réglage « Téléchargement » de l'offre.
+  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
+  const { data: limites } = await supabase
+    .from("tier_limits")
+    .select("can_download")
+    .eq("tier", offre ?? "gratuit")
+    .single();
+  if (!limites?.can_download) {
+    return new NextResponse("Le téléchargement est réservé aux offres Standard et Premium.", { status: 403 });
+  }
+
   const { data: messages } = await supabase
     .from("messages")
     .select("role, content")
