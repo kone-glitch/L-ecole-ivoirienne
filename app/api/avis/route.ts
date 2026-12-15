@@ -1,26 +1,8 @@
-import { createHmac } from "node:crypto";
-import { isIP } from "node:net";
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
 
-export const runtime = "nodejs";
-
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function adresseClient(request: Request) {
-  // The hosting proxy must overwrite x-real-ip or append the connecting client
-  // address to x-forwarded-for before this value is used for abuse limits.
-  const directe = request.headers.get("x-real-ip")?.trim();
-  if (directe && isIP(directe)) return directe.toLowerCase();
-
-  const transferee = request.headers
-    .get("x-forwarded-for")
-    ?.split(",")
-    .map((adresse) => adresse.trim())
-    .at(-1);
-  return transferee && isIP(transferee) ? transferee.toLowerCase() : null;
-}
 
 export async function POST(request: Request) {
   let contenu: unknown;
@@ -64,39 +46,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "L’adresse email n’est pas valide." }, { status: 400 });
   }
 
-  const ip = adresseClient(request);
-  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!ip || !secret) {
-    return NextResponse.json(
-      { error: "L’envoi des avis n’est pas disponible pour le moment." },
-      { status: 503 },
-    );
-  }
-
-  const empreinteAdresse = createHmac("sha256", secret).update(ip).digest("hex");
-  const admin = createAdminClient();
-  const { error } = await admin.rpc("soumettre_avis_site", {
-    p_rating: rating,
-    p_message: message,
-    p_display_name: displayName || null,
-    p_email: email || null,
-    p_empreinte_adresse: empreinteAdresse,
+  const supabase = await createClient();
+  const { error } = await supabase.from("site_reviews").insert({
+    rating,
+    message,
+    display_name: displayName || null,
+    email: email || null,
   });
 
   if (error) {
     console.error("[avis] Échec de l’enregistrement:", error.code);
-    if (error.message === "rate_limited") {
-      return NextResponse.json(
-        { error: "Tu as déjà envoyé plusieurs avis récemment. Réessaie dans une heure." },
-        { status: 429 },
-      );
-    }
-    if (error.message === "review_capacity_reached") {
-      return NextResponse.json(
-        { error: "La boîte à avis a atteint sa capacité. Réessaie plus tard." },
-        { status: 503 },
-      );
-    }
     return NextResponse.json(
       { error: "La réception des avis n’est pas encore configurée. Réessaie plus tard." },
       { status: 503 },

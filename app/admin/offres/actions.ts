@@ -60,8 +60,8 @@ export async function enregistrerPrix(formData: FormData) {
   const id = Number(formData.get("plan_id"));
   const prix = entier(formData.get("price_xof"), 100, 10000000);
   if (!Number.isInteger(id) || id < 1) retour("Forfait introuvable.");
-  if (prix === null)
-    retour("Le prix doit être un entier entre 100 et 10 000 000 FCFA.");
+  if (prix === null || prix % 100 !== 0)
+    retour("Le prix doit être un multiple de 100 FCFA (100 au minimum).");
 
   const { error } = await createAdminClient()
     .from("plans")

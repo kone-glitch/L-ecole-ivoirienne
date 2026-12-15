@@ -12,7 +12,7 @@ function echec(message: string, planId: number | null): never {
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 function codeFamille(): string {
-  const octets = crypto.getRandomValues(new Uint8Array(16));
+  const octets = crypto.getRandomValues(new Uint8Array(6));
   return Array.from(octets, (o) => ALPHABET[o % ALPHABET.length]).join("");
 }
 

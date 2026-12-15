@@ -8,7 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function nouveauCodeFamille() {
-  return Array.from({ length: 16 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+  return Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 }
 
 export async function genererCodeFamille() {
