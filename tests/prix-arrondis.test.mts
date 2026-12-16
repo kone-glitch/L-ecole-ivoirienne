@@ -24,9 +24,10 @@ test("grille cohérente, et aucun prix modifié entre-temps n'est écrasé", asy
 
   const lignes = (await db.query<any>("select 'scolaire' parcours, tier::text, period::text, price_xof from plans union all select parcours, tier::text, period::text, price_xof from plans_parcours")).rows;
   const prix = (p: string, t: string, d: string): number => lignes.find((l) => l.parcours === p && l.tier === t && l.period === d).price_xof;
+  const FRAIS: Record<string, number> = { jour: 25, semaine: 30, mois: 70, annee: 70 };
   for (const t of ["standard", "premium"]) {
     for (const p of ["scolaire", "concours", "combine"]) {
-      assert.equal(prix(p, t, "annee"), prix(p, t, "mois") * 8);
+      assert.equal(prix(p, t, "annee") - 70, (prix(p, t, "mois") - 70) * 8);
       assert.ok(prix(p, t, "jour") * 7 > prix(p, t, "semaine") && prix(p, t, "semaine") * 4 > prix(p, t, "mois"));
     }
     for (const d of ["jour", "semaine", "mois", "annee"]) {
@@ -34,7 +35,9 @@ test("grille cohérente, et aucun prix modifié entre-temps n'est écrasé", asy
       assert.ok(prix("combine", t, d) < prix("concours", t, d) + prix("scolaire", t, d));
     }
   }
-  assert.ok(lignes.every((l) => l.price_xof >= 200 && l.price_xof % 100 === 0));
+  assert.ok(lignes.every((l) => l.price_xof >= 200 && (l.price_xof - FRAIS[l.period]) % 100 === 0));
   const special = (await db.query<any>("select prix_xof from special_tarifs order by id")).rows.map((l) => l.prix_xof);
-  assert.deepEqual(special, [530, 1500]);
+  assert.deepEqual(special, [530, 1570]);
+  assert.deepEqual(["jour", "semaine", "mois", "annee"].flatMap((d) => [prix("scolaire", "standard", d), prix("scolaire", "premium", d)]),
+    [325, 525, 1030, 1830, 3070, 5070, 24070, 40070]);
 });

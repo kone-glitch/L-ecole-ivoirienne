@@ -1,6 +1,6 @@
 -- LEI Spécial : pour chaque matière, Gratuit, Standard ou Premium.
 -- Gratuit : le compte gratuit, sans paiement ni ligne en base. Standard et Premium : une semaine ou un mois.
--- Prix par matière : Standard 530 et 1 500 FCFA (20270126), Premium 900 et 2 500 FCFA. La vente reste fermée.
+-- Prix par matière : Standard 530 et 1 570 FCFA (20270126), Premium 930 et 2 570 FCFA, frais compris. La vente reste fermée.
 -- Nécessite 20270125 et 20270126. À appliquer avant la mise en ligne du code.
 begin;
 
@@ -14,7 +14,7 @@ select x.nom, 'premium', x.duree, x.seances, 45, 20,
   'Tout le Standard, plus les contenus et sujets Premium de la matière, et des explications plus complètes pendant les cours.'
 from (values ('Premium, 1 semaine', 7, 3), ('Premium, 1 mois', 30, 12)) x(nom, duree, seances);
 insert into public.special_tarifs (formule_id, parcours, prix_xof)
-select f.id, 'scolaire', x.prix from (values ('Premium, 1 semaine', 900), ('Premium, 1 mois', 2500)) x(nom, prix)
+select f.id, 'scolaire', x.prix from (values ('Premium, 1 semaine', 930), ('Premium, 1 mois', 2570)) x(nom, prix)
   join public.special_formules f on f.nom = x.nom;
 
 -- Le niveau suit la formule du catalogue au devis, puis à l'abonnement.

@@ -1,5 +1,6 @@
 -- Grille de prix : montants ronds, et une année au prix de 8 mois (l'année scolaire en compte environ 9).
--- LEI Spécial, par matière : 530 FCFA la semaine (minimum fixé par le propriétaire) et 1 500 FCFA le mois. La vente reste fermée.
+-- Frais ajoutés à la demande du propriétaire : 25 FCFA pour un jour, 30 pour une semaine, 70 pour un mois ou un an.
+-- LEI Spécial, par matière, frais compris : 530 FCFA la semaine et 1 570 FCFA le mois. La vente reste fermée.
 -- Un prix modifié entre-temps dans l'administration arrête tout : rien n'est écrasé. Les abonnements payés ne changent pas.
 begin;
 
@@ -17,6 +18,7 @@ insert into grille values
   ('combine', 'standard', 'mois', 5520, 5500), ('combine', 'standard', 'annee', 48020, 44000),
   ('combine', 'premium', 'jour', 1020, 1000), ('combine', 'premium', 'semaine', 3520, 3500),
   ('combine', 'premium', 'mois', 9520, 9500), ('combine', 'premium', 'annee', 84020, 76000);
+update grille set nouveau = nouveau + case period when 'jour' then 25 when 'semaine' then 30 else 70 end;
 
 do $$
 declare n integer; m integer; k integer;
@@ -28,7 +30,7 @@ begin
     where g.parcours = p.parcours and g.tier = p.tier::text and g.period = p.period::text and g.ancien = p.price_xof;
   get diagnostics m = row_count;
   update public.special_tarifs t set prix_xof = x.nouveau
-    from public.special_formules f, (values (7, 350, 530), (30, 1000, 1500)) x(duree, ancien, nouveau)
+    from public.special_formules f, (values (7, 350, 530), (30, 1000, 1570)) x(duree, ancien, nouveau)
     where f.id = t.formule_id and f.duree_jours = x.duree and t.prix_xof = x.ancien and t.parcours = 'scolaire'
       and t.level_id is null and t.concours_id is null and t.specialite_id is null and t.subject_id is null;
   get diagnostics k = row_count;

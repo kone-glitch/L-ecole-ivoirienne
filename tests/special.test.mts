@@ -506,13 +506,13 @@ test("catalogue prépa : verrou, ouverture, vente et alertes décidés par la ba
 test("niveaux : prix, départ immédiat du Premium et jours Standard conservés", async () => {
   await db.exec(`delete from special_tarifs; delete from special_formules;
     insert into special_formules (nom, duree_jours, seances, minutes, questions_jour) values ('Spécial hebdomadaire', 7, 3, 45, 3), ('Spécial mensuel', 30, 12, 45, 3);
-    insert into special_tarifs (formule_id, parcours, prix_xof) select id, 'scolaire', case duree_jours when 7 then 530 else 1500 end from special_formules;
+    insert into special_tarifs (formule_id, parcours, prix_xof) select id, 'scolaire', case duree_jours when 7 then 530 else 1570 end from special_formules;
     create table inscription_choix (student_id uuid, matieres int[]);
     alter table special_abonnements add column niveau text not null default 'standard';`);
   await db.exec(sql("20270127_special_niveaux.sql"));
   const catalogue = await lire("select formule_id, formule, niveau, prix_xof, questions_jour from special_catalogue($1, 'scolaire', null) where subject_id = 1 order by prix_xof", [ELEVE]);
-  assert.deepEqual(catalogue.map((l) => [l.formule, l.niveau, l.prix_xof]), [["Standard, 1 semaine", "standard", 530], ["Premium, 1 semaine", "premium", 900],
-    ["Standard, 1 mois", "standard", 1500], ["Premium, 1 mois", "premium", 2500]]);
+  assert.deepEqual(catalogue.map((l) => [l.formule, l.niveau, l.prix_xof]), [["Standard, 1 semaine", "standard", 530], ["Premium, 1 semaine", "premium", 930],
+    ["Standard, 1 mois", "standard", 1570], ["Premium, 1 mois", "premium", 2570]]);
   assert.ok(catalogue.every((l) => l.questions_jour === (l.niveau === "premium" ? 20 : 10)));
   const acheter = async (nom: string) => {
     const l = catalogue.find((x) => x.formule === nom);
