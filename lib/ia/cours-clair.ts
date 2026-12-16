@@ -35,6 +35,8 @@ export function lireCours(
   niveaux: { id: number; code: string }[],
   matieres: { id: number; slug: string }[],
   concours: { id: number; slug: string }[] = [],
+  // Clair privé : les contenus payants y sont permis, et une matière que L'École n'enseigne pas est laissée de côté.
+  prive = false,
 ): { ok: true; lecons: CoursPropose[] } | { ok: false; erreurs: string[] } {
   let donnees: unknown;
   try {
@@ -77,6 +79,7 @@ export function lireCours(
     const ids = [...new Set(codes.map((c) => connus.get(c)!))];
     const matiere = ligne(l.matiere).toLowerCase();
     const subject_id = matiereDe.get(matiere);
+    if (!subject_id && prive) return;
     if (!subject_id) return signaler(`matière inconnue « ${matiere.slice(0, 30)} ».`);
 
     const titre = ligne(l.titre);
@@ -87,7 +90,7 @@ export function lireCours(
     if (!GENRES.includes(genre)) return signaler(`type inconnu. Types possibles : ${GENRES.join(", ")}.`);
     const offre = ligne(l.offre ?? "gratuit").toLowerCase();
     if (!OFFRES.includes(offre)) return signaler("offre inconnue : gratuit, standard ou premium.");
-    if (origine === "clair" && offre !== "gratuit")
+    if (origine === "clair" && !prive && offre !== "gratuit")
       return signaler("ce contenu est payant, mais Clair est public. Retire-le de Clair et envoie-le par fichier.");
     const contenu = texteLong(l.contenu);
     if (contenu.length < 30) return signaler("le contenu est trop court.");

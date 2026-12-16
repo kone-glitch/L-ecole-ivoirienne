@@ -230,7 +230,7 @@ export async function poserQuestion(formData: FormData) {
 
   const { data: niveau } = await supabase
     .from("levels")
-    .select("name, exam")
+    .select("name, code, exam")
     .eq("id", moi.level_id)
     .single();
   const nomNiveau = niveau?.name ?? "son niveau";
@@ -244,7 +244,18 @@ export async function poserQuestion(formData: FormData) {
         .in("id", connaissances.map((f) => f.id))
         .not("clair_id", "is", null)
     : { count: 0 };
-  const fichesClair = piece || coursValides ? [] : await chercherConnaissancesClair({ niveau: nomNiveau, question: recherche, tier });
+  const payeesClair = piece || coursValides || tier === "premium" ? { toutes: [], premium: [] } : await matieresSpeciales(user.id, "bibliotheque");
+  const aNommer = [...payeesClair.toutes, ...(seance ? [seance.subject_id] : [])];
+  const { data: codesMatieres } = aNommer.length ? await admin.from("subjects").select("id, slug").in("id", aNommer) : { data: [] };
+  const codeDe = (id: number) => (codesMatieres ?? []).find((m) => m.id === id)?.slug as string | undefined;
+  const fichesClair = piece || coursValides ? [] : await chercherConnaissancesClair({
+    niveau: nomNiveau,
+    code: niveau?.code,
+    matiere: seance ? codeDe(seance.subject_id) : null,
+    question: recherche,
+    tier,
+    payees: { toutes: payeesClair.toutes.flatMap((id) => codeDe(id) ?? []), premium: payeesClair.premium.flatMap((id) => codeDe(id) ?? []) },
+  });
   // Compteur anonyme pour l'administration : ni élève, ni question. Un échec ne gêne jamais la réponse.
   await admin.rpc("clair_noter", {
     p_agent: mission.agentId ?? "athena",

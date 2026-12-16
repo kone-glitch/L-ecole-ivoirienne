@@ -16,6 +16,15 @@ export const RUBRIQUES = [
   { code: "erreurs", nom: "Erreurs à éviter" },
 ] as const;
 
+/** Même règle que la recherche de la base (chercher_fiches). */
+export function rubriqueDemandee(question: string): string | null {
+  const q = question.toLowerCase();
+  if (/exercice|entra[iî]n/.test(q)) return "exercice";
+  if (/formule/.test(q)) return "formule";
+  if (/m[ée]thode/.test(q)) return "methode";
+  return /erreur|pi[èe]ge/.test(q) ? "erreurs" : null;
+}
+
 export type SourceCatalogue = {
   classes: { id: number; code: string; name: string; cycle: string | null; exam: string | null; is_open: boolean }[];
   matieres: { id: number; slug: string; name: string }[];
@@ -84,6 +93,8 @@ export const ALIAS_MATIERES: Record<string, string> = {
   philosophie: "philo",
   histoire: "hg",
   geographie: "hg",
+  arts: "arts-plastiques",
+  tice: "informatique",
 };
 export const matiereEcole = (code: string) => (Object.hasOwn(ALIAS_MATIERES, code) ? ALIAS_MATIERES[code] : code);
 

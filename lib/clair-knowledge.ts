@@ -1,3 +1,6 @@
+import { clairEstPrive, lireClairPrive, type CoursClair } from "./clair-prive.ts";
+import { rubriqueDemandee } from "./clair-regles.ts";
+
 type Tier = "gratuit" | "standard" | "premium";
 
 export type ExtraitClair = { title: string; excerpt: string };
@@ -100,6 +103,16 @@ const MATIERES: Record<string, { nom: string; mots: string }> = {
   arts: { nom: "Arts", mots: "arts dessin" },
   musique: { nom: "Musique", mots: "musique" },
   eps: { nom: "EPS", mots: "eps sport" },
+};
+
+// Les codes de L'École regroupent ou renomment certaines matières de Clair.
+const MATIERES_ECOLE: Record<string, string[]> = {
+  ...Object.fromEntries(Object.entries(MATIERES).map(([code, m]) => [code, [m.nom, m.mots]])),
+  pc: [MATIERES.physique.mots],
+  philo: [MATIERES.philosophie.mots],
+  hg: [MATIERES.histoire.mots, MATIERES.geographie.mots],
+  informatique: [MATIERES.tice.mots],
+  "arts-plastiques": [MATIERES.arts.mots],
 };
 
 function matieresFiche(attrs: string) {
@@ -247,11 +260,41 @@ async function lireSourcePublique(fichier: "" | "lessons.js", type: "text/html" 
   }
 }
 
-export async function chercherConnaissancesClair(input: {
+/** Clair privé : la classe exacte de l'élève, la matière, la rubrique demandée, et seulement ce qui est payé. */
+export function choisirCoursClair(cours: CoursClair[], input: RechercheClair): ExtraitClair[] {
+  const mots = motsQuestion(input.question);
+  const rubrique = rubriqueDemandee(input.question);
+  const permis = (c: CoursClair) =>
+    RANG[c.offre] <= RANG[input.tier]
+    || (c.offre !== "premium" && Boolean(input.payees?.toutes.includes(c.matiere)))
+    || Boolean(input.payees?.premium.includes(c.matiere));
+  return cours
+    .filter((c) => input.code && c.classes?.includes(input.code) && (!input.matiere || c.matiere === input.matiere) && permis(c))
+    .map((c) => {
+      const matiere = Object.values(MATIERES_ECOLE[c.matiere] ?? [c.matiere]).join(" ");
+      const note = scoreTexte(matiere, mots, 5) + scoreTexte(`${c.titre} ${c.mots_cles.join(" ")}`, mots, 5) + scoreTexte(c.contenu, mots, 1);
+      return { title: c.titre, excerpt: c.contenu.slice(0, 5000), note: c.type === rubrique ? note * 2 : note };
+    })
+    .filter((c) => c.note > 0)
+    .sort((a, b) => b.note - a.note)
+    .slice(0, 2)
+    .map(({ title, excerpt }) => ({ title, excerpt }));
+}
+
+type RechercheClair = {
   niveau: string;
   question: string;
   tier: Tier;
-}): Promise<ExtraitClair[]> {
+  /** Code de la classe, par exemple TLE_D. */
+  code?: string | null;
+  /** Matière du cours en train d'être donné. */
+  matiere?: string | null;
+  /** Codes des matières payées avec LEI Spécial. */
+  payees?: { toutes: string[]; premium: string[] };
+};
+
+export async function chercherConnaissancesClair(input: RechercheClair): Promise<ExtraitClair[]> {
+  if (clairEstPrive()) return choisirCoursClair((await lireClairPrive())?.cours ?? [], input);
   const [html, js] = await Promise.all([
     lireSourcePublique("", "text/html"),
     lireSourcePublique("lessons.js", "text/javascript"),

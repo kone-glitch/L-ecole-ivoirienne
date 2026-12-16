@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpenCheck, Eye, Map as Plan, RefreshCw, Settings2, ShieldAlert } from "lucide-react";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { clairEstPrive, lireClairPrive } from "@/lib/clair-prive";
 import { lireCatalogueClair } from "@/lib/clair-catalogue";
 import { CLAIR, examinerClair, RUBRIQUES } from "@/lib/clair-regles";
 import "../intelligence/intelligence.css";
@@ -47,7 +48,13 @@ export default async function Page() {
     admin.from("subjects").select("id, name").order("name"),
     admin.from("level_subjects").select("level_id, subject_id"),
   ]);
-  const releve = catalogue && html ? examinerClair(html, catalogue) : null;
+  const estPrive = clairEstPrive();
+  const prive = estPrive ? await lireClairPrive() : null;
+  const codesClasses = new Map((catalogue?.classes ?? []).map((c) => [c.nom, c.code]));
+  const codesMatieres = new Map((catalogue?.matieres ?? []).map((m) => [m.nom, m.code]));
+  const surClair = (classe: string, matiere: string, type: string) => (prive?.cours ?? []).filter((c) =>
+    c.type === type && c.matiere === codesMatieres.get(matiere) && c.classes?.includes(codesClasses.get(classe) ?? "")).length;
+  const releve = !estPrive && catalogue && html ? examinerClair(html, catalogue) : null;
   const statuts = ((lecons.data ?? []) as { statut: string }[]).map((l) => l.statut);
   const validees = statuts.filter((s) => s === "identique").length;
   const attente = statuts.filter((s) => ["nouvelle", "modifiee"].includes(s)).length;
@@ -82,7 +89,7 @@ export default async function Page() {
         <h3><RefreshCw size={18} aria-hidden="true" /> État</h3>
         <p className="lei-etats">
           <span className={`lei-etat ${catalogue ? "is-actif" : ""}`}>{catalogue ? "Catalogue prêt" : "Catalogue indisponible"}</span>
-          <span className={`lei-etat ${html ? "is-actif" : ""}`}>{html ? "Clair répond" : "Clair ne répond pas"}</span>
+          <span className={`lei-etat ${(estPrive ? prive : html) ? "is-actif" : ""}`}>{estPrive ? (prive ? `Clair privé relié : ${prive.cours.length} leçons` : "Clair privé ne répond pas ou refuse la clé") : html ? "Clair répond" : "Clair ne répond pas"}</span>
           {releve && <span className={`lei-etat ${releve.synchro ? "is-actif" : ""}`}>{releve.synchro ? "Clair synchronisé" : "Version synchronisée pas encore publiée sur Clair"}</span>}
         </p>
         {catalogue && (
@@ -122,10 +129,10 @@ export default async function Page() {
 
       <section className="tdb-panneau">
         <h3><Plan size={18} aria-hidden="true" /> Plan : où le tuteur va chercher</h3>
-        <p className="tdb-carte-aide">Le tuteur ouvre la classe de l’élève, puis la matière, puis la rubrique demandée, et seulement les offres payées. En LEI Spécial, il ouvre le niveau payé pour cette matière. G = Gratuit, S = Standard, P = Premium.</p>
+        <p className="tdb-carte-aide">Le tuteur ouvre la classe de l’élève, puis la matière, puis la rubrique demandée, et seulement les offres payées. En LEI Spécial, il ouvre le niveau payé pour cette matière. G = Gratuit, S = Standard, P = Premium : leçons validées ici.{prive ? " Clair : leçons lues directement sur Clair." : ""}</p>
         {planIncomplet ? <p className="tdb-vide">Le plan n’a pas pu être lu.</p> : plan.map((c) => (
           <details key={c.id} className="mt-2 rounded-lg border bg-white p-3">
-            <summary className="cursor-pointer font-semibold">{c.name} · {c.matieres.filter((m) => m.fiches.length > 0).length} matière(s) remplie(s) sur {c.matieres.length}</summary>
+            <summary className="cursor-pointer font-semibold">{c.name} · {c.matieres.filter((m) => m.fiches.length > 0 || RUBRIQUES.some((r) => surClair(c.name, m.name, r.code) > 0)).length} matière(s) remplie(s) sur {c.matieres.length}</summary>
             <div className="mt-2 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead><tr><th className="p-2">Matière</th>{RUBRIQUES.map((r) => <th key={r.code} className="p-2">{r.nom}</th>)}</tr></thead>
@@ -139,6 +146,8 @@ export default async function Page() {
                           const n = ici.filter((f) => f.access_tier === o).length;
                           return n ? [`${OFFRES[o][0]} ${n}`] : [];
                         });
+                        const direct = surClair(c.name, m.name, r.code);
+                        if (direct) detail.push(`Clair ${direct}`);
                         return <td key={r.code} className="p-2">{detail.join(" · ") || <span className="text-slate-500">vide</span>}</td>;
                       })}
                     </tr>

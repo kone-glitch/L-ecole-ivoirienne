@@ -1,6 +1,7 @@
 // Lecture du fichier des programmes publié sur Clair. Le contenu reste une proposition :
 // seul l'administrateur principal peut le rendre utilisable par les tuteurs.
 
+import { clairEstPrive, lireClairPrive } from "../clair-prive.ts";
 import { CLAIR as SITE, matiereEcole } from "../clair-regles.ts";
 
 const TAILLE_MAX = 2_000_000;
@@ -32,6 +33,8 @@ export function lireProgrammes(
   texte: string,
   niveaux: { id: number; code: string }[],
   matieres: { id: number; slug: string }[],
+  // Clair privé : une matière que L'École n'enseigne pas est laissée de côté.
+  prive = false,
 ): Lecture {
   let donnees: unknown;
   try {
@@ -63,6 +66,7 @@ export function lireProgrammes(
     const subject_id = matiereDe.get(matiere) ?? matiereDe.get(matiereEcole(matiere));
 
     if (!level_id) return signaler(`classe inconnue « ${classe.slice(0, 30)} ».`);
+    if (!subject_id && prive && level_id) return;
     if (!subject_id) return signaler(`matière inconnue « ${matiere.slice(0, 30)} ».`);
     if (title.length < 3 || title.length > 200) return signaler("le titre doit contenir entre 3 et 200 caractères.");
     if (!lienHttps(source_url)) return signaler("le lien du programme officiel (https) est obligatoire.");
@@ -86,6 +90,12 @@ export async function telechargerClair(
   tailleMax: number,
   appel: typeof fetch = fetch,
 ): Promise<{ ok: true; texte: string } | { ok: false; erreur: string }> {
+  if (clairEstPrive()) {
+    const prive = await lireClairPrive(appel);
+    if (!prive) return { ok: false, erreur: "Clair privé ne répond pas ou sa clé est refusée. Réessaie plus tard." };
+    const texte = JSON.stringify(fichier === "cours.json" ? prive.cours : prive.programmes);
+    return texte.length > tailleMax ? { ok: false, erreur: "Le catalogue de Clair est trop volumineux." } : { ok: true, texte };
+  }
   try {
     const reponse = await appel(`${SITE}/${fichier}`, {
       headers: { Accept: "application/json" },

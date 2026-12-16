@@ -1,3 +1,4 @@
+import { clairEstPrive } from "@/lib/clair-prive";
 import Link from "next/link";
 import { ArrowLeft, BookOpenCheck, FileUp, RefreshCw } from "lucide-react";
 import BoutonConfirme from "@/app/BoutonConfirme";
@@ -83,9 +84,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
 
       <div className="tdb-panneau">
-        <h3><RefreshCw size={18} aria-hidden="true" /> Cours gratuits publiés sur Clair</h3>
+        <h3><RefreshCw size={18} aria-hidden="true" /> {clairEstPrive() ? "Cours de Clair privé" : "Cours gratuits publiés sur Clair"}</h3>
         <p className="tdb-vide">
-          Lit le fichier cours.json de Clair. Ce site est public : un cours Standard ou Premium y est refusé.
+          {clairEstPrive()
+            ? "Le tuteur lit déjà Clair selon la classe et l’offre de l’élève. Ici, tu relis les leçons et tu les valides : elles passent alors en premier."
+            : "Lit le fichier cours.json de Clair. Ce site est public : un cours Standard ou Premium y est refusé."}
         </p>
         <form action={lireClair}><button className={BOUTON}>Lire Clair maintenant</button></form>
       </div>

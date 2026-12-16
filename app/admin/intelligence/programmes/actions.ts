@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { clairEstPrive } from "@/lib/clair-prive";
 import { lireProgrammes, telechargerProgrammes } from "@/lib/ia/programme-clair";
 
 function retour(message: string, ok = false): never {
@@ -23,7 +24,7 @@ export async function importerProgrammes() {
   if (!fichier.ok) retour(fichier.erreur);
   if (niveaux.error || matieres.error) retour("Les classes et matières n'ont pas pu être lues.");
 
-  const lecture = lireProgrammes(fichier.texte, niveaux.data, matieres.data);
+  const lecture = lireProgrammes(fichier.texte, niveaux.data, matieres.data, clairEstPrive());
   if (!lecture.ok) {
     const reste = lecture.erreurs.length - 5;
     retour(

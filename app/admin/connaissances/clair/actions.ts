@@ -6,6 +6,7 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireCours, TAILLE_MAX_COURS, type OrigineCours } from "@/lib/ia/cours-clair";
+import { clairEstPrive } from "@/lib/clair-prive";
 import { telechargerClair } from "@/lib/ia/programme-clair";
 
 const PAGE = "/admin/connaissances/clair";
@@ -24,7 +25,7 @@ async function enregistrer(origine: OrigineCours, texte: string, acteur: string)
     admin.from("concours").select("id, slug"),
   ]);
   if (niveaux.error || matieres.error || concours.error) retour("Les classes, matières et concours n'ont pas pu être lues.");
-  const lecture = lireCours(texte, origine, niveaux.data, matieres.data, concours.data);
+  const lecture = lireCours(texte, origine, niveaux.data, matieres.data, concours.data, origine === "clair" && clairEstPrive());
   if (!lecture.ok) {
     const reste = lecture.erreurs.length - 5;
     retour(
