@@ -73,19 +73,22 @@ export async function POST(request: Request) {
   if (transaction.transactionType !== "payment" || transaction.status !== "success") {
     return reponse(200, { received: true, ignored: true });
   }
-  if (typeof montant !== "number" || !Number.isSafeInteger(montant)) {
+  if (typeof montant !== "number" || !Number.isSafeInteger(montant) || montant <= 0 ||
+      transaction.amount?.currency !== "XOF") {
     return reponse(200, { received: true, ignored: true });
   }
-  if (!details?.id && !details?.paymentLinkId && !reference) {
+  const identifiant = details?.paymentLinkId
+    ? (typeof details.paymentLinkId === "string" ? "lien:" + details.paymentLinkId : "")
+    : (typeof details?.id === "string" ? details.id : "");
+  // Une référence interne seule ne prouve pas le rattachement au paiement Jeko.
+  if (!identifiant || identifiant.length > 120 || identifiant.trim() !== identifiant) {
     return reponse(200, { received: true, ignored: true });
   }
 
   try {
     const admin = createAdminClient();
     const { data: resultat, error } = await admin.rpc("process_jeko_payment_webhook", {
-      p_request_id: details?.paymentLinkId
-        ? "lien:" + details.paymentLinkId
-        : details?.id ?? null,
+      p_request_id: identifiant,
       p_reference: reference,
       p_amount_cents: montant,
       p_currency: transaction.amount?.currency ?? null,

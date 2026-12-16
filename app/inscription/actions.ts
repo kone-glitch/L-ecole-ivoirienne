@@ -23,6 +23,8 @@ export async function inscrireParent(formData: FormData) {
   const motDePasse = String(formData.get("password") ?? "");
 
   if (!nom || !email) echec("Nom, téléphone et email sont obligatoires.", planId);
+  if (nom.length > 100) echec("Le nom ne peut pas dépasser 100 caractères.", planId);
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) echec("L’adresse email n’est pas valide.", planId);
   if (!telephone) echec("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.", planId);
   if (motDePasse.length < 8 || motDePasse.length > 72)
     echec("Le mot de passe doit contenir entre 8 et 72 caractères.", planId);

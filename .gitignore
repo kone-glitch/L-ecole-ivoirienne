@@ -10,3 +10,6 @@ dev.log
 
 # Cours tirés de Clair : contient des contenus payants, le dépôt est public.
 /cours-clair/
+
+tsconfig.tsbuildinfo
+docs/modeles-examens/

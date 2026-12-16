@@ -1,6 +1,7 @@
 ﻿import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isPrimaryAdminUser } from "@/lib/admin-access";
+import { offresAvec, peutTelecharger } from "@/lib/classe-examens";
 import Contenu from "../Contenu";
 import ImpressionAuto from "../ImpressionAuto";
 
@@ -17,19 +18,13 @@ export default async function Page({
   if (!user) redirect("/connexion");
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  const { data: lim } = await supabase
-    .from("tier_limits")
-    .select("can_download")
-    .eq("tier", offre ?? "gratuit")
-    .single();
 
   const estAdminPrincipal = moi?.role === "admin" && await isPrimaryAdminUser(user.id);
-  if (!estAdminPrincipal && !lim?.can_download) {
+  if (!estAdminPrincipal && !(await peutTelecharger(user.id))) {
     return (
       <main className="student-answer-page mx-auto max-w-2xl px-6 py-10">
         <p className="rounded bg-orange-50 p-4 text-orange-800">
-          Le téléchargement des réponses est disponible avec l'offre Standard ou Premium.
+          Le téléchargement des réponses est disponible avec les offres {await offresAvec("telechargements")}.
         </p>
         <a href="/eleve/tuteur" className="mt-4 inline-block text-emerald-700 underline">Retour au tuteur</a>
       </main>

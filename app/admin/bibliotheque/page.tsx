@@ -28,9 +28,12 @@ type Contenu = {
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; ok?: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string; classe?: string; matiere?: string }>;
 }) {
-  const { erreur, ok } = await searchParams;
+  const params = await searchParams;
+  const { erreur, ok } = params;
+  const numero = (v?: string) => (/^[1-9]\d{0,5}$/.test(v ?? "") ? Number(v) : null);
+  const [classe, matiere] = [numero(params.classe), numero(params.matiere)];
   const acces = await requireAdminPermission("content:manage");
   const peutAlimenterTuteur = acces.isPrincipal || hasAdminPermission(acces.permissions, "knowledge:manage");
   const supabase = createAdminClient();
@@ -48,6 +51,7 @@ export default async function Page({
     .select("id, title, type, exam_year, access_tier, published, level_id, subject_id, file_path, file_size, lecon_no")
     .order("created_at", { ascending: false }).order("id", { ascending: false }).range(debut, fin));
 
+  const affiches = (contenus ?? []).filter((c) => (!classe || c.level_id === classe) && (!matiere || c.subject_id === matiere));
   const totalFichiers = (contenus ?? []).reduce((somme, c) => somme + (c.file_size ?? 0), 0);
   const { data: tailleBase } = await supabase.rpc("admin_db_size");
 
@@ -227,7 +231,7 @@ export default async function Page({
 
           <div className="admin-field sm:col-span-2">
             <label htmlFor="resource-file">
-              Fichier PDF <span className="admin-field-optional">Facultatif · 20 Mo maximum</span>
+              Fichier PDF <span className="admin-field-optional">Facultatif · 4 Mo maximum</span>
             </label>
             <input
               id="resource-file"
@@ -268,12 +272,18 @@ export default async function Page({
             </p>
             <h2 className="mt-1 font-display text-xl font-bold">Contenus</h2>
           </div>
-          <span className="puce puce-gris">{contenus?.length ?? 0}</span>
+          <span className="puce puce-gris">{affiches.length}</span>
         </header>
+        <form className="mb-4 grid items-end gap-3 sm:grid-cols-3">
+          <ChoixClasseMatiere key={`${classe}-${matiere}`} niveaux={niveaux ?? []} matieres={matieres ?? []} liens={liens ?? []} champs={["classe", "matiere"]}
+            vides={["Toutes les classes", "Toutes les matières"]} niveauRequis={false} niveauInitial={classe ?? undefined} matiereInitiale={matiere}
+            etiquette="text-sm" select="mt-1 w-full rounded border p-2" />
+          <button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Filtrer</button>
+        </form>
 
-        {erreurContenus ? <p role="alert">Les contenus n’ont pas pu être chargés. Rechargez la page.</p> : contenus && contenus.length > 0 ? (
+        {erreurContenus ? <p role="alert">Les contenus n’ont pas pu être chargés. Rechargez la page.</p> : affiches.length > 0 ? (
           <ul className="flex flex-col gap-3">
-            {contenus.map((c) => (
+            {affiches.map((c) => (
               <li
                 key={c.id}
                 className="verre flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
@@ -309,7 +319,7 @@ export default async function Page({
           </ul>
         ) : (
           <p className="rounded-xl border border-dashed border-slate-300 bg-white/50 p-6 text-center text-slate-600">
-            Aucun contenu pour l'instant.
+            {classe || matiere ? "Aucun contenu pour ce choix." : "Aucun contenu pour l’instant."}
           </p>
         )}
       </section>

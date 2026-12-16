@@ -1,22 +1,34 @@
+import { enDollars } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
+import NoteTaux from "@/app/admin/NoteTaux";
+import ChampMontant from "@/app/admin/ChampMontant";
 import Link from "next/link";
 import BoutonConfirme from "@/app/BoutonConfirme";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  ajouterMatiereConcours, ajouterReduction, ajouterTarif, annulerCommande, changerPrix, enregistrerFormule, reglerAgent, reglerVente, supprimerLigne,
+  ajouterMatiereConcours, ajouterReduction, ajouterTarif, annulerCommande, changerPrix, enregistrerFormule, reglerAgent, reglerSystemes, reglerVente, supprimerLigne,
 } from "./actions";
+
+import { NIVEAUX, NOMS_NIVEAUX, type Niveau } from "@/lib/special-regles";
+import Suivi from "./Suivi";
 
 export const dynamic = "force-dynamic";
 
-type Formule = { id: number; nom: string; duree_jours: number; seances: number; minutes: number; questions_jour: number; avantages: string | null; active: boolean };
+type Formule = { id: number; nom: string; duree_jours: number; seances: number; minutes: number; questions_jour: number; avantages: string | null; active: boolean; niveau: Niveau };
 type Ligne = { id: number; nom: string };
 type Concours = Ligne & { source_url: string | null; verifie_le: string | null; specialites: Ligne[] };
 type Commande = { payment_id: string; client_id: string; total_xof: number; parcours: string; annulee_le: string | null; motif: string | null; cree_le: string; devis: { lignes: { nom: string }[] }; paiement: { status: string; amount_xof: number; credit_xof: number; provider: string } };
 
+const SYSTEMES = [
+  ["bibliotheque", "Bibliothèque et fiches du tuteur", "Cours, fiches, exercices et annales de la matière payée, au niveau payé, dans la classe de l’élève."],
+  ["quiz_examens", "Quiz et examens blancs", "Quiz, examens, notes et classements de la matière. Même limite par jour que Standard."],
+  ["cours_du_jour", "Emploi du temps et cours du jour", "L’élève programme ses matières payées. Chaque cours compte pour une question."],
+  ["telechargements", "Téléchargements", "Documents de la matière payée et conversations de l’élève avec son tuteur."],
+] as const;
 const CHAMP = "mt-1 w-full rounded border p-2";
 const BOUTON = "self-end rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700";
 const GRILLE = "mt-3 grid items-end gap-3 sm:grid-cols-3";
-const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 
 function Supprimer({ type, id, nom }: { type: "tarif" | "reduction" | "matiere"; id: number; nom: string }) {
   return (
@@ -32,6 +44,7 @@ function FormFormule({ f }: { f?: Formule }) {
     <form action={enregistrerFormule} className={GRILLE}>
       {f && <input type="hidden" name="id" value={f.id} />}
       <label className="text-sm">Nom<input name="nom" required minLength={2} maxLength={60} defaultValue={f?.nom} className={CHAMP} /></label>
+      <label className="text-sm">Niveau<select name="niveau" required defaultValue={f?.niveau ?? "standard"} className={CHAMP}>{NIVEAUX.map((n) => <option key={n} value={n}>{NOMS_NIVEAUX[n]}</option>)}</select></label>
       <label className="text-sm">Durée (jours)<input name="duree_jours" type="number" required min={1} max={400} defaultValue={f?.duree_jours} className={CHAMP} /></label>
       <label className="text-sm">Nombre de séances<input name="seances" type="number" required min={1} max={400} defaultValue={f?.seances} className={CHAMP} /></label>
       <label className="text-sm">Minutes par séance<input name="minutes" type="number" required min={10} max={240} defaultValue={f?.minutes} className={CHAMP} /></label>
@@ -45,12 +58,14 @@ function FormFormule({ f }: { f?: Formule }) {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ ok?: string; erreur?: string }> }) {
   await requirePrincipalAdmin();
+  const taux = await tauxDuJour();
+  const montant = (n: number) => enDollars(n, taux);
   const { ok, erreur } = await searchParams;
   const admin = createAdminClient();
   const maintenant = new Date().toISOString();
   const lectures = await Promise.all([
-    admin.from("special_config").select("vente_ouverte, abonnement_general_requis").eq("singleton", true).maybeSingle(),
-    admin.from("special_formules").select("*").order("duree_jours"),
+    admin.from("special_config").select("vente_ouverte, abonnement_general_requis, bibliotheque, quiz_examens, cours_du_jour, telechargements").eq("singleton", true).maybeSingle(),
+    admin.from("special_formules").select("*").order("niveau", { ascending: false }).order("duree_jours"),
     admin.from("special_tarifs").select("id, formule_id, parcours, level_id, concours_id, specialite_id, subject_id, prix_xof").order("id"),
     admin.from("special_reductions").select("*").order("id"),
     admin.from("concours_matieres").select("id, concours_id, specialite_id, subject_id").order("id"),
@@ -99,7 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
 
       <div className="tdb-grille">
         <div className="tdb-carte"><p className="tdb-carte-titre">Matières actives</p><p className="tdb-carte-valeur">{actifs}</p></div>
-        <div className="tdb-carte tdb-vente"><p className="tdb-carte-titre">Encaissé, 50 dernières ventes</p><p className="tdb-carte-valeur">{fcfa(encaisse)}</p></div>
+        <div className="tdb-carte tdb-vente"><p className="tdb-carte-titre">Encaissé, 50 dernières ventes</p><p className="tdb-carte-valeur">{montant(encaisse)}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">Tarifs définis</p><p className="tdb-carte-valeur">{tarifs.length}</p></div>
       </div>
 
@@ -115,20 +130,40 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
       </section>
 
       <section className="tdb-panneau">
+        <h3>Ce que LEI Spécial ouvre</h3>
+        <p className="tdb-note">Les mêmes systèmes et les mêmes règles que l’offre générale, mais seulement dans les matières payées. L’offre générale ne change pas.</p>
+        <form action={reglerSystemes} className="mt-3 grid gap-3">
+          {SYSTEMES.map(([cle, titre, aide]) => (
+            <label key={cle} className="couv-case"><input type="checkbox" name={cle} defaultChecked={config[cle]} /><span><strong>{titre}</strong><small>{aide}</small></span></label>
+          ))}
+          <button className="btn btn-primaire justify-self-start">Enregistrer</button>
+        </form>
+      </section>
+
+      <Suivi matieres={matieres} classes={classes} />
+
+      <section className="tdb-panneau">
         <h3>Formules</h3>
-        <p className="tdb-note">Une formule fixe la durée, les séances et le quota de questions.</p>
-        {formules.map((f) => <details key={f.id} className="mt-2"><summary className="cursor-pointer">{f.nom} · {f.duree_jours} jours · {f.seances} séances de {f.minutes} minutes{f.active ? "" : " · masquée"}</summary><FormFormule f={f} /></details>)}
+        <p className="tdb-note">Pour chaque matière, l’élève choisit Gratuit, Standard ou Premium. Une formule fixe le niveau, la durée et les séances. Gratuit n’a pas de formule : c’est le compte gratuit.</p>
+        <ul className="mt-2 grid gap-1 text-sm">
+          <li><strong>Gratuit :</strong> les mêmes limites que l’offre Gratuit, aucun paiement.</li>
+          <li><strong>Standard :</strong> les contenus Standard de la matière.</li>
+          <li><strong>Premium :</strong> tous les contenus de la matière, et des explications plus longues pendant les cours.</li>
+        </ul>
+        <p className="tdb-note">Les questions par jour se règlent dans chaque formule. Elles valent pour toute la journée, pas pour chaque matière : la plus grande limite de l’élève compte. Changer une formule ne change pas les abonnements déjà payés.</p>
+        {formules.map((f) => <details key={f.id} className="mt-2"><summary className="cursor-pointer">{f.nom} · {NOMS_NIVEAUX[f.niveau]} · {f.duree_jours} jours · {f.seances} séances de {f.minutes} minutes · {f.questions_jour} questions par jour{f.active ? "" : " · masquée"}</summary><FormFormule f={f} /></details>)}
         <details className="mt-3" open={formules.length === 0}><summary className="cursor-pointer font-bold">Nouvelle formule</summary><FormFormule key={formules.length} /></details>
       </section>
 
       <section className="tdb-panneau">
         <h3>Tarifs par matière</h3>
         <p className="tdb-note">Le tarif le plus précis l’emporte. Sans tarif, la matière n’est pas proposée.</p>
+        <NoteTaux taux={taux} />
         {tarifs.map((t) => (
           <div key={t.id} className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             <span className="flex-1">{t.parcours === "scolaire" ? "Scolaire" : "Concours"} · {portee(t)} · {nom(matieres, t.subject_id, "Toutes les matières")} · {nom(formules, t.formule_id, "")}</span>
-            <form action={changerPrix} className="flex items-center gap-2"><input type="hidden" name="id" value={t.id} /><input name="prix_xof" type="number" required min={200} step={5} defaultValue={t.prix_xof} aria-label="Prix en FCFA" className="w-28 rounded border p-2" /><button className="underline">Changer</button></form>
-            <Supprimer type="tarif" id={t.id} nom={`${portee(t)}, ${fcfa(t.prix_xof)}`} />
+            <form action={changerPrix} className="flex items-center gap-2"><input type="hidden" name="id" value={t.id} /><ChampMontant key={t.prix_xof} name="prix_xof" xof={t.prix_xof} taux={taux?.fcfa ?? null} libelle="Prix" min={200} pas={5} requis className="w-28 rounded border p-2" /><button className="underline">Changer</button></form>
+            <Supprimer type="tarif" id={t.id} nom={`${portee(t)}, ${montant(t.prix_xof)}`} />
           </div>
         ))}
         {formules.length === 0 ? <p className="tdb-vide">Créez d’abord une formule.</p> : (
@@ -143,7 +178,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
             </label>
             <label className="text-sm">Matière<select name="subject_id" className={CHAMP}><option value="">Toutes</option>{matieres.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}</select></label>
             <label className="text-sm">Formule<select name="formule_id" required className={CHAMP}>{formules.map((f) => <option key={f.id} value={f.id}>{f.nom}</option>)}</select></label>
-            <label className="text-sm">Prix (FCFA)<input name="prix_xof" type="number" required min={200} step={5} className={CHAMP} /></label>
+            <label className="text-sm">Prix<ChampMontant name="prix_xof" xof={null} taux={taux?.fcfa ?? null} libelle="Prix" min={200} pas={5} requis className={CHAMP} /></label>
             <button className={BOUTON}>Ajouter le tarif</button>
           </form>
         )}
@@ -196,7 +231,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
         <h3>Dernières ventes</h3>
         {commandes.length === 0 ? <p className="tdb-vide">Aucune vente.</p> : commandes.map((c) => (
           <div key={c.payment_id} className="mt-3 grid gap-2 border-t pt-3 text-sm">
-            <span>{new Date(c.cree_le).toLocaleDateString("fr-FR")} · {c.devis.lignes.map((l) => l.nom).join(", ")} · {fcfa(c.total_xof)}{c.paiement.credit_xof > 0 ? `, dont ${fcfa(c.paiement.credit_xof)} en récompenses` : c.paiement.provider === "parrainage" ? ", payé en récompenses" : ""}{c.annulee_le ? ` · annulée : ${c.motif}` : ""}</span>
+            <span>{new Date(c.cree_le).toLocaleDateString("fr-FR")} · {c.devis.lignes.map((l) => l.nom).join(", ")} · {montant(c.total_xof)}{c.paiement.credit_xof > 0 ? `, dont ${montant(c.paiement.credit_xof)} en récompenses` : c.paiement.provider === "parrainage" ? ", payé en récompenses" : ""}{c.annulee_le ? ` · annulée : ${c.motif}` : ""}</span>
             {!c.annulee_le && (
               <form action={annulerCommande} className="flex flex-wrap gap-2">
                 <input type="hidden" name="payment_id" value={c.payment_id} />

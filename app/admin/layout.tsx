@@ -50,6 +50,12 @@ export default async function AdminLayout({
         </header>
 
         <div className="mb-4"><BarreRetour accueil="/admin" /></div>
+        {acces.doubleVerification ? null : (
+          <p className="site-settings-error" role="status">
+            Ton compte est protégé par un mot de passe seulement.{" "}
+            <Link href="/admin/double-verification" className="font-bold underline">Activer la double vérification</Link>
+          </p>
+        )}
         <div className="admin-zone">{children}</div>
       </div>
     </div>

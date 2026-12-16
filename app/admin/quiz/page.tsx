@@ -5,6 +5,7 @@ import { nomLecon } from "@/lib/lecons";
 import { ecrireQuiz } from "@/lib/quiz";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publierQuiz, supprimerQuiz } from "./actions";
+import ChoixClasseMatiere from "../ChoixClasseMatiere";
 import FormulaireQuiz from "./FormulaireQuiz";
 
 const ETATS = { avenir: "Programmé", ouvert: "Ouvert", ferme: "Terminé" };
@@ -13,20 +14,26 @@ const nom = (lien: unknown) => ([lien].flat()[0] as { name?: string } | undefine
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; ok?: string; id?: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string; id?: string; classe?: string; matiere?: string }>;
 }) {
-  const { erreur, ok, id } = await searchParams;
+  const params = await searchParams;
+  const { erreur, ok, id } = params;
+  const numero = (v?: string) => (/^[1-9]\d{0,5}$/.test(v ?? "") ? Number(v) : null);
+  const [classe, matiere] = [numero(params.classe), numero(params.matiere)];
   await requireAdminPermission("content:manage");
   const admin = createAdminClient();
+  let requete = admin
+    .from("quiz")
+    .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, giga, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
+    .order("created_at", { ascending: false })
+    .limit(300);
+  if (classe) requete = requete.eq("level_id", classe);
+  if (matiere) requete = requete.eq("subject_id", matiere);
   const [{ data: niveaux }, { data: matieres }, { data: liens }, { data: liste, error }] = await Promise.all([
     admin.from("levels").select("id, name").order("id"),
     admin.from("subjects").select("id, name").order("name"),
     admin.from("level_subjects").select("level_id, subject_id"),
-    admin
-      .from("quiz")
-      .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, giga, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
-      .order("created_at", { ascending: false })
-      .limit(300),
+    requete,
   ]);
 
   const choisi = liste?.find((q) => q.id === id);
@@ -81,6 +88,12 @@ export default async function Page({
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">Enregistrés ({liste?.length ?? 0})</h2>
+        <form className="mb-4 grid items-end gap-3 sm:grid-cols-3">
+          <ChoixClasseMatiere key={`${classe}-${matiere}`} niveaux={niveaux ?? []} matieres={matieres ?? []} liens={liens ?? []} champs={["classe", "matiere"]}
+            vides={["Toutes les classes", "Toutes les matières"]} niveauRequis={false} niveauInitial={classe ?? undefined} matiereInitiale={matiere}
+            etiquette="text-sm" select="mt-1 w-full rounded border p-2" />
+          <button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Filtrer</button>
+        </form>
         {!liste?.length ? (
           <p className="text-slate-600">Aucun quiz ni examen blanc pour l’instant.</p>
         ) : (

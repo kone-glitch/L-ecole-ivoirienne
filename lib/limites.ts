@@ -11,6 +11,7 @@ export const LIMITES = {
   connexionCompte: { max: 50, secondes: 60 * 60 },
   connexionAdresse: { max: 300, secondes: 15 * 60 },
   motDePasseActuel: { max: 10, secondes: 15 * 60 },
+  codeAdmin: { max: 10, secondes: 15 * 60 },
   inscriptionAdresse: { max: 100, secondes: 60 * 60 },
   lienParEmail: { max: 5, secondes: 60 * 60 },
   lienAdresse: { max: 100, secondes: 60 * 60 },

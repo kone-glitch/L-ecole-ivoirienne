@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { creditPartiel, type Demande, type Devis, type LigneCatalogue } from "@/lib/special-regles";
-import { MAX_MATIERES_SPECIAL } from "@/lib/special-total";
+import { creditPartiel, nomDuree, type Demande, type Devis, type Ligne, type LigneCatalogue } from "@/lib/special-regles";
+import { MAX_MATIERES_SPECIAL, dureesProposees, questionsNiveaux, tarifMatiere } from "@/lib/special-total";
 import { calculerDevis, commanderSpecial } from "./actions";
+import ChoixNiveau, { AideNiveaux, type NiveauChoisi } from "./ChoixNiveau";
+
+/** Matière suivie avec le compte gratuit : rien à payer, donc absente de la commande. */
+const GRATUIT = 0;
 
 const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 const cleSelection = (c: Record<number, number>) => Object.entries(c).sort(([a], [b]) => Number(a) - Number(b))
   .map(([m, f]) => `${m}:${f}`).join("|");
 
-export default function Composer({ parcours, concoursId, catalogue, solde, paiementOuvert, initiales = [], formule }: {
-  /** Matières et formule déjà choisies à l'inscription. */
+export default function Composer({ parcours, concoursId, catalogue, solde, paiementOuvert, initiales = [], demandes = [] }: {
+  /** Matières cochées à l'inscription, et niveau choisi pour chacune. */
   initiales?: number[];
-  formule?: number;
+  demandes?: Ligne[];
   parcours: Demande["parcours"];
   concoursId: number | null;
   catalogue: LigneCatalogue[];
@@ -29,9 +33,8 @@ export default function Composer({ parcours, concoursId, catalogue, solde, paiem
   const [avecSolde, setAvecSolde] = useState(false);
   const dernier = useRef(0);
   const selectionChiffree = useRef<string | null>(null);
-  const demande = (c: Record<number, number>): Demande => ({
-    parcours, concoursId, lignes: Object.entries(c).map(([matiere, formule]) => ({ matiere: Number(matiere), formule })),
-  });
+  const payantes = (c: Record<number, number>) => Object.entries(c).filter(([, f]) => f !== GRATUIT).map(([matiere, formule]) => ({ matiere: Number(matiere), formule }));
+  const demande = (c: Record<number, number>): Demande => ({ parcours, concoursId, lignes: payantes(c) });
 
   async function changer(matiere: number, formule: number | null) {
     if (formule !== null && choix[matiere] === undefined && Object.keys(choix).length >= MAX_MATIERES_SPECIAL) return;
@@ -48,7 +51,7 @@ export default function Composer({ parcours, concoursId, catalogue, solde, paiem
     selectionChiffree.current = null;
     // Seule la dernière sélection compte, même si une réponse plus ancienne arrive après.
     const numero = ++dernier.current;
-    if (Object.keys(suivant).length === 0) { setChiffrage(false); return; }
+    if (payantes(suivant).length === 0) { setChiffrage(false); return; }
     setChiffrage(true);
     const r = await calculerDevis(demande(suivant)).catch(() => ({ ok: false as const, error: "Vérifie ta connexion et réessaie." }));
     if (numero !== dernier.current) return;
@@ -59,11 +62,11 @@ export default function Composer({ parcours, concoursId, catalogue, solde, paiem
 
   useEffect(() => {
     const depart: Record<number, number> = {};
-    for (const m of [...new Set(initiales)].slice(0, MAX_MATIERES_SPECIAL)) {
+    for (const m of [...new Set([...demandes.map((d) => d.matiere), ...initiales])].slice(0, MAX_MATIERES_SPECIAL)) {
       const lignes = catalogue.filter((l) => l.subject_id === m);
-      const choisie = formule === undefined ? [...lignes].sort((a, b) => a.duree_jours - b.duree_jours || a.formule_id - b.formule_id)[0]
-        : lignes.find((l) => l.formule_id === formule);
-      if (choisie) depart[m] = choisie.formule_id;
+      const voulue = demandes.find((d) => d.matiere === m)?.formule;
+      // Niveau non choisi, ou plus en vente : Gratuit. L'élève décide lui-même de payer.
+      if (lignes.length) depart[m] = lignes.some((l) => l.formule_id === voulue) ? voulue! : GRATUIT;
     }
     if (Object.keys(depart).length) void chiffrer(depart);
     // Une seule fois, à l'ouverture : ensuite l'élève change librement.
@@ -89,46 +92,56 @@ export default function Composer({ parcours, concoursId, catalogue, solde, paiem
   return (
     <div className="grid gap-4">
       <fieldset className="grid gap-3" disabled={occupe}>
-        <legend className="mb-2 text-sm font-bold">Choisis tes matières et leur formule</legend>
+        <legend className="mb-2 text-sm font-bold">Choisis une matière, puis Gratuit, Standard ou Premium</legend>
         <input type="search" className="concours-champ" value={recherche} onChange={(e) => setRecherche(e.target.value)}
           aria-label="Chercher une matière" placeholder="Écris une matière, par exemple allemand" />
         <p className="concours-aide">{Object.keys(choix).length} matière(s) choisie(s) sur {MAX_MATIERES_SPECIAL} maximum.</p>
         {initiales.length > MAX_MATIERES_SPECIAL ? <p role="status" className="concours-aide">Seules les {MAX_MATIERES_SPECIAL} premières matières ont été reprises.</p> : null}
-        {formule !== undefined && initiales.some((m) => !catalogue.some((l) => l.subject_id === m && l.formule_id === formule)) ?
-          <p role="status" className="concours-aide">La formule choisie à l’inscription n’est plus disponible pour certaines matières. Choisis une formule pour elles.</p> : null}
-        {!matieres.some(([id, nom]) => choix[id] || simple(nom).includes(simple(recherche))) ? <p>Aucune matière ne correspond.</p> : null}
-        {matieres.filter(([id, nom]) => choix[id] || simple(nom).includes(simple(recherche))).map(([id, nom]) => {
+        {demandes.some((d) => d.formule !== GRATUIT && !catalogue.some((l) => l.subject_id === d.matiere && l.formule_id === d.formule)) ?
+          <p role="status" className="concours-aide">Un choix fait à l’inscription n’est plus disponible. Vérifie le niveau de chaque matière.</p> : null}
+        <AideNiveaux questions={questionsNiveaux(catalogue)} />
+        {!matieres.some(([id, nom]) => choix[id] !== undefined || simple(nom).includes(simple(recherche))) ? <p>Aucune matière ne correspond.</p> : null}
+        {matieres.filter(([id, nom]) => choix[id] !== undefined || simple(nom).includes(simple(recherche))).map(([id, nom]) => {
           const formules = catalogue.filter((l) => l.subject_id === id).sort((a, b) => a.duree_jours - b.duree_jours || a.formule_id - b.formule_id);
+          const prises = choix[id] !== undefined;
           const choisie = formules.find((l) => l.formule_id === choix[id]);
+          const durees = dureesProposees(formules);
+          const duree = choisie?.duree_jours ?? durees[0];
+          const de = (n: NiveauChoisi, d: number) => (n === "gratuit" ? GRATUIT : tarifMatiere(formules, id, n, d)?.formule_id);
           return (
             <div key={id} className="concours-carte">
               <label className="flex items-center gap-3 font-bold">
-                <input type="checkbox" checked={Boolean(choisie)} disabled={!choisie && Object.keys(choix).length >= MAX_MATIERES_SPECIAL}
-                  onChange={(e) => void changer(id, e.target.checked ? formules[0].formule_id : null)} /> {nom}
+                <input type="checkbox" checked={prises} disabled={!prises && Object.keys(choix).length >= MAX_MATIERES_SPECIAL}
+                  onChange={(e) => void changer(id, e.target.checked ? GRATUIT : null)} /> {nom}
               </label>
-              <p className="concours-aide">{formules.map((l) => `${l.formule} · ${fcfa(l.prix_xof)}`).join(" / ")}</p>
-              {choisie && (
+              {prises ? (
+                <ChoixNiveau groupe={`niveau-${parcours}-${concoursId ?? 0}-${id}`} matiere={nom} valeur={choisie?.niveau ?? "gratuit"}
+                  prix={{ standard: tarifMatiere(formules, id, "standard", duree)?.prix_xof, premium: tarifMatiere(formules, id, "premium", duree)?.prix_xof }}
+                  onChange={(n) => void changer(id, de(n, duree) ?? GRATUIT)} />
+              ) : <p className="concours-aide">Coche la matière pour voir les trois choix.</p>}
+              {choisie ? (
                 <>
-                  <label className="text-sm font-bold">Formule
+                  <label className="text-sm font-bold">Durée
                     <select className="concours-champ" value={choisie.formule_id} onChange={(e) => void changer(id, Number(e.target.value))}>
-                      {formules.map((l) => <option key={l.formule_id} value={l.formule_id}>{l.formule} : {l.duree_jours} jours, {l.seances} séances, {fcfa(l.prix_xof)}</option>)}
+                      {formules.filter((l) => l.niveau === choisie.niveau).map((l) => <option key={l.formule_id} value={l.formule_id}>{nomDuree(l.duree_jours)} : {fcfa(l.prix_xof)}</option>)}
                     </select>
                   </label>
                   <p className="concours-aide">{choisie.seances} séances de {choisie.minutes} minutes.{choisie.avantages ? ` ${choisie.avantages}` : ""}</p>
                 </>
-              )}
+              ) : null}
             </div>
           );
         })}
       </fieldset>
       <div aria-live="polite" className="grid gap-4">
+        {Object.keys(choix).length > 0 && payantes(choix).length === 0 ? <p role="status">Rien à payer : ces matières restent avec ton compte gratuit.</p> : null}
         {chiffrage && <p role="status" className="concours-aide">Calcul du total…</p>}
         {erreur && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p>}
         {devis && (
           <section className="concours-carte">
             <h3 className="font-bold">Récapitulatif</h3>
             <ul className="grid gap-1 text-sm">
-              {devis.lignes.map((l) => <li key={l.matiere} className="flex justify-between gap-3"><span>{l.nom} · {l.formule} ({l.duree_jours} jours)</span><strong className="whitespace-nowrap">{fcfa(l.prix_xof)}</strong></li>)}
+              {devis.lignes.map((l) => <li key={l.matiere} className="flex justify-between gap-3"><span>{l.nom} · {l.formule}</span><strong className="whitespace-nowrap">{fcfa(l.prix_xof)}</strong></li>)}
               {devis.reduction && <li className="flex justify-between gap-3"><span>{devis.reduction}</span><strong>−{Number(devis.reduction_pct)} %</strong></li>}
             </ul>
             <p className="flex justify-between gap-3 text-lg"><span>Total</span><strong>{fcfa(total)}</strong></p>
@@ -138,7 +151,7 @@ export default function Composer({ parcours, concoursId, catalogue, solde, paiem
                 <span>Utiliser {fcfa(credit)} de mes récompenses.</span>
               </label>
             )}
-            <p className="concours-aide">Ton tuteur spécialisé est attribué automatiquement. Si une matière est déjà active, la nouvelle durée s’ajoute à la suite.</p>
+            <p className="concours-aide">Ton tuteur spécialisé est attribué automatiquement. Si une matière est déjà active, la nouvelle durée s’ajoute à la suite. Si tu passes de Standard à Premium, Premium commence tout de suite et tes jours Standard restants reprennent après.</p>
             {paiementOuvert || reste === 0 ? (
               <button type="button" className="btn btn-primaire" disabled={occupe} aria-busy={occupe} onClick={() => void payer()}>
                 {occupe ? "Un instant…" : reste === 0 ? "Activer avec mes récompenses" : `Payer ${fcfa(reste)}`}

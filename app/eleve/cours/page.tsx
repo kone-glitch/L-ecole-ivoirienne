@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
 import BoutonCopie from "../telechargements/BoutonCopie";
+import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { titreLecon } from "@/lib/lecons";
 
 export default async function Page({
@@ -34,7 +35,7 @@ export default async function Page({
   const dateDuJour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Abidjan" }).format(new Date());
 
   // Un élève ouvre seulement les documents de sa classe. La base applique la même règle.
-  const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, subjects(name)").eq("id", id ?? "");
+  const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, subject_id, subjects(name)").eq("id", id ?? "");
   const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
 
   if (!contenu) {
@@ -48,17 +49,9 @@ export default async function Page({
     );
   }
 
-  let peutTelecharger = moi?.role === "admin"
-    && await adminUserHasPermission(user.id, "content:manage");
-  if (!peutTelecharger) {
-    const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-    const { data: limites } = await supabase
-      .from("tier_limits")
-      .select("can_download")
-      .eq("tier", offre ?? "gratuit")
-      .single();
-    peutTelecharger = Boolean(limites?.can_download);
-  }
+  const peutTelecharger = (moi?.role === "admin"
+    && await adminUserHasPermission(user.id, "content:manage"))
+    || await droitTelecharger(user.id, contenu.subject_id);
 
   return (
     <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
@@ -100,7 +93,7 @@ export default async function Page({
           </>
         ) : (
           <p className="rounded bg-orange-50 p-3 text-sm text-orange-800">
-            Le téléchargement est disponible avec l'offre Standard ou Premium.
+            Le téléchargement est compris dans les offres {await offresAvec("telechargements")}.
           </p>
         )}
       </div>
@@ -114,7 +107,7 @@ export default async function Page({
           </article>
           {!peutTelecharger && (
             <p className="hidden print:block">
-              L'impression est réservée aux offres Standard et Premium.
+              L’impression est réservée aux offres {await offresAvec("telechargements")}.
             </p>
           )}
           <footer className="doc-pied">

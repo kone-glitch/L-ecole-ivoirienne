@@ -1,3 +1,4 @@
+import { offresAvec } from "@/lib/classe-examens";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -83,9 +84,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       ) : (
         <div className="student-empty-state quiz-ferme" role="status">
           <p>
-            <strong>Réservé aux offres Standard, Premium et LEI Spécial.</strong>
+            <strong>Réservé aux offres {await offresAvec("cours_du_jour")}.</strong>
           </p>
-          <p>L’offre Gratuit ne comprend pas l’emploi du temps. Ton tuteur reste disponible.</p>
+          <p>L’emploi du temps n’est pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
           <Link href="/eleve/offres" className="student-button student-button-primary">
             Voir les abonnements
           </Link>

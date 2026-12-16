@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { matieresSpeciales } from "@/lib/classe-examens";
+import { matieresSpeciales, specialOuvre } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -38,7 +38,7 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
     admin.from("examen_sessions").select("quiz_id").eq("student_id", eleveId),
     // Par la session, un parent obtiendrait toujours « gratuit » pour son enfant.
     admin.rpc("current_tier", { p_user: eleveId }),
-    matieresSpeciales(eleveId),
+    matieresSpeciales(eleveId, "quiz_examens"),
   ]);
   if (error || refus || sansOffre) return null;
   const liste = pasFaits(
@@ -58,7 +58,7 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
     })),
     new Set([...essais.map((e) => e.quizId ?? ""), ...sessions.map((s) => s.quiz_id ?? "")]),
     // Même règle que examen_autorise dans la base.
-    (matiere, sujet) => offre === "premium" || (offre === "standard" && sujet !== "premium") || speciales.includes(matiere),
+    (matiere, sujet) => offre === "premium" || (offre === "standard" && sujet !== "premium") || specialOuvre(speciales, matiere, sujet),
     eleve.created_at,
   );
   if (essais.length < ESSAIS_MAX || !liste.length) return liste;

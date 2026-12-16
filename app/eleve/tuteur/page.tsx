@@ -1,4 +1,6 @@
-﻿import { redirect } from "next/navigation";
+﻿import { questionsParJour } from "@/lib/questions-jour";
+import { redirect } from "next/navigation";
+import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { Download, MessageCirclePlus, Paperclip } from "lucide-react";
@@ -46,12 +48,8 @@ export default async function Page({
 
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: lim }, { data: usage }] = await Promise.all([
-    supabase
-      .from("tier_limits")
-      .select("can_download, ai_questions_per_day")
-      .eq("tier", offre ?? "gratuit")
-      .single(),
+  const [limite, { data: usage }] = await Promise.all([
+    questionsParJour(user.id),
     supabase
       .from("usage_daily")
       .select("ai_questions")
@@ -60,8 +58,7 @@ export default async function Page({
       .maybeSingle(),
   ]);
   const nom = nomTuteur((await missionDe(user.id, offre === "standard" || offre === "premium" ? offre : "gratuit")).agentId);
-  const peutTelecharger = Boolean(lim?.can_download);
-  const limite = lim?.ai_questions_per_day ?? null;
+  const [peutTelecharger, offresTelechargement] = await Promise.all([droitTelecharger(user.id), offresAvec("telechargements")]);
   const utilisees = usage?.ai_questions ?? 0;
   const quotaAtteint = quota === "atteint" || (limite !== null && utilisees >= limite);
 
@@ -157,7 +154,7 @@ export default async function Page({
                       Télécharger cette réponse (PDF)
                     </Link>
                   ) : seance ? null : (
-                    <span className="text-slate-600">Téléchargement : offre Standard ou Premium</span>
+                    <span className="text-slate-600">Téléchargement : offres {offresTelechargement}</span>
                   )}
                 </div>
               </div>

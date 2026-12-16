@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { offresAvec, peutTelecharger } from "@/lib/classe-examens";
 import { enDocument, marqueDocument, nomDeFichier } from "@/lib/document-word";
 import { titreLecon } from "@/lib/lecons";
 
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     .single();
 
   // La base ne renvoie que les contenus publiés et autorisés par la classe et l'offre
-  const lecture = supabase.from("resources").select("title, body, file_path, lecon_no").eq("id", id);
+  const lecture = supabase.from("resources").select("title, body, file_path, lecon_no, subject_id").eq("id", id);
   const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
   if (!contenu) {
     return new NextResponse("Contenu introuvable, ou non prévu pour votre classe ou votre offre.", { status: 404 });
@@ -32,16 +33,8 @@ export async function GET(request: NextRequest) {
   const adminPeutTelecharger = moi?.role === "admin"
     && await adminUserHasPermission(user.id, "content:manage");
 
-  if (!adminPeutTelecharger) {
-    const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-    const { data: limites } = await supabase
-      .from("tier_limits")
-      .select("can_download")
-      .eq("tier", offre ?? "gratuit")
-      .single();
-    if (!limites?.can_download) {
-      return new NextResponse("Le téléchargement est réservé aux offres Standard et Premium.", { status: 403 });
-    }
+  if (!adminPeutTelecharger && !(await peutTelecharger(user.id, contenu.subject_id))) {
+    return new NextResponse(`Le téléchargement est réservé aux offres ${await offresAvec("telechargements")}.`, { status: 403 });
   }
 
   if (format === "pdf") {

@@ -20,7 +20,7 @@ export function lireIdentite(formData: FormData) {
   const motDePasse = String(formData.get("password") ?? "");
   const refus = (erreur: string) => ({ ok: false as const, erreur });
 
-  if (nom.length < 3) return refus("Écris ton nom complet.");
+  if (nom.length < 3 || nom.length > 100) return refus("Écris ton nom complet (100 caractères au plus).");
   if (!telephone) return refus("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.");
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
     return refus("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");

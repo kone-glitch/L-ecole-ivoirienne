@@ -1,6 +1,9 @@
+import { enDollars } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { specialDesEleves } from "@/lib/special-suivi";
 import BoutonConfirme from "../../BoutonConfirme";
 import { activerManuellement, retirerAbonnement } from "./actions";
 
@@ -8,7 +11,6 @@ const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard",
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const ROLES: Record<string, string> = { parent: "Parent", student: "Élève", admin: "Admin" };
 const RANG: Record<string, number> = { gratuit: 0, standard: 1, premium: 2 };
-const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 const date = (d: string) =>
   new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 
@@ -19,6 +21,8 @@ export default async function Page({
 }) {
   const { q, erreur, ok } = await searchParams;
   const access = await requireAdminPermission("users:read");
+  const taux = access.isPrincipal ? await tauxDuJour() : null;
+  const prix = (n: number) => enDollars(n, taux);
   const supabase = createAdminClient();
   const peutGerer = access.isPrincipal || access.permissions.includes("users:manage");
 
@@ -81,6 +85,8 @@ export default async function Page({
     .eq("active", true)
     .order("duration_days");
 
+  const specialDe = await specialDesEleves(liste.filter((c) => c.role === "student").map((c) => c.id));
+
   const maintenant = Date.now();
   const offreDe = (id: string, parentId: string | null, role: string) => {
     const deLui = (abonnements ?? []).filter((a) =>
@@ -131,6 +137,7 @@ export default async function Page({
       <ul className="flex flex-col gap-3">
         {liste.map((c) => {
           const o = offreDe(c.id, c.parent_id, c.role);
+          const special = (specialDe.get(c.id) ?? []).filter((m) => m.actif);
           return (
             <li key={c.id} className="rounded-lg border bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -144,6 +151,11 @@ export default async function Page({
                     {c.role === "student" ? ` · ${nomNiveau(c.level_id)}` : ""}
                     {c.parent_id ? ` · lié à ${nomParent(c.parent_id)}` : c.role === "student" ? " · non lié à un parent" : ""}
                   </p>
+                  {special.length ? (
+                    <p className="text-sm text-slate-700">
+                      <strong>LEI Spécial :</strong> {special.map((m) => `${m.matiere} ${NOMS[m.niveau]} (${date(m.fin)})`).join(", ")}
+                    </p>
+                  ) : null}
                 </div>
                 <p className="text-sm font-semibold">
                   {NOMS[o.offre]}

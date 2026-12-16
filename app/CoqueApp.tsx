@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { matieresSpeciales } from "@/lib/classe-examens";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { seDeconnecter } from "./actions";
 import BarreRetour from "./BarreRetour";
@@ -27,6 +28,7 @@ export default async function CoqueApp({
   } = await supabase.auth.getUser();
   let prenom = "";
   let offreEleve = "gratuit";
+  let special = false;
   let conversationsRecentes: { id: number | string; title: string | null; created_at: string }[] = [];
   let nonLus = 0;
   if (user) {
@@ -39,6 +41,7 @@ export default async function CoqueApp({
     if (variant === "eleve") {
       const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
       if (typeof offre === "string" && offre in NOMS_OFFRES) offreEleve = offre;
+      special = offreEleve === "gratuit" && (await matieresSpeciales(user.id)).toutes.length > 0;
 
       const { data } = await supabase
         .from("conversations")
@@ -58,12 +61,12 @@ export default async function CoqueApp({
           <header className="student-workspace-topbar">
             <BarreRetour accueil={accueil} />
             <Link
-              href="/eleve/offres"
+              href={special ? "/eleve/special" : "/eleve/offres"}
               className="student-plan-pill"
-              aria-label={`Abonnement actuel : ${NOMS_OFFRES[offreEleve] ?? "Gratuit"}. Voir les abonnements.`}
+              aria-label={`Abonnement actuel : ${special ? "LEI Spécial" : (NOMS_OFFRES[offreEleve] ?? "Gratuit")}. Voir les abonnements.`}
             >
               <span>Abonnement</span>
-              <strong>{NOMS_OFFRES[offreEleve] ?? "Gratuit"}</strong>
+              <strong>{special ? "Spécial" : (NOMS_OFFRES[offreEleve] ?? "Gratuit")}</strong>
             </Link>
           </header>
           {children}

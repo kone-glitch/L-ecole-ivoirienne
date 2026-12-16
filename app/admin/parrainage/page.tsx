@@ -1,3 +1,7 @@
+import { enDollars, enFcfa } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
+import NoteTaux from "@/app/admin/NoteTaux";
+import ChampMontant from "@/app/admin/ChampMontant";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { OPERATEURS } from "@/lib/parrainage";
@@ -11,7 +15,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 const quand = (d: string) =>
   new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(d));
 
@@ -21,6 +24,8 @@ export default async function Parrainage({
   searchParams: Promise<{ ok?: string; erreur?: string }>;
 }) {
   await requirePrincipalAdmin();
+  const tauxDollar = await tauxDuJour();
+  const montant = (n: number) => enDollars(n, tauxDollar);
   const { ok, erreur } = await searchParams;
   const admin = createAdminClient();
 
@@ -90,8 +95,10 @@ export default async function Parrainage({
         <div className="tdb-carte tdb-vente"><p className="tdb-carte-titre">Retraits à traiter</p><p className="tdb-carte-valeur">{enAttente.length}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">Parrains</p><p className="tdb-carte-valeur">{parrains?.length ?? 0}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">Comptes invités</p><p className="tdb-carte-valeur">{filleuls?.length ?? 0}</p></div>
-        <div className="tdb-carte"><p className="tdb-carte-titre">Commissions récentes</p><p className="tdb-carte-valeur">{fcfa(totalCommissions)}</p></div>
+        <div className="tdb-carte"><p className="tdb-carte-titre">Commissions récentes</p><p className="tdb-carte-valeur">{montant(totalCommissions)}</p></div>
       </div>
+
+      <NoteTaux taux={tauxDollar} />
 
       {config && (
         <section className="tdb-panneau">
@@ -106,20 +113,20 @@ export default async function Parrainage({
               <input name="hold_days" type="number" min={0} max={60} defaultValue={config.hold_days} />
             </label>
             <label className="admin-field">
-              <span>Retrait minimum (FCFA)</span>
-              <input name="min_payout_xof" type="number" min={0} defaultValue={config.min_payout_xof} />
+              <span>Retrait minimum</span>
+              <ChampMontant name="min_payout_xof" xof={config.min_payout_xof ?? null} taux={tauxDollar?.fcfa ?? null} libelle="Retrait minimum" />
             </label>
             <label className="admin-field">
               <span>Frais de retrait (%)</span>
               <input name="withdrawal_fee_pct" type="number" step="0.5" min={0} max={50} defaultValue={Number(config.withdrawal_fee_pct)} />
             </label>
             <label className="admin-field">
-              <span>Retrait maximum (FCFA), vide = aucun</span>
-              <input name="max_payout_xof" type="number" min={0} defaultValue={config.max_payout_xof ?? ""} />
+              <span>Retrait maximum, vide = aucun</span>
+              <ChampMontant name="max_payout_xof" xof={config.max_payout_xof ?? null} taux={tauxDollar?.fcfa ?? null} libelle="Retrait maximum" />
             </label>
             <label className="admin-field">
-              <span>Plafond par commission (FCFA), vide = aucun</span>
-              <input name="max_commission_xof" type="number" min={0} defaultValue={config.max_commission_xof ?? ""} />
+              <span>Plafond par commission, vide = aucun</span>
+              <ChampMontant name="max_commission_xof" xof={config.max_commission_xof ?? null} taux={tauxDollar?.fcfa ?? null} libelle="Plafond par commission" />
             </label>
             <label className="couv-case">
               <input type="checkbox" name="premier_paiement_seulement" defaultChecked={config.premier_paiement_seulement} />
@@ -146,8 +153,8 @@ export default async function Parrainage({
               <input name="commission_pct" type="number" step="0.5" min={0} max={90} defaultValue={Number(t.commission_pct)} />
             </label>
             <label className="admin-field">
-              <span>ou commission fixe (FCFA)</span>
-              <input name="commission_fixed_xof" type="number" min={0} defaultValue={t.commission_fixed_xof} />
+              <span>ou commission fixe</span>
+              <ChampMontant name="commission_fixed_xof" xof={t.commission_fixed_xof ?? null} taux={tauxDollar?.fcfa ?? null} libelle="ou commission fixe" />
             </label>
             {t.tier !== "special" && (
               <label className="admin-field">
@@ -179,8 +186,8 @@ export default async function Parrainage({
                   <strong>{nom(r.referrer_id)}</strong>
                   <span>Demandé le {quand(r.created_at)}</span>
                   <span>
-                    {fcfa(r.amount_xof)} − frais {Number(r.fee_pct)} % ({fcfa(r.fee_xof)}) ={" "}
-                    <b>{fcfa(r.net_xof)} à envoyer</b>
+                    {montant(r.amount_xof)} − frais {Number(r.fee_pct)} % ({montant(r.fee_xof)}) ={" "}
+                    <b>{montant(r.net_xof)}, soit {enFcfa(r.net_xof)} à envoyer</b>
                   </span>
                   <span>
                     {OPERATEURS[r.operator] ?? r.operator} · {r.phone} · {r.holder_name}
@@ -202,7 +209,7 @@ export default async function Parrainage({
             <ul>
               {traites.map((r) => (
                 <li key={r.id}>
-                  {quand(r.processed_at ?? r.created_at)} · {nom(r.referrer_id)} · {fcfa(r.net_xof)} net ·{" "}
+                  {quand(r.processed_at ?? r.created_at)} · {nom(r.referrer_id)} · {montant(r.net_xof)} net ·{" "}
                   <span className={`pay-badge ${r.status === "paid" ? "is-ok" : "is-echec"}`}>{r.status === "paid" ? "Payé" : "Refusé"}</span>
                   {r.note ? ` · ${r.note}` : ""}
                 </li>
@@ -227,7 +234,7 @@ export default async function Parrainage({
                       <strong>{nom(p.user_id)}</strong>
                       <code>{p.code}</code>
                       <span>{nbFilleuls(p.user_id)} invité{nbFilleuls(p.user_id) > 1 ? "s" : ""}</span>
-                      <span>{s ? `Gagné ${fcfa(s.gagne)} · Solde ${fcfa(s.solde)}` : "—"}</span>
+                      <span>{s ? `Gagné ${montant(s.gagne)} · Solde ${montant(s.solde)}` : "—"}</span>
                       {p.custom_pct !== null && <span className="pay-badge is-attente">{Number(p.custom_pct)} % spécial</span>}
                       {!p.active && <span className="pay-badge is-echec">Suspendu</span>}
                     </summary>
@@ -290,8 +297,8 @@ export default async function Parrainage({
                   <tr key={c.id}>
                     <td>{quand(c.created_at)}</td>
                     <td>{nom(c.referrer_id)}</td>
-                    <td className="num">{fcfa(c.base_xof)}</td>
-                    <td className="num">{fcfa(c.amount_xof)}</td>
+                    <td className="num">{montant(c.base_xof)}</td>
+                    <td className="num">{montant(c.amount_xof)}</td>
                     <td>
                       <span className={`pay-badge ${c.status === "cancelled" ? "is-echec" : new Date(c.available_at) > new Date() ? "is-attente" : "is-ok"}`}>
                         {c.status === "cancelled" ? "Annulée" : new Date(c.available_at) > new Date() ? "En attente" : "Disponible"}

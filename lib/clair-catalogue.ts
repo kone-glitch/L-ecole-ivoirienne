@@ -15,7 +15,7 @@ export async function lireCatalogueClair(): Promise<CatalogueClair | null> {
     listerConcours(),
     admin.from("concours_matieres").select("concours_id, subject_id"),
     admin.from("tier_limits").select("tier, can_download"),
-    admin.from("special_config").select("vente_ouverte").maybeSingle(),
+    admin.from("special_config").select("vente_ouverte, telechargements").maybeSingle(),
   ]);
   // Tout ou rien : un catalogue incomplet ferait croire à une fermeture.
   if (classes.error || matieres.error || liens.error || !concours || matieresConcours.error || limites.error || special.error) return null;
@@ -37,6 +37,7 @@ export async function lireCatalogueClair(): Promise<CatalogueClair | null> {
       matieresConcours: matieresConcours.data,
       limites: limites.data,
       specialOuvert: Boolean(special.data?.vente_ouverte),
+      specialTelechargement: Boolean(special.data?.telechargements),
     },
     new Date().toISOString(),
   );

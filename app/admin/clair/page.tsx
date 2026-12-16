@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { BookOpenCheck, Eye, RefreshCw, Settings2, ShieldAlert } from "lucide-react";
+import { BookOpenCheck, Eye, Map as Plan, RefreshCw, Settings2, ShieldAlert } from "lucide-react";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireCatalogueClair } from "@/lib/clair-catalogue";
-import { CLAIR, examinerClair } from "@/lib/clair-regles";
+import { CLAIR, examinerClair, RUBRIQUES } from "@/lib/clair-regles";
 import "../intelligence/intelligence.css";
 
 export const dynamic = "force-dynamic";
@@ -37,11 +37,15 @@ export default async function Page() {
   await requirePrincipalAdmin();
   const admin = createAdminClient();
   const depuis = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
-  const [catalogue, html, lecons, consultations] = await Promise.all([
+  const [catalogue, html, lecons, consultations, rangees, classes, matieres, programme] = await Promise.all([
     lireCatalogueClair().catch(() => null),
     lirePage(),
     admin.rpc("clair_etat"),
     admin.from("clair_consultations").select("agent_id, zone, offre, origine, nombre").gte("jour", depuis).limit(5000),
+    admin.from("ai_knowledge").select("level_id, concours_id, subject_id, kind, access_tier").eq("active", true).neq("kind", "consignes").limit(5000),
+    admin.from("levels").select("id, name").eq("is_open", true).order("position").order("id"),
+    admin.from("subjects").select("id, name").order("name"),
+    admin.from("level_subjects").select("level_id, subject_id"),
   ]);
   const releve = catalogue && html ? examinerClair(html, catalogue) : null;
   const statuts = ((lecons.data ?? []) as { statut: string }[]).map((l) => l.statut);
@@ -53,6 +57,15 @@ export default async function Page() {
     totaux.set(cle, { ...c, nombre: (totaux.get(cle)?.nombre ?? 0) + c.nombre });
   }
   const lignes = [...totaux.values()].sort((a, b) => b.nombre - a.nombre);
+  type Rangee = { level_id: number | null; concours_id: number | null; subject_id: number | null; kind: string; access_tier: string };
+  const fiches = (rangees.data ?? []) as Rangee[];
+  const planIncomplet = Boolean(rangees.error || classes.error || matieres.error || programme.error);
+  const plan = (classes.data ?? []).map((c) => ({
+    ...c,
+    matieres: (matieres.data ?? [])
+      .filter((m) => (programme.data ?? []).some((p) => p.level_id === c.id && p.subject_id === m.id))
+      .map((m) => ({ ...m, fiches: fiches.filter((f) => f.level_id === c.id && f.subject_id === m.id) })),
+  }));
   const heure = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date());
 
   return (
@@ -105,6 +118,37 @@ export default async function Page() {
           </p>
         )}
         <p className="tdb-carte-aide">Un tuteur reçoit seulement les leçons de la classe de l’élève et de son offre.</p>
+      </section>
+
+      <section className="tdb-panneau">
+        <h3><Plan size={18} aria-hidden="true" /> Plan : où le tuteur va chercher</h3>
+        <p className="tdb-carte-aide">Le tuteur ouvre la classe de l’élève, puis la matière, puis la rubrique demandée, et seulement les offres payées. En LEI Spécial, il ouvre le niveau payé pour cette matière. G = Gratuit, S = Standard, P = Premium.</p>
+        {planIncomplet ? <p className="tdb-vide">Le plan n’a pas pu être lu.</p> : plan.map((c) => (
+          <details key={c.id} className="mt-2 rounded-lg border bg-white p-3">
+            <summary className="cursor-pointer font-semibold">{c.name} · {c.matieres.filter((m) => m.fiches.length > 0).length} matière(s) remplie(s) sur {c.matieres.length}</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead><tr><th className="p-2">Matière</th>{RUBRIQUES.map((r) => <th key={r.code} className="p-2">{r.nom}</th>)}</tr></thead>
+                <tbody>
+                  {c.matieres.map((m) => (
+                    <tr key={m.id} className="border-t">
+                      <td className="p-2 font-semibold">{m.name}</td>
+                      {RUBRIQUES.map((r) => {
+                        const ici = m.fiches.filter((f) => f.kind === r.code);
+                        const detail = Object.keys(OFFRES).flatMap((o) => {
+                          const n = ici.filter((f) => f.access_tier === o).length;
+                          return n ? [`${OFFRES[o][0]} ${n}`] : [];
+                        });
+                        return <td key={r.code} className="p-2">{detail.join(" · ") || <span className="text-slate-500">vide</span>}</td>;
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ))}
+        <p className="tdb-carte-aide">Leçons sans matière : {fiches.filter((f) => f.subject_id === null).length}. Leçons de concours : {fiches.filter((f) => f.concours_id !== null).length}.</p>
       </section>
 
       <section className="tdb-panneau">

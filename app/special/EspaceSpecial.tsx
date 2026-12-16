@@ -7,7 +7,7 @@ import { parcoursDe } from "@/lib/concours";
 import { nomPrepa } from "@/lib/concours/regles";
 import { soldeDuParrain } from "@/lib/parrainage";
 import { modeSasPay, saspayEstConfigure } from "@/lib/saspay";
-import type { LigneCatalogue } from "@/lib/special-regles";
+import { NOMS_NIVEAUX, type Ligne, type LigneCatalogue, type Niveau } from "@/lib/special-regles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import Composer from "./Composer";
@@ -15,19 +15,19 @@ import "../concours/concours.css";
 
 type Droit = {
   id: number; parcours: string; concours: string | null; matiere: string; formule: string; seances: number; minutes: number;
-  questions_jour: number; debut: string; fin: string; etat: "actif" | "a_venir" | "expire" | "annule"; agent: string; agent_role: string; agent_couleur: string;
+  questions_jour: number; debut: string; fin: string; etat: "actif" | "a_venir" | "expire" | "annule"; agent: string; agent_role: string; agent_couleur: string; niveau: Niveau;
 };
 const ETATS = { actif: "Actif", a_venir: "Démarre ensuite", expire: "Expiré", annule: "Annulé" };
 const jour = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export default async function EspaceSpecial({ espace, ok, formule }: { espace: "eleve" | "candidat"; ok?: string; formule?: number }) {
+export default async function EspaceSpecial({ espace, ok, demandes }: { espace: "eleve" | "candidat"; ok?: string; demandes?: Ligne[] }) {
   const base = espace === "eleve" ? "/eleve" : "/candidat";
   const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) redirect("/connexion");
   const admin = createAdminClient();
   const [{ data: moi }, { data: config, error }, { data: lus, error: erreurDroits }, general, { solde }] = await Promise.all([
     admin.from("profiles").select("full_name, role, level_id").eq("id", user.id).single(),
-    admin.from("special_config").select("vente_ouverte, abonnement_general_requis").eq("singleton", true).maybeSingle(),
+    admin.from("special_config").select("vente_ouverte, abonnement_general_requis, bibliotheque, quiz_examens, cours_du_jour, telechargements").eq("singleton", true).maybeSingle(),
     admin.rpc("special_droits", { p_user: user.id }),
     etatAbonnement(user.id),
     soldeDuParrain(user.id),
@@ -51,6 +51,13 @@ export default async function EspaceSpecial({ espace, ok, formule }: { espace: "
         catalogue: ((await admin.rpc("special_catalogue", { p_user: user.id, p_parcours: s.parcours, p_concours: s.concoursId })).data ?? []) as LigneCatalogue[],
       })))
     : [];
+  // Seulement ce que l'administration a vraiment ouvert au Spécial.
+  const compris = [
+    config?.bibliotheque && "les cours et fiches de la bibliothèque",
+    config?.quiz_examens && "les quiz et examens blancs",
+    config?.cours_du_jour && "l’emploi du temps et le cours du jour",
+    config?.telechargements && "les téléchargements",
+  ].filter(Boolean);
   const manqueGeneral = Boolean(config?.abonnement_general_requis) && general.offre === "gratuit";
 
   return (
@@ -82,11 +89,11 @@ export default async function EspaceSpecial({ espace, ok, formule }: { espace: "
           <div className="concours-grille">
             {droits.map((d) => (
               <article key={d.id} className="concours-carte concours-tuteur" style={{ "--tuteur": d.agent_couleur } as CSSProperties}>
-                <h3 className="font-bold">{d.matiere}</h3>
+                <h3 className="font-bold">{d.matiere} · {NOMS_NIVEAUX[d.niveau]}</h3>
                 <span className={`concours-statut ${d.etat === "actif" ? "is-ouvert" : ""}`}>{ETATS[d.etat]}</span>
                 {d.concours && <p className="concours-aide">{d.concours}</p>}
                 <p>Du {jour(d.debut)} au {jour(d.fin)}</p>
-                <p className="concours-aide">{d.formule} : {d.seances} séances de {d.minutes} minutes.</p>
+                <p className="concours-aide">{d.formule} : {d.seances} séances de {d.minutes} minutes, {d.questions_jour} questions par jour au tuteur.</p>
                 {d.etat === "actif" && <p>Bonjour{prenom ? ` ${prenom}` : ""}, je suis {d.agent}, l’intelligence artificielle qui t’accompagne en {d.matiere}, avec ton tuteur principal.</p>}
                 {(d.etat === "expire" || d.etat === "annule") && <p className="concours-aide">Tes résultats et ta progression sont conservés.</p>}
               </article>
@@ -97,9 +104,10 @@ export default async function EspaceSpecial({ espace, ok, formule }: { espace: "
 
       <section className="grid gap-4">
         <h2>Composer mon abonnement spécial</h2>
+        {espace === "eleve" && compris.length ? <p>Ouvert dans chaque matière Standard ou Premium : <strong>{compris.join(", ")}</strong>.</p> : null}
         {choisies?.length ? <p>Matières choisies à l’inscription : <strong>{choisies.map((m) => m.name).join(", ")}</strong>.</p> : null}
         {!config?.vente_ouverte ? (
-          <p className="concours-aide">Les abonnements par matière ne sont pas encore ouverts.</p>
+          <p className="concours-aide">Les abonnements Standard et Premium par matière ne sont pas encore ouverts. Ton compte gratuit fonctionne déjà.</p>
         ) : manqueGeneral ? (
           <p className="concours-avis">Un abonnement général actif est nécessaire avant de renforcer une matière.</p>
         ) : compositions.length === 0 ? (
@@ -108,7 +116,7 @@ export default async function EspaceSpecial({ espace, ok, formule }: { espace: "
           <div key={c.cle} className="grid gap-3">
             <h3 className="font-bold">{c.titre}</h3>
             {c.catalogue.length === 0 ? <p className="concours-aide">Aucune matière n’est encore disponible pour ce parcours.</p>
-              : <Composer initiales={c.parcours === "scolaire" ? (choix?.matieres ?? []) : []} formule={formule} parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
+              : <Composer initiales={c.parcours === "scolaire" ? (choix?.matieres ?? []) : []} demandes={c.parcours === "scolaire" ? demandes : undefined} parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
           </div>
         ))}
       </section>

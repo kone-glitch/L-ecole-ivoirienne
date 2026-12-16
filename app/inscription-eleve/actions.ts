@@ -7,6 +7,7 @@ import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { creerCompteEleve, lireIdentite } from "@/lib/compte-eleve";
 import { smsActif } from "@/lib/sms";
 import { MAX_MATIERES_SPECIAL } from "@/lib/special-total";
+import { lireChoix } from "@/lib/special-regles";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -60,9 +61,8 @@ export async function inscrireEleve(formData: FormData) {
     if (error) console.error("[inscription] Choix des matières non enregistré", error.code);
   }
   // Suite naturelle : payer ses matières, ou choisir un abonnement général. L'élève peut aussi rester en Gratuit.
-  const valeurFormule = Number(formData.get("formule"));
-  const formule = special && Number.isSafeInteger(valeurFormule) && valeurFormule > 0 && valeurFormule < 1_000_000 ? valeurFormule : null;
-  const arrivee = special ? `/eleve/special${formule ? `?formule=${formule}` : ""}` : "/eleve/offres";
+  const choix = special ? lireChoix(formData.get("choix")).filter((c) => matieres.includes(c.matiere)) : [];
+  const arrivee = special ? `/eleve/special${choix.length ? `?choix=${choix.map((c) => `${c.matiere}:${c.formule}`).join(",")}` : ""}` : "/eleve/offres";
 
   const { error: erreurConnexion } = await supabase.auth.signInWithPassword({
     email: compte.email,

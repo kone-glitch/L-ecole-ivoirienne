@@ -1,5 +1,7 @@
 import "server-only";
 
+import { codeManquant, facteurActif } from "@/lib/double-verification";
+import { sessionParMotDePasse } from "@/lib/session-recente";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +11,16 @@ export type AdminContext = {
   userId: string;
   isPrincipal: boolean;
   permissions: AdminPermission[];
+  doubleVerification: boolean;
 };
+
+async function sessionAdminValide(userId: string) {
+  const session = await createClient();
+  const { data: { user } } = await session.auth.getUser();
+  if (!user || user.id !== userId) return false;
+  const { data: { session: active } } = await session.auth.getSession();
+  return sessionParMotDePasse(active?.access_token) && !codeManquant(user.factors, active?.access_token);
+}
 
 export async function getAdminContext(): Promise<AdminContext> {
   const session = await createClient();
@@ -17,6 +28,10 @@ export async function getAdminContext(): Promise<AdminContext> {
     data: { user },
   } = await session.auth.getUser();
   if (!user) redirect("/connexion");
+  const { data: { session: active } } = await session.auth.getSession();
+  if (!sessionParMotDePasse(active?.access_token)) redirect("/acces-refuse");
+  if (codeManquant(user.factors, active?.access_token)) redirect("/connexion/code");
+  const doubleVerification = facteurActif(user.factors) !== null;
 
   const admin = createAdminClient();
   const [{ data: profile }, { data: control, error: controlError }] = await Promise.all([
@@ -31,6 +46,7 @@ export async function getAdminContext(): Promise<AdminContext> {
     return {
       userId: user.id,
       isPrincipal: true,
+      doubleVerification,
       permissions: ADMIN_PERMISSION_OPTIONS.map((permission) => permission.id),
     };
   }
@@ -46,13 +62,14 @@ export async function getAdminContext(): Promise<AdminContext> {
     : [];
   if (permissions.length === 0) redirect("/acces-refuse");
 
-  return { userId: user.id, isPrincipal: false, permissions };
+  return { userId: user.id, isPrincipal: false, permissions, doubleVerification };
 }
 
 export async function adminUserHasPermission(
   userId: string,
   permission: AdminPermission,
 ): Promise<boolean> {
+  if (!(await sessionAdminValide(userId))) return false;
   const admin = createAdminClient();
   const [{ data: profile }, { data: control }] = await Promise.all([
     admin.from("profiles").select("role").eq("id", userId).maybeSingle(),
@@ -73,6 +90,7 @@ export async function adminUserHasPermission(
 }
 
 export async function isPrimaryAdminUser(userId: string): Promise<boolean> {
+  if (!(await sessionAdminValide(userId))) return false;
   const { data: control, error } = await createAdminClient()
     .from("platform_admin_control")
     .select("primary_admin_id")

@@ -72,6 +72,8 @@ export async function activerManuellement(formData: FormData) {
 export async function retirerAbonnement(formData: FormData) {
   const acces = await requireAdminPermission("users:manage");
   const userId = String(formData.get("user_id") ?? "");
+  // Vérifié avant de servir dans le filtre plus bas : rien d'autre qu'un identifiant ne peut y entrer.
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) retour("Compte introuvable.");
   const admin = createAdminClient();
   const maintenant = new Date().toISOString();
 

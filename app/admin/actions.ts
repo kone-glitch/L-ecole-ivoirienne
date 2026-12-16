@@ -8,8 +8,8 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireNumeroLecon } from "@/lib/lecons";
+import { estUnPdf, TAILLE_MAX_PDF } from "@/lib/fichiers";
 
-const TAILLE_MAX = 20 * 1024 * 1024; // 20 Mo
 
 function retour(message: string, ok = false): never {
   redirect(`/admin/bibliotheque?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
@@ -32,7 +32,7 @@ export async function ajouterContenu(formData: FormData) {
   if (!titre) retour("Le titre est obligatoire.");
   if (numero === undefined) retour("Le numéro de leçon doit être compris entre 1 et 200.");
   if (numero && !["cours", "fiche", "exercice"].includes(type)) retour("Un numéro de leçon est réservé aux cours, fiches et exercices.");
-  if (!niveau) retour("Choisissez un niveau ou une série.");
+  if (!Number.isSafeInteger(niveau) || niveau <= 0) retour("Choisissez un niveau ou une série.");
   if (matiere && !(await matiereDeLaClasse(niveau, matiere))) retour("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (!["gratuit", "standard", "premium"].includes(accessTier)) retour("Niveau d’accès invalide.");
   const tuteurAutorise = acces.isPrincipal || hasAdminPermission(acces.permissions, "knowledge:manage");
@@ -48,10 +48,11 @@ export async function ajouterContenu(formData: FormData) {
 
   if (fichier instanceof File && fichier.size > 0) {
     if (fichier.type !== "application/pdf") retour("Seuls les fichiers PDF sont acceptés.");
-    if (fichier.size > TAILLE_MAX) retour("Fichier trop lourd : 20 Mo maximum.");
+    if (fichier.size > TAILLE_MAX_PDF) retour("Fichier trop lourd : 4 Mo maximum.");
 
-    cheminFichier = `${niveau}/${crypto.randomUUID()}.pdf`;
     const contenu = Buffer.from(await fichier.arrayBuffer());
+    if (!estUnPdf(contenu)) retour("Ce fichier n’est pas un vrai PDF, ou il est abîmé.");
+    cheminFichier = `${niveau}/${crypto.randomUUID()}.pdf`;
     const { error: erreurEnvoi } = await admin.storage
       .from("contenus")
       .upload(cheminFichier, contenu, { contentType: "application/pdf" });

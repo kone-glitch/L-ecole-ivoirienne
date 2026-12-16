@@ -41,11 +41,12 @@ export async function ajouterEnfant(formData: FormData) {
   const niveau = Number(formData.get("level_id"));
 
   if (!nom) retour("Le nom de l'enfant est obligatoire.");
+  if (nom.length > 100) retour("Le nom ne peut pas dépasser 100 caractères.");
   if (!/^[a-z0-9._-]{3,30}$/.test(identifiant))
     retour("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");
   if (motDePasse.length < 8 || motDePasse.length > 72)
     retour("Mot de passe : entre 8 et 72 caractères.");
-  if (!niveau) retour("Choisissez un niveau.");
+  if (!Number.isSafeInteger(niveau) || niveau <= 0) retour("Choisissez un niveau.");
 
   // Premier contrôle, pour ne pas créer de compte inutilement. La capacité suit la meilleure
   // offre active de la famille ; elle est revérifiée sous verrou à l'enregistrement.
@@ -137,10 +138,9 @@ export async function reinitialiserMotDePasseEnfant(formData: FormData) {
   const motDePasse = String(formData.get("password") ?? "");
   const confirmation = String(formData.get("confirmation") ?? "");
 
-  if (!studentId) retour("Compte élève introuvable.");
+  if (!/^[0-9a-f-]{36}$/i.test(studentId)) retour("Compte élève introuvable.");
   if (motDePasse.length < 8 || motDePasse.length > 72)
     retour("Le nouveau mot de passe doit contenir entre 8 et 72 caractères.");
-  if (motDePasse.length > 72) retour("Le nouveau mot de passe est trop long.");
   if (motDePasse !== confirmation) retour("Les deux mots de passe ne correspondent pas.");
 
   const supabase = await createClient();

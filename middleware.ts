@@ -1,5 +1,6 @@
 ﻿import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
+import { regleContenu } from "@/lib/csp";
 import { enregistrerVisite } from "@/lib/visites";
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
@@ -11,7 +12,16 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.next();
   }
 
-  let response = NextResponse.next({ request });
+  // Code unique par page : Next.js le pose sur ses propres scripts, le navigateur refuse tous les autres.
+  const csp = regleContenu(btoa(crypto.randomUUID()), process.env.NODE_ENV !== "production");
+  const suivante = () => {
+    const entetes = new Headers(request.headers);
+    entetes.set("Content-Security-Policy", csp);
+    const reponse = NextResponse.next({ request: { headers: entetes } });
+    reponse.headers.set("Content-Security-Policy", csp);
+    return reponse;
+  };
+  let response = suivante();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -26,7 +36,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
           headers: Record<string, string>,
         ) {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          response = suivante();
           list.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, {
               ...options,
@@ -45,9 +55,9 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Compte obligatoire pour entrer dans l'espace parent ou élève
+  // Compte obligatoire pour entrer dans un espace. Le rôle et les autorisations sont vérifiés ensuite par chaque page.
   const path = request.nextUrl.pathname;
-  const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve") || path.startsWith("/candidat");
+  const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve") || path.startsWith("/candidat") || path.startsWith("/admin");
   if (!user && zoneProtegee) {
     return NextResponse.redirect(new URL("/connexion", request.url));
   }

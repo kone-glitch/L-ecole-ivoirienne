@@ -679,3 +679,46 @@ test("missions : historique du navigateur contrôlé", () => {
   for (const faux of [null, [], [a], [u, a], [{ role: "system", content: "x" }, u], [{ role: "user", content: " " }], [{ role: "user", content: "x".repeat(6001) }]])
     assert.equal(lireMission(faux), null);
 });
+
+test("LEI Spécial : 10 questions en Standard, 20 en Premium, sans toucher à l'offre générale", async () => {
+  await activer();
+  await db.exec(`
+    create table special_abonnements (client_id uuid, parcours text, questions_jour smallint, debut timestamptz, fin timestamptz, annule_le timestamptz);
+    create table usage_daily (student_id uuid, day date, ai_questions int default 0, primary key (student_id, day));
+    create table ai_global_usage (day date, tier access_tier, ai_questions int default 0, primary key (day, tier));
+    create table app_settings (key text, value int); insert into app_settings values ('free_ai_global_daily_cap', 2);`);
+  await db.exec(readFileSync(new URL("../supabase/migrations/20270128_special_questions.sql", import.meta.url), "utf8"));
+  const limite = async () => (await lire("select questions_par_jour($1) n", [ELEVE]))[0].n;
+  const poser = async () => (await lire("select consume_ai_question($1) s", [ELEVE]))[0].s;
+  const payer = (n: number, quand = "now() - interval '1 day', now() + interval '1 day', null", parcours = "scolaire") =>
+    db.exec(`insert into special_abonnements values ('${ELEVE}', '${parcours}', ${n}, ${quand})`);
+
+  assert.equal(await limite(), 3);
+  assert.deepEqual([await poser(), await poser(), await poser()], ["ok", "ok", "global_limit"], "la réserve des comptes gratuits reste limitée");
+  await payer(20, "now() - interval '9 days', now() - interval '1 day', null");
+  await payer(20, "now() - interval '1 day', now() + interval '1 day', now()");
+  await payer(20, undefined, "concours");
+  assert.equal(await limite(), 3, "fini, annulé ou concours : rien");
+
+  await payer(10);
+  await payer(10);
+  assert.equal(await limite(), 10, "deux matières : la limite ne s'additionne pas");
+  const reponses = [];
+  for (let i = 0; i < 9; i++) reponses.push(await poser());
+  assert.deepEqual(reponses, [...Array(8).fill("ok"), "limit"]);
+  await lire("select refund_ai_question($1)", [ELEVE]);
+  assert.equal(await poser(), "ok");
+  assert.deepEqual(await lire("select tier::text, ai_questions from ai_global_usage order by tier"), [{ tier: "gratuit", ai_questions: 2 }, { tier: "standard", ai_questions: 8 }]);
+  await payer(20);
+  assert.equal(await limite(), 20);
+
+  // Même limite pour les agents LEI, sous les plafonds de dépense.
+  await db.exec("delete from special_abonnements; update ai_budget_control set user_daily_usd = 1; update ai_agents set daily_limit_usd = 1 where id = 'athena'");
+  await payer(4);
+  for (let i = 0; i < 4; i++) assert.equal((await reserver()).status, "ok");
+  assert.equal((await reserver()).status, "quota_abonnement");
+  await db.exec("update offre_test set tier = 'standard'");
+  assert.equal(await limite(), 50, "l'offre générale plus grande l'emporte");
+  for (const role of ["anon", "authenticated"])
+    assert.equal((await lire(`select has_function_privilege('${role}', 'questions_par_jour(uuid)', 'execute') p`))[0].p, false);
+});

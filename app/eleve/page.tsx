@@ -1,3 +1,4 @@
+import { questionsParJour } from "@/lib/questions-jour";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -36,8 +37,8 @@ export default async function Page({
   const { data: niveau } = await supabase.from("levels").select("name").eq("id", moi.level_id).single();
   const etat = await etatAbonnement(user.id);
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: limites }, { data: usage }] = await Promise.all([
-    supabase.from("tier_limits").select("ai_questions_per_day").eq("tier", etat.offre).single(),
+  const [limite, { data: usage }] = await Promise.all([
+    questionsParJour(user.id),
     supabase
       .from("usage_daily")
       .select("ai_questions")
@@ -47,7 +48,6 @@ export default async function Page({
   ]);
 
   const utilisees = usage?.ai_questions ?? 0;
-  const limite = limites?.ai_questions_per_day ?? null;
   const quotaAtteint = limite !== null && utilisees >= limite;
   if (quotaAtteint) {
     return (

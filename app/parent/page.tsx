@@ -3,6 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VERSION_ACCORD } from "@/lib/ia/accord";
+import { specialDesEleves } from "@/lib/special-suivi";
 import { etatAbonnement } from "@/lib/abonnement";
 import { quizPublies } from "@/lib/quiz-publies";
 import BandeauAbonnement from "../BandeauAbonnement";
@@ -94,6 +95,7 @@ export default async function Page({
     (enfants ?? []).map(async (enfant) => [enfant.id, await etatAbonnement(enfant.id)] as const),
   );
   const offreDe = new Map(etatsEnfants);
+  const specialDe = await specialDesEleves(ids);
   const nomNiveau = (id: number | null) => niveaux?.find((n) => n.id === id)?.name ?? "Niveau non défini";
   const prenom = (moi?.full_name ?? "").split(" ")[0];
 
@@ -139,6 +141,7 @@ export default async function Page({
             const echanges = (usage ?? []).find((u) => u.student_id === e.id)?.ai_questions ?? 0;
             const derniere = (convs ?? []).find((c) => c.student_id === e.id)?.created_at;
             const abonnement = offreDe.get(e.id);
+            const special = (specialDe.get(e.id) ?? []).filter((m) => m.actif);
             const detailAbonnement = abonnement?.etat === "expire" && abonnement.fin
               ? `Gratuit · dernier abonnement terminé le ${date(abonnement.fin)}`
               : abonnement?.fin && abonnement.etat !== "gratuit"
@@ -170,6 +173,7 @@ export default async function Page({
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Abonnement de {e.full_name}</p>
                     <p className="font-extrabold text-slate-800">{detailAbonnement}</p>
+                    {special.length ? <p className="text-sm text-slate-700">LEI Spécial : {special.map((m) => `${m.matiere} ${NOMS[m.niveau]} (jusqu’au ${date(m.fin)})`).join(", ")}</p> : null}
                   </div>
                   <Link href={`/parent/offres?enfant=${encodeURIComponent(e.id)}`} className="parent-child-link">
                     Voir les offres <ArrowRight size={16} aria-hidden="true" />

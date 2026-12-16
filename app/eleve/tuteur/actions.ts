@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { matieresSpeciales } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { demanderIA, nettoyer, REGLES_FORMAT, REGLES_MEMOIRE, REGLES_PEDAGOGIE } from "@/lib/gemini";
 import { missionDe, repondreClasse } from "@/lib/ia";
@@ -212,6 +213,7 @@ export async function poserQuestion(formData: FormData) {
     niveauId: moi.level_id,
     question: recherche,
     offre: tier,
+    speciales: tier === "premium" ? undefined : await matieresSpeciales(user.id, "bibliotheque"),
     maximum: seance ? 10 : 3,
   });
   if (seance && passages.length) {
@@ -299,6 +301,7 @@ export async function poserQuestion(formData: FormData) {
   }
   lignes.push(...regles);
   if (piece) lignes.push(reglesPiece(piece));
+  const payees = seance && tier !== "premium" ? await matieresSpeciales(user.id) : null;
   if (seance && lecon)
     lignes.push(
       consigneCours({
@@ -307,7 +310,8 @@ export async function poserQuestion(formData: FormData) {
         faits,
         debut: debutCours,
         parties: debutCours || !conversationId ? [] : await partiesDe(conversationId),
-        offre: tier,
+        // Matière payée avec LEI Spécial : même longueur de réponse que le niveau payé, pendant son cours.
+        offre: payees?.premium.includes(seance.subject_id) ? "premium" : tier === "gratuit" && payees?.toutes.includes(seance.subject_id) ? "standard" : tier,
       }),
     );
   if (emploi) lignes.push(emploi);

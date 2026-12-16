@@ -1,6 +1,7 @@
 ﻿import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ArrowLeft, ArrowRight, Download, MessageSquare, Trash2 } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
@@ -24,13 +25,7 @@ export default async function Page({
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role !== "student") redirect("/parent");
 
-  const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  const { data: limites } = await supabase
-    .from("tier_limits")
-    .select("can_download")
-    .eq("tier", offre ?? "gratuit")
-    .single();
-  const peutTelecharger = Boolean(limites?.can_download);
+  const peutTelecharger = await droitTelecharger(user.id);
 
   const { data: conversations } = await supabase
     .from("conversations")
@@ -64,7 +59,7 @@ export default async function Page({
           Tes conversations sont supprimées automatiquement après {jours} jours sans activité.
           {peutTelecharger
             ? "Pour en garder une, utilise le bouton « Télécharger » : elle sera enregistrée sur ton appareil."
-            : "Le téléchargement pour les garder est inclus dans les offres Standard et Premium."}
+            : `Le téléchargement pour les garder est inclus dans les offres ${await offresAvec("telechargements")}.`}
         </p>
       )}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}

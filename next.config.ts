@@ -11,20 +11,19 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: projectRoot,
   turbopack: { root: projectRoot },
   experimental: {
-    serverActions: { bodySizeLimit: "20mb" },
+    serverActions: { bodySizeLimit: "5mb" },
   },
   async headers() {
     const securite = [
       { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "X-Frame-Options", value: "DENY" },
-      // Pas d'affichage dans un autre site, pas de redirection des liens relatifs, pas de modules externes.
-      { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+      // La règle Content-Security-Policy change à chaque page : voir middleware.ts et lib/csp.ts.
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
     ];
     if (process.env.NODE_ENV === "production") {
-      securite.push({ key: "Strict-Transport-Security", value: "max-age=15552000" });
+      securite.push({ key: "Strict-Transport-Security", value: "max-age=31536000" });
     }
     return [{ source: "/:path*", headers: securite }];
   },

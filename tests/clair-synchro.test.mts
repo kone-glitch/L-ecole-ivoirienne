@@ -21,6 +21,7 @@ const source: SourceCatalogue = {
   matieresConcours: [{ concours_id: 8, subject_id: 1 }, { concours_id: 8, subject_id: 1 }],
   limites: [{ tier: "premium", can_download: true }, { tier: "gratuit", can_download: false }, { tier: "standard", can_download: null }],
   specialOuvert: false,
+  specialTelechargement: true,
 };
 
 test("catalogue : classes, préparations, offres et statuts", () => {
@@ -30,6 +31,9 @@ test("catalogue : classes, préparations, offres et statuts", () => {
   ]);
   assert.deepEqual(c.preparations.map((p) => [p.code, p.statut, p.matieres]), [["cafop", "verrouillee", []], ["infas", "disponible", ["maths"]]]);
   assert.deepEqual(c.offres.map((o) => [o.code, o.statut, o.contenus.length]), [["gratuit", "disponible", 1], ["standard", "disponible", 2], ["premium", "disponible", 3], ["special", "verrouillee", 1]]);
+  assert.deepEqual(c.offres.at(-1)?.niveaux, ["Gratuit", "Standard", "Premium"]);
+  assert.deepEqual(c.rubriques.map((r) => r.code), ["cours", "methode", "formule", "exercice", "erreurs"]);
+  assert.equal(c.adresse.split("/").length, 5);
 });
 
 test("catalogue : aucune donnée financière, ni agent, ni identifiant interne", () => {

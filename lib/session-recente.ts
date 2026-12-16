@@ -24,3 +24,13 @@ export function sessionDeRecuperation(jeton: string | null | undefined, maintena
     return false;
   }
 }
+
+/** À utiliser après vérification du jeton par Supabase Auth. */
+export function sessionParMotDePasse(jeton: string | null | undefined): boolean {
+  try {
+    const contenu = JSON.parse(Buffer.from((jeton ?? "").split(".")[1] ?? "", "base64url").toString("utf8"));
+    return Array.isArray(contenu?.amr) && contenu.amr.some((m: { method?: unknown }) => m?.method === "password");
+  } catch {
+    return false;
+  }
+}

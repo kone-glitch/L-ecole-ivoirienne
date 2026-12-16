@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomLecon, numeroLecon } from "@/lib/lecons";
+import { offresAvec } from "@/lib/classe-examens";
 import { accesQuiz } from "./acces";
 import "./quiz.css";
 
@@ -32,9 +33,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         {entete}
         <div className="student-empty-state quiz-ferme" role="status">
           <p>
-            <strong>Réservé aux offres Standard et Premium.</strong>
+            <strong>Réservé aux offres {await offresAvec("quiz_examens")}.</strong>
           </p>
-          <p>L’offre Gratuit ne comprend pas les quiz. Ton tuteur reste disponible.</p>
+          <p>Les quiz ne sont pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
           <Link href="/eleve/offres" className="student-button student-button-primary">
             Voir les abonnements
           </Link>

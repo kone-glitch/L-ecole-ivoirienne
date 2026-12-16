@@ -7,6 +7,15 @@ const NOMS_OFFRES = { gratuit: "Gratuit", standard: "Standard", premium: "Premiu
 type Offre = keyof typeof NOMS_OFFRES;
 const RANG: Offre[] = ["gratuit", "standard", "premium"];
 
+// Les rubriques d'une matière : l'endroit exact où ranger une leçon, et où le tuteur la cherche.
+export const RUBRIQUES = [
+  { code: "cours", nom: "Cours et fiches" },
+  { code: "methode", nom: "Méthodes" },
+  { code: "formule", nom: "Formules" },
+  { code: "exercice", nom: "Exercices corrigés" },
+  { code: "erreurs", nom: "Erreurs à éviter" },
+] as const;
+
 export type SourceCatalogue = {
   classes: { id: number; code: string; name: string; cycle: string | null; exam: string | null; is_open: boolean }[];
   matieres: { id: number; slug: string; name: string }[];
@@ -24,6 +33,7 @@ export type SourceCatalogue = {
   matieresConcours: { concours_id: number; subject_id: number }[];
   limites: { tier: string; can_download: boolean | null }[];
   specialOuvert: boolean;
+  specialTelechargement: boolean;
 };
 
 export function construireCatalogue(s: SourceCatalogue, genereLe: string) {
@@ -32,6 +42,9 @@ export function construireCatalogue(s: SourceCatalogue, genereLe: string) {
   return {
     version: 1,
     genere_le: genereLe,
+    // Adresse d'une leçon : zone, classe ou préparation, matière, offre, rubrique. Exemple : ecole/TLE_D/maths/gratuit/cours
+    adresse: "zone/classe-ou-preparation/matiere/offre/rubrique",
+    rubriques: RUBRIQUES.map((r) => ({ ...r })),
     matieres: s.matieres.map((m) => ({ code: m.slug, nom: m.name })),
     classes: s.classes.map((c) => ({
       code: c.code,
@@ -59,7 +72,7 @@ export function construireCatalogue(s: SourceCatalogue, genereLe: string) {
           ? [{ code, nom: NOMS_OFFRES[code], statut: "disponible", contenus: RANG.slice(0, rang + 1), telechargement: Boolean(limite.can_download) }]
           : [];
       }),
-      { code: "special", nom: "Spécial", statut: s.specialOuvert ? "disponible" : "verrouillee", contenus: ["matiere"], telechargement: false },
+      { code: "special", nom: "Spécial", statut: s.specialOuvert ? "disponible" : "verrouillee", contenus: ["matiere"], niveaux: Object.values(NOMS_OFFRES), telechargement: s.specialTelechargement },
     ],
   };
 }

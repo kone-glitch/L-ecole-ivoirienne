@@ -3,6 +3,7 @@ import { ArrowRight, Lock, MessageCircle, Timer } from "lucide-react";
 import { dateLisible, dureeLisible, etatExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { note } from "@/lib/suivi-quiz";
+import { offresAvec } from "@/lib/classe-examens";
 import { accesQuiz } from "../quiz/acces";
 import "../quiz/quiz.css";
 
@@ -77,9 +78,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {!autorise ? (
         <div className="student-empty-state quiz-ferme" role="status">
           <p>
-            <strong>Réservé aux offres Standard et Premium.</strong>
+            <strong>Réservé aux offres {await offresAvec("quiz_examens")}.</strong>
           </p>
-          <p>L’offre Gratuit ne comprend pas les examens blancs. Ton tuteur reste disponible.</p>
+          <p>Les examens blancs ne sont pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
           <Link href="/eleve/offres" className="student-button student-button-primary">
             Voir les abonnements
           </Link>

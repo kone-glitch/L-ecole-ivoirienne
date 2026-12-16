@@ -1,3 +1,5 @@
+import { enDollars } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,7 +37,6 @@ type Jour = {
 };
 
 const nombre = (n: number) => new Intl.NumberFormat("fr-FR").format(Number(n) || 0);
-const fcfa = (n: number) => nombre(n) + " FCFA";
 const jourFr = (d: string) =>
   new Date(d + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 const NOMS_PAGES: Record<string, string> = {
@@ -85,13 +86,19 @@ export default async function Page({
   const { jours } = await searchParams;
   const nb = [7, 30, 90].includes(Number(jours)) ? Number(jours) : 30;
 
-  await requireAdminPermission("stats:read");
+  const acces = await requireAdminPermission("stats:read");
+  const tauxDollar = acces.isPrincipal ? await tauxDuJour() : null;
+  const montant = (n: number) => enDollars(n, tauxDollar);
 
   const admin = createAdminClient();
   const { data: resume } = await admin.rpc("admin_overview");
   const r = (resume ?? {}) as Partial<Resume>;
   const { data: serie } = await admin.rpc("admin_series", { p_days: nb });
   const liste = (serie ?? []) as Jour[];
+
+  const maintenant = new Date().toISOString();
+  const { data: special } = await admin.from("special_abonnements").select("client_id")
+    .is("annule_le", null).lte("debut", maintenant).gt("fin", maintenant).limit(5000);
 
   const depuis = new Date(Date.now() - nb * 86400000).toISOString().slice(0, 10);
   const { data: lignesPages } = await admin
@@ -131,11 +138,12 @@ export default async function Page({
       </div>
 
       <h2 className="mb-3 text-lg font-semibold">Comptes et abonnements</h2>
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <Carte titre="Parents" valeur={nombre(r.parents ?? 0)} />
         <Carte titre="Élèves" valeur={nombre(r.eleves ?? 0)} aide={`${nombre(r.eleves_seuls ?? 0)} non liés à un parent`} />
         <Carte titre="Abonnés actifs" valeur={nombre(r.abonnes_actifs ?? 0)} aide={`${nombre(r.standard_actifs ?? 0)} Standard · ${nombre(r.premium_actifs ?? 0)} Premium`} />
-        <Carte titre="Revenus 30 jours" valeur={fcfa(r.revenus_30j ?? 0)} aide={`Total : ${fcfa(r.revenus_total ?? 0)}`} />
+        <Carte titre="LEI Spécial" valeur={nombre(new Set(special?.map((a) => a.client_id)).size)} aide={`${nombre(special?.length ?? 0)} matière(s) active(s), comptées à part`} />
+        <Carte titre="Revenus 30 jours" valeur={montant(r.revenus_30j ?? 0)} aide={`Total : ${montant(r.revenus_total ?? 0)}`} />
       </div>
 
       <h2 className="mb-3 text-lg font-semibold">Contenu et activité</h2>
@@ -165,7 +173,7 @@ export default async function Page({
         <Carte titre={`Visiteurs (${nb} j)`} valeur={nombre(totVisiteurs)} />
         <Carte titre={`Inscriptions (${nb} j)`} valeur={nombre(totInscriptions)} />
         <Carte titre="Taux d'inscription" valeur={taux === null ? "–" : `${taux} %`} aide="inscriptions / visiteurs" />
-        <Carte titre={`Revenus (${nb} j)`} valeur={fcfa(somme("revenus"))} />
+        <Carte titre={`Revenus (${nb} j)`} valeur={montant(somme("revenus"))} />
       </div>
 
       <div className="mb-8 space-y-3 md:hidden">
@@ -178,7 +186,7 @@ export default async function Page({
                 ["Inscriptions", nombre(j.inscriptions)],
                 ["Élèves actifs", nombre(j.eleves_actifs)],
                 ["Messages IA", nombre(messagesEstimesPourEchanges(j.questions_ia))],
-                ["Revenus", fcfa(j.revenus)],
+                ["Revenus", montant(j.revenus)],
               ].map(([label, valeur]) => (
                 <div key={label} className="min-w-0 rounded-xl bg-slate-50 p-2.5">
                   <dt className="text-xs leading-snug text-slate-600">{label}</dt>
@@ -213,7 +221,7 @@ export default async function Page({
                   valeur={messagesEstimesPourEchanges(j.questions_ia)}
                   max={maxiMessagesIa}
                 />
-                <Cellule valeur={j.revenus} max={maxi("revenus")} format={fcfa} />
+                <Cellule valeur={j.revenus} max={maxi("revenus")} format={montant} />
               </tr>
             ))}
           </tbody>

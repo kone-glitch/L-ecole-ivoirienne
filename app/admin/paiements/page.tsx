@@ -1,3 +1,6 @@
+import { enDollars } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
+import NoteTaux from "@/app/admin/NoteTaux";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
@@ -18,7 +21,6 @@ type Periode = keyof typeof PERIODES;
 
 const OFFRES: Record<string, string> = { standard: "Standard", premium: "Premium", gratuit: "Gratuit" };
 const DUREES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
-const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 const quand = (d: string) =>
   new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Abidjan" }).format(new Date(d));
 
@@ -39,6 +41,8 @@ export default async function Paiements({
   searchParams: Promise<{ statut?: string; periode?: string; ok?: string; erreur?: string }>;
 }) {
   await requirePrincipalAdmin();
+  const taux = await tauxDuJour();
+  const montant = (n: number) => enDollars(n, taux);
   const { statut: s, periode: pr, ok, erreur } = await searchParams;
   const statut = (s && s in STATUTS ? s : "") as Statut | "";
   const periode = (pr && pr in PERIODES ? pr : "30") as Periode;
@@ -90,11 +94,13 @@ export default async function Paiements({
         </div>
       </header>
 
+      <NoteTaux taux={taux} />
+
       {ok && <p className="site-settings-success" role="status">{ok}</p>}
       {erreur && <p className="site-settings-error" role="alert">{erreur}</p>}
 
       <div className="tdb-grille">
-        <div className="tdb-carte tdb-vente"><p className="tdb-carte-titre">Encaissé sur la période</p><p className="tdb-carte-valeur">{fcfa(encaisse)}</p></div>
+        <div className="tdb-carte tdb-vente"><p className="tdb-carte-titre">Encaissé sur la période</p><p className="tdb-carte-valeur">{montant(encaisse)}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">Réussis</p><p className="tdb-carte-valeur">{total("success").length}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">En attente</p><p className="tdb-carte-valeur">{total("pending").length}</p></div>
         <div className="tdb-carte"><p className="tdb-carte-titre">Échoués</p><p className="tdb-carte-valeur">{total("failed").length}</p></div>
@@ -134,7 +140,7 @@ export default async function Paiements({
                     </td>
                     <td>{offre(p.plan_id)}</td>
                     <td>{moyen(p.payment_method)}</td>
-                    <td className="num">{fcfa(p.amount_xof ?? 0)}</td>
+                    <td className="num">{montant(p.amount_xof ?? 0)}</td>
                     <td><span className={`pay-badge ${st.classe}`}>{st.nom}</span></td>
                     <td>
                       {p.status === "pending" && p.provider === "saspay" && (

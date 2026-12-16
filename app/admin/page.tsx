@@ -1,3 +1,5 @@
+import { enDollars } from "@/lib/dollars";
+import { tauxDuJour } from "@/lib/taux-dollar";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -27,7 +29,6 @@ const STOCKAGE_MAX_MO = 1024; // offre gratuite Supabase
 
 const JOUR = 86_400_000;
 const nombre = (n: number) => new Intl.NumberFormat("fr-FR").format(n);
-const fcfa = (n: number) => `${nombre(n)} FCFA`;
 const mo = (octets: number) => octets / 1_048_576;
 const pourcent = (part: number, total: number) => (total > 0 ? Math.min(100, Math.round((part / total) * 100)) : 0);
 
@@ -87,6 +88,9 @@ export default async function TableauDeBord() {
     redirect(cible ? cible[1] : "/acces-refuse");
   }
 
+  // Le dollar est réservé à l'administrateur principal.
+  const taux = acces.isPrincipal ? await tauxDuJour() : null;
+  const montant = (n: number) => enDollars(n, taux);
   const admin = createAdminClient();
   const maintenant = Date.now();
   const il7j = new Date(maintenant - 7 * JOUR).toISOString();
@@ -222,7 +226,7 @@ export default async function TableauDeBord() {
       <div className="tdb-grille">
         <Indicateur icone={UsersRound} titre="Abonnés payants actifs" valeur={nombre(payants)} ton="vente" />
         <Indicateur icone={TrendingUp} titre="Nouveaux abonnements" valeur={nombre(nouveaux7j)} aide="7 derniers jours" ton="vente" />
-        <Indicateur icone={CircleDollarSign} titre="Encaissé" valeur={fcfa(ca30j)} aide="30 derniers jours, paiements confirmés" ton="vente" />
+        <Indicateur icone={CircleDollarSign} titre="Encaissé" valeur={montant(ca30j)} aide="30 derniers jours, paiements confirmés" ton="vente" />
         <Indicateur icone={CalendarClock} titre="Expirent bientôt" valeur={nombre(expirent7j)} aide="dans les 7 jours : à relancer" />
       </div>
 

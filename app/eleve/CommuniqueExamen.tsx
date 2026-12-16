@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Megaphone, Trophy } from "lucide-react";
-import { matieresSpeciales } from "@/lib/classe-examens";
+import { matieresSpeciales, specialOuvre } from "@/lib/classe-examens";
 import { dateLisible, etatExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import "./quiz/quiz.css";
@@ -9,7 +9,7 @@ import "./quiz/quiz.css";
 export default async function CommuniqueExamen({ niveauId, userId, offre }: { niveauId: number; userId: string; offre: string }) {
   const admin = createAdminClient();
   // Venu seulement pour une matière : il ne reçoit que les communiqués de celle-ci.
-  const speciales = offre !== "premium" ? await matieresSpeciales(userId) : [];
+  const speciales = offre !== "premium" ? await matieresSpeciales(userId, "quiz_examens") : { toutes: [], premium: [] };
   const { data: recompense } = await admin
     .from("classement_recompenses")
     .select("offre, jours, fin")
@@ -26,7 +26,7 @@ export default async function CommuniqueExamen({ niveauId, userId, offre }: { ni
     .not("duree_minutes", "is", null)
     .order("ouvre_le");
   const annonces = (data ?? [])
-    .filter((e) => etatExamen(e.ouvre_le, e.ferme_le) !== "ferme" && (speciales.includes(e.subject_id) || (offre === "gratuit" ? !speciales.length : offre === "premium" || e.offre === "standard")))
+    .filter((e) => etatExamen(e.ouvre_le, e.ferme_le) !== "ferme" && (specialOuvre(speciales, e.subject_id, e.offre) || (offre === "gratuit" ? !speciales.toutes.length : offre === "premium" || e.offre === "standard")))
     .slice(0, 3);
   if (!annonces.length && !recompense) return null;
   return (

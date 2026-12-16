@@ -14,10 +14,13 @@ const CANDIDATS = 20;
  */
 export async function chercherExtraitsAutorises(
   admin: Pick<SupabaseClient, "rpc" | "from">,
-  recherche: { niveauId: number; question: string; offre: Offre; maximum: number },
+  recherche: { niveauId: number; question: string; offre: Offre; maximum: number; /** Matières payées avec LEI Spécial. */ speciales?: { toutes: number[]; premium: number[] } },
 ): Promise<ExtraitCours[]> {
   // L'offre Gratuit n'a pas accès à la bibliothèque, même par l'intermédiaire du tuteur.
-  if (recherche.offre === "gratuit") return [];
+  // LEI Spécial ouvre les cours de ses matières, au niveau payé, et aucun autre.
+  const speciales = recherche.speciales ?? { toutes: [], premium: [] };
+  const general: Offre[] = recherche.offre === "gratuit" ? [] : OFFRES.slice(0, OFFRES.indexOf(recherche.offre) + 1);
+  if (!general.length && !speciales.toutes.length) return [];
   const { data, error } = await admin.rpc("search_course_passages", {
     p_level_id: recherche.niveauId,
     p_question: recherche.question,
@@ -29,14 +32,15 @@ export async function chercherExtraitsAutorises(
 
   const { data: permis, error: erreurOffre } = await admin
     .from("resources")
-    .select("id")
+    .select("id, access_tier, subject_id")
     .in("id", trouves.map((cours) => cours.id))
-    .eq("published", true)
-    .in("access_tier", OFFRES.slice(0, OFFRES.indexOf(recherche.offre) + 1));
+    .eq("published", true);
   if (erreurOffre) {
     console.error("[tuteur] Vérification de l'offre des cours impossible:", erreurOffre.code);
     return [];
   }
-  const autorises = new Set((permis ?? []).map((cours) => String(cours.id)));
+  const autorises = new Set((permis ?? [])
+    .filter((cours) => general.includes(cours.access_tier) || (cours.access_tier === "premium" ? speciales.premium : speciales.toutes).includes(cours.subject_id))
+    .map((cours) => String(cours.id)));
   return trouves.filter((cours) => autorises.has(String(cours.id))).slice(0, recherche.maximum);
 }

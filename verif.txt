@@ -1,4 +1,0 @@
-﻿1 menu : True
-2 layout admin : True
-3 css admin : True
-4 vieux liens deja retires : False

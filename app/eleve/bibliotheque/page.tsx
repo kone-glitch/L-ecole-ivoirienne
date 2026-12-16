@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import BibliothequeEleve from "../BibliothequeEleve";
 import OngletsBibliotheque from "../OngletsBibliotheque";
 import QuizEtSujets from "./QuizEtSujets";
+import { matieresSpeciales, offresAvec } from "@/lib/classe-examens";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { ArrowLeft, Search } from "lucide-react";
 
@@ -56,7 +57,10 @@ export default async function Page({
 
   // L'offre Gratuit n'ouvre pas la bibliothèque. La base applique la même règle.
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
-  if (offre !== "standard" && offre !== "premium") {
+  const general = offre === "standard" || offre === "premium";
+  // LEI Spécial : les documents des matières payées, au niveau payé, et seulement elles. La base applique la même règle.
+  const speciales = offre === "premium" ? [] : (await matieresSpeciales(user.id, "bibliotheque")).toutes;
+  if (!general && !speciales.length) {
     return (
       <main className="student-library-page">
         <header className="student-library-page-heading">
@@ -68,9 +72,9 @@ export default async function Page({
         <OngletsBibliotheque actif="cours" />
         <div className="student-empty-state" role="status">
           <p>
-            <strong>Réservé aux offres Standard et Premium.</strong>
+            <strong>Réservé aux offres {await offresAvec("bibliotheque")}.</strong>
           </p>
-          <p>L’offre Gratuit ne comprend pas la bibliothèque, les quiz et les examens. Ton tuteur reste disponible.</p>
+          <p>La bibliothèque n’est pas comprise dans ton abonnement. Ton tuteur reste disponible.</p>
           <p>
             <Link href="/eleve/offres" className="student-button student-button-primary">Voir les abonnements</Link>
           </p>
@@ -105,7 +109,7 @@ export default async function Page({
     { data: contenus, error: erreurContenus },
   ] = await Promise.all([
     supabase.from("levels").select("id, name").eq("id", moi.level_id),
-    matieresDeClasse(moi.level_id),
+    matieresDeClasse(moi.level_id).then((m) => (general ? m : m.filter((x) => speciales.includes(x.id)))),
     requete,
   ]);
 
@@ -132,6 +136,7 @@ export default async function Page({
         </Link>
         <h1>Bibliothèque</h1>
         <p>Cours, fiches, annales et corrigés de ta classe{niveaux?.[0] ? ` : ${niveaux[0].name}` : ""}.</p>
+        {!general && matieres.length ? <p>LEI Spécial : {matieres.map((m) => m.name).join(", ")}.</p> : null}
       </header>
       <OngletsBibliotheque actif="cours" />
       <form className="student-library-filters" role="search" action="/eleve/bibliotheque">

@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
+import { SYSTEMES_SPECIAL } from "@/lib/classe-examens";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,10 +40,17 @@ export async function reglerVente(f: FormData) {
   await finir("special.config.updated", await createAdminClient().from("special_config").update(v).eq("singleton", true), "Réglages enregistrés.", v);
 }
 
+/** Les mêmes systèmes que l'offre générale, ouverts ou fermés pour les matières payées. La base applique ce réglage. */
+export async function reglerSystemes(f: FormData) {
+  await requirePrincipalAdmin();
+  const v = Object.fromEntries(SYSTEMES_SPECIAL.map((s) => [s, f.get(s) === "on"]));
+  await finir("special.systems.updated", await createAdminClient().from("special_config").update(v).eq("singleton", true), "Systèmes enregistrés.", v);
+}
+
 export async function enregistrerFormule(f: FormData) {
   await requirePrincipalAdmin();
   const v = {
-    nom: texte(f, "nom"), duree_jours: nombre(f, "duree_jours", "Durée"), seances: nombre(f, "seances", "Séances"),
+    nom: texte(f, "nom"), niveau: f.get("niveau") === "premium" ? "premium" : "standard", duree_jours: nombre(f, "duree_jours", "Durée"), seances: nombre(f, "seances", "Séances"),
     minutes: nombre(f, "minutes", "Minutes"), questions_jour: nombre(f, "questions_jour", "Questions par jour"),
     avantages: texte(f, "avantages"), active: f.get("active") === "on",
   };

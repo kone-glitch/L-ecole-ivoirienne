@@ -138,7 +138,7 @@ export type Mission = { agentId: string | null; mission: string | null };
  */
 export async function missionDe(utilisateurId: string, offre: "gratuit" | "standard" | "premium"): Promise<Mission> {
   const admin = createAdminClient();
-  const special = offre === "gratuit" && (await matieresSpeciales(utilisateurId)).length > 0;
+  const special = offre === "gratuit" && (await matieresSpeciales(utilisateurId)).toutes.length > 0;
   const [{ data: reglage }, { data: actifs }] = await Promise.all([
     admin.from("ai_missions_offres").select("agent_id, mission").eq("offre", special ? "special" : offre).maybeSingle(),
     admin.from("ai_agents").select("id").eq("enabled", true).eq("for_students", true),

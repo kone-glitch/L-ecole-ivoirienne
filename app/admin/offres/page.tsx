@@ -1,3 +1,6 @@
+import { tauxDuJour } from "@/lib/taux-dollar";
+import NoteTaux from "@/app/admin/NoteTaux";
+import ChampMontant from "@/app/admin/ChampMontant";
 import Link from "next/link";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -24,6 +27,7 @@ export default async function Page({
 }) {
   const { erreur, ok } = await searchParams;
   await requirePrincipalAdmin();
+  const taux = await tauxDuJour();
 
   const admin = createAdminClient();
   const { data: limites } = await admin.from("tier_limits").select("*");
@@ -99,6 +103,7 @@ export default async function Page({
       </div>
 
       <h2 className="mb-3 text-lg font-semibold">Prix des forfaits</h2>
+      <div className="mb-3"><NoteTaux taux={taux} /></div>
       <ul className="mb-10 flex flex-col gap-2">
         {(plans ?? []).map((p) => (
           <li key={p.id}>
@@ -107,8 +112,7 @@ export default async function Page({
               <span className="w-40 font-medium">
                 {NOMS[p.tier]} · {PERIODES[p.period] ?? p.period}
               </span>
-              <input name="price_xof" type="number" min={200} step={5} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
-              <span className="text-slate-500">FCFA</span>
+              <ChampMontant key={p.price_xof} name="price_xof" xof={p.price_xof} taux={taux?.fcfa ?? null} libelle={`Prix ${NOMS[p.tier]}, ${PERIODES[p.period] ?? p.period}`} min={200} pas={5} requis className="w-24 rounded border p-2" />
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="active" defaultChecked={p.active} /> En vente
               </label>
@@ -135,8 +139,7 @@ export default async function Page({
                     <form action={enregistrerPrixParcours} className="flex flex-wrap items-center gap-3 rounded-lg border bg-white p-3 text-sm">
                       <input type="hidden" name="id" value={p.id} />
                       <span className="w-40 font-medium">{NOMS[p.tier]} · {PERIODES[p.period] ?? p.period}</span>
-                      <input name="price_xof" type="number" aria-label={`Prix ${titre}, ${NOMS[p.tier]}, ${PERIODES[p.period] ?? p.period}`} min={200} step={5} required defaultValue={p.price_xof} className="w-32 rounded border p-2" />
-                      <span className="text-slate-500">FCFA</span>
+                      <ChampMontant key={p.price_xof} name="price_xof" xof={p.price_xof} taux={taux?.fcfa ?? null} libelle={`Prix ${titre}, ${NOMS[p.tier]}, ${PERIODES[p.period] ?? p.period}`} min={200} pas={5} requis className="w-24 rounded border p-2" />
                       <button className="ml-auto rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white hover:bg-emerald-700">
                         Enregistrer
                       </button>

@@ -1,9 +1,22 @@
 ﻿import Link from "next/link";
 import { etatAbonnement } from "@/lib/abonnement";
+import { aRenouveler, specialDesEleves } from "@/lib/special-suivi";
 
 const NOMS = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" } as const;
 const date = (d: string) =>
   new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+
+/** LEI Spécial a ses propres dates : son rappel est séparé de celui de l'offre générale. */
+async function RappelSpecial({ userId }: { userId: string }) {
+  const matieres = aRenouveler((await specialDesEleves([userId])).get(userId) ?? []);
+  if (!matieres.length) return null;
+  return (
+    <div className="mb-6 rounded-lg border border-orange-300 bg-orange-50 p-4 text-sm text-orange-800">
+      LEI Spécial : {matieres.map((m) => `${m.matiere} ${NOMS[m.niveau]} ${m.actif ? "se termine" : "s’est terminé"} le ${date(m.fin)}`).join(", ")}.
+      <Link href="/eleve/special" className="ml-2 font-semibold underline">Voir mes matières</Link>
+    </div>
+  );
+}
 
 export default async function BandeauAbonnement({
   userId,
@@ -13,7 +26,8 @@ export default async function BandeauAbonnement({
   role: "parent" | "eleve";
 }) {
   const e = await etatAbonnement(userId);
-  if ((e.etat !== "bientot" && e.etat !== "expire") || !e.fin) return null;
+  const special = role === "eleve" ? <RappelSpecial userId={userId} /> : null;
+  if ((e.etat !== "bientot" && e.etat !== "expire") || !e.fin) return special;
 
   const parent = role === "parent";
   const jours = e.joursRestants ?? 0;
@@ -27,6 +41,8 @@ export default async function BandeauAbonnement({
   }
   const rouge = e.etat === "expire";
   return (
+    <>
+    {special}
     <div
       className={`mb-6 rounded-lg border p-4 text-sm ${rouge ? "border-red-300 bg-red-50 text-red-800" : "border-orange-300 bg-orange-50 text-orange-800"}`}
     >
@@ -35,5 +51,6 @@ export default async function BandeauAbonnement({
         Voir les offres
       </Link>
     </div>
+    </>
   );
 }

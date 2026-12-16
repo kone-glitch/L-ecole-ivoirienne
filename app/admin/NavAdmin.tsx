@@ -40,6 +40,7 @@ type Lien = {
   permission?: AdminPermission;
   principal?: boolean;
   tableau?: boolean;
+  pourTous?: boolean;
 };
 
 const GROUPES: { titre: string; liens: Lien[] }[] = [
@@ -87,6 +88,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
       { href: "/admin/identite", nom: "Identité visuelle", icone: Palette, principal: true },
       { href: "/admin/citations", nom: "Citations", icone: Quote, principal: true },
       { href: "/admin/securite", nom: "Accès administrateurs", icone: Shield, principal: true },
+      { href: "/admin/double-verification", nom: "Double vérification", icone: Shield, pourTous: true },
       { href: "/admin/journal", nom: "Journal de sécurité", icone: ScrollText, principal: true },
     ],
   },
@@ -129,6 +131,7 @@ export default function NavAdmin({
   }, [mobileOuvert]);
 
   function visible(lien: Lien) {
+    if (lien.pourTous) return true;
     if (lien.principal) return isPrincipal;
     // Le tableau de bord montre des chiffres : mêmes droits que les statistiques
     if (lien.tableau) return isPrincipal || hasAdminPermission(permissions, "stats:read");

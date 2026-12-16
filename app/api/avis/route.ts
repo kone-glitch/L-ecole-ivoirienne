@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { memeOrigine } from "@/lib/origine";
 import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,6 +16,7 @@ function empreinteExpediteur(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!memeOrigine(request)) return NextResponse.json({ error: "La demande n’est pas valide." }, { status: 403 });
   let contenu: unknown;
 
   try {
