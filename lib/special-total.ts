@@ -6,6 +6,17 @@ export type TarifClasse = { subject_id: number; formule_id: number; formule: str
 
 // La commande Spécial accepte au maximum 20 lignes distinctes.
 export const MAX_MATIERES_SPECIAL = 20;
+// Règle du propriétaire : au plus 2 matières en Gratuit. Les autres sont en Standard ou Premium.
+export const MAX_MATIERES_GRATUITES = 2;
+
+const NOMS_DUREES: Record<number, string> = { 1: "Journalière", 7: "Hebdomadaire", 30: "Mensuelle", 365: "Annuelle" };
+export const nomRythme = (jours: number) => NOMS_DUREES[jours] ?? `${jours} jours`;
+
+/** Niveau donné à une matière qu'on vient de cocher. null : plus de place en Gratuit et aucun prix. */
+export function niveauDepart(gratuites: number, prix: Partial<Record<Niveau, number>>): "gratuit" | Niveau | null {
+  if (gratuites < MAX_MATIERES_GRATUITES) return "gratuit";
+  return prix.standard !== undefined ? "standard" : prix.premium !== undefined ? "premium" : null;
+}
 
 export const dureesProposees = (tarifs: { duree_jours: number }[]) => [...new Set(tarifs.map((t) => t.duree_jours))].sort((a, b) => a - b);
 
@@ -30,19 +41,4 @@ export function totalSpecial(prix: number[], reductions: Reduction[]): { total: 
   // Le pourcentage SQL a deux décimales. Calcul en centièmes pour éviter les arrondis flottants.
   const centiemes = Math.round((reduction?.pct ?? 0) * 100);
   return { total: Math.max(200, Math.ceil(somme * (10000 - centiemes) / 50000) * 5), reduction };
-}
-
-/** Prix affichables avant le choix de la classe : seulement ceux qui sont identiques dans toutes les classes. */
-export function tarifsCommuns(classes: { matieres: number[]; tarifs: TarifClasse[] }[]): TarifClasse[] {
-  const formules = [...new Set(classes.flatMap((c) => c.tarifs.map((t) => t.formule_id)))];
-  const communs = new Map<string, TarifClasse | null>();
-  for (const c of classes)
-    for (const matiere of c.matieres)
-      for (const f of formules) {
-        const cle = `${matiere}|${f}`;
-        const tarif = c.tarifs.find((t) => t.subject_id === matiere && t.formule_id === f);
-        const vu = communs.get(cle);
-        communs.set(cle, tarif && (vu === undefined || vu?.prix_xof === tarif.prix_xof) ? tarif : null);
-      }
-  return [...communs.values()].filter((t) => t !== null);
 }

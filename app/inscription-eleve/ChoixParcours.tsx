@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { MAX_MATIERES_SPECIAL, dureesProposees, questionsNiveaux, tarifMatiere, tarifsCommuns, totalSpecial, type Reduction, type TarifClasse } from "@/lib/special-total";
+import { useState } from "react";
+import { MAX_MATIERES_GRATUITES, dureesProposees, niveauDepart, nomRythme, questionsNiveaux, tarifMatiere, totalSpecial, type Reduction, type TarifClasse } from "@/lib/special-total";
 import { NOMS_NIVEAUX, nomDuree } from "@/lib/special-regles";
 import ChoixNiveau, { AideNiveaux, type NiveauChoisi } from "@/app/special/ChoixNiveau";
 import { GROUPES_CLASSES, groupeClasse, groupesMatieres } from "@/lib/lecons";
@@ -34,22 +34,20 @@ export default function ChoixParcours({
   const [special, setSpecial] = useState(false);
   const [filtreClasse, setFiltreClasse] = useState("");
   const [classe, setClasse] = useState<ClasseProposee | null>(null);
-  const [filtre, setFiltre] = useState("");
   const [cochees, setCochees] = useState<number[]>([]);
   const [niveaux, setNiveaux] = useState<Record<number, NiveauChoisi>>({});
   const [dureeChoisie, setDuree] = useState<number | null>(null);
   const [retirees, setRetirees] = useState<string[]>([]);
-  const communs = useMemo(() => tarifsCommuns(classes), [classes]);
 
   const visibles = classes.filter((c) => simple(c.name).includes(simple(filtreClasse)));
-  // Sans classe choisie : toutes les matières du site. Ensuite, seulement celles de la classe.
-  const proposees = matieres.filter((m) => (classe ? [classe] : classes).some((c) => c.matieres.includes(m.id)));
-  const trouvees = proposees.filter((m) => simple(m.name).includes(simple(filtre)));
+  const proposees = classe ? matieres.filter((m) => classe.matieres.includes(m.id)) : [];
   const choisies = proposees.filter((m) => cochees.includes(m.id));
-  const tarifs = classe?.tarifs ?? communs;
+  const tarifs = classe?.tarifs ?? [];
   const durees = dureesProposees(tarifs);
-  const duree = durees.find((d) => d === dureeChoisie) ?? durees[0];
+  const duree = durees.find((d) => d === dureeChoisie) ?? durees.find((d) => d === 30) ?? durees[0];
   const niveauDe = (id: number) => niveaux[id] ?? "gratuit";
+  const gratuites = choisies.filter((m) => niveauDe(m.id) === "gratuit").length;
+  const prixDe = (id: number) => ({ standard: tarifMatiere(tarifs, id, "standard", duree)?.prix_xof, premium: tarifMatiere(tarifs, id, "premium", duree)?.prix_xof });
   // Gratuit : 0 FCFA. Niveau sans prix dans cette classe : undefined, donc pas de total.
   const lignes = choisies.map((m) => {
     const niveau = niveauDe(m.id);
@@ -64,7 +62,14 @@ export default function ChoixParcours({
     setCochees(cochees.filter((id) => c.matieres.includes(id)));
     setClasse(c);
     setFiltreClasse("");
-    setFiltre("");
+  }
+
+  function cocher(id: number, coche: boolean) {
+    if (!coche) return setCochees(cochees.filter((i) => i !== id));
+    const niveau = niveauDepart(gratuites, prixDe(id));
+    if (!niveau) return;
+    setNiveaux({ ...niveaux, [id]: niveau });
+    setCochees([...new Set([...cochees, id])]);
   }
 
   return (
@@ -116,51 +121,52 @@ export default function ChoixParcours({
         )}
       </fieldset>
 
-      {special ? (
+      {special && !classe ? <p className="text-sm text-slate-600">Touche ta classe : tes matières apparaîtront ici.</p> : null}
+      {special && classe ? (
         <fieldset className="text-sm">
-          <legend className="font-bold">Tes matières</legend>
-          <p className="mt-1 text-slate-600">
-            {classe ? `Coche les matières que tu veux suivre en ${classe.name}, puis choisis Gratuit, Standard ou Premium pour chacune.` : "Coche les matières que tu veux. Choisis aussi ta classe : la liste montrera alors seulement ses matières."}
-          </p>
-          {retirees.length && classe ? (
+          <legend className="font-bold">Tes matières en {classe.name}</legend>
+          {retirees.length ? (
             <p role="status" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
               Pas enseigné en {classe.name}, donc retiré de ton choix : {retirees.join(", ")}.
             </p>
           ) : null}
-          <input type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)} aria-label="Chercher une matière"
-            placeholder="Écris une matière, par exemple allemand" className={CHAMP} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
-          <div className="mt-3"><AideNiveaux questions={questionsNiveaux(tarifs)} /></div>
-          {durees.length > 1 ? (
-            <label className="mt-3 block font-bold">Durée pour Standard et Premium
-              <select value={duree} onChange={(e) => setDuree(Number(e.target.value))} className={CHAMP}>
-                {durees.map((d) => <option key={d} value={d}>{nomDuree(d)}</option>)}
-              </select>
-            </label>
-          ) : null}
-          <p className="mt-2 text-slate-600">{choisies.length} matière{choisies.length > 1 ? "s" : ""} cochée{choisies.length > 1 ? "s" : ""} sur {MAX_MATIERES_SPECIAL} maximum.</p>
           <div className={CADRE}>
-            {groupesMatieres(proposees.filter((m) => cochees.includes(m.id) || trouvees.includes(m)), (m) => m.name).map(([groupe, liste]) => <div key={groupe}>
+            {groupesMatieres(proposees, (m) => m.name).map(([groupe, liste]) => <div key={groupe}>
               <p className="px-3 pt-2 text-xs font-bold text-slate-600">{groupe}</p>
-              {liste.map((m) => <div key={m.id}>
-                <label className={LIGNE}>
-                  <input type="checkbox" checked={cochees.includes(m.id)} disabled={!cochees.includes(m.id) && cochees.length >= MAX_MATIERES_SPECIAL}
-                    onChange={(e) => {
-                      const coche = e.target.checked;
-                      setCochees((avant) => coche ? [...new Set([...avant, m.id])].slice(0, MAX_MATIERES_SPECIAL) : avant.filter((i) => i !== m.id));
-                    }} />
-                  <span className="flex-1">{m.name}</span>
-                </label>
-                {cochees.includes(m.id) && tarifs.length ? (
-                  <div className="px-3 pb-3 pt-1">
-                    <ChoixNiveau groupe={`niveau-${m.id}`} matiere={m.name} valeur={niveauDe(m.id)}
-                      prix={{ standard: tarifMatiere(tarifs, m.id, "standard", duree)?.prix_xof, premium: tarifMatiere(tarifs, m.id, "premium", duree)?.prix_xof }}
-                      onChange={(n) => setNiveaux((avant) => ({ ...avant, [m.id]: n }))} />
-                  </div>
-                ) : null}
-              </div>)}
+              {liste.map((m) => {
+                const cochee = cochees.includes(m.id);
+                return <div key={m.id}>
+                  <label className={LIGNE}>
+                    <input type="checkbox" checked={cochee} disabled={!cochee && niveauDepart(gratuites, prixDe(m.id)) === null}
+                      onChange={(e) => cocher(m.id, e.target.checked)} />
+                    <span className="flex-1">{m.name}</span>
+                  </label>
+                  {cochee ? (
+                    <div className="px-3 pb-3 pt-1">
+                      <ChoixNiveau groupe={`niveau-${m.id}`} matiere={m.name} valeur={niveauDe(m.id)} prix={prixDe(m.id)}
+                        gratuitFerme={niveauDe(m.id) !== "gratuit" && gratuites >= MAX_MATIERES_GRATUITES}
+                        onChange={(n) => setNiveaux({ ...niveaux, [m.id]: n })} />
+                    </div>
+                  ) : null}
+                </div>;
+              })}
             </div>)}
-            {trouvees.length ? null : <p className="px-3 py-2">Aucune matière ne correspond.</p>}
+            {proposees.length ? null : <p className="px-3 py-2">Les matières de cette classe ne sont pas encore réglées.</p>}
           </div>
+          <p role="status" className="mt-2 font-bold">{gratuites} matière{gratuites > 1 ? "s" : ""} gratuite{gratuites > 1 ? "s" : ""} sur {MAX_MATIERES_GRATUITES}. Les autres sont payantes.</p>
+          {durees.length > 1 ? (
+            <div role="radiogroup" aria-label="Durée pour Standard et Premium" className="mt-3">
+              <p className="font-bold">Durée pour Standard et Premium</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {durees.map((d) => (
+                  <label key={d} className="flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-2 py-2 text-center font-bold has-[:checked]:border-emerald-700 has-[:checked]:bg-emerald-700 has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-emerald-700">
+                    <input type="radio" name="duree-special" className="sr-only" checked={duree === d} onChange={() => setDuree(d)} />
+                    {nomRythme(d)}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {choisies.map((m) => <input key={m.id} type="hidden" name="matieres" value={m.id} />)}
           <input type="hidden" name="choix" value={lignes.map((l) => `${l.id}:${l.formule}`).join(",")} />
           <div aria-live="polite" className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-950">
@@ -192,6 +198,7 @@ export default function ChoixParcours({
               </>
             )}
           </div>
+          <div className="mt-3 text-slate-700"><AideNiveaux questions={questionsNiveaux(tarifs)} /></div>
         </fieldset>
       ) : null}
     </>

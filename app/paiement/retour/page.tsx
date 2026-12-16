@@ -49,6 +49,8 @@ export default async function Page({
   if (paiement.special) {
     const { data: commande } = await createAdminClient().from("special_commandes").select("parcours").eq("payment_id", paiement.id).maybeSingle();
     retour = commande?.parcours === "concours" ? "/candidat/abonnements" : "/eleve/special";
+    // Payé et activé : l'élève arrive directement sur ses matières.
+    if (paiement.status === "success" && paiement.provider !== "saspay_sandbox") redirect(`${retour}?ok=1`);
   }
   let nomBeneficiaire = "";
   if (moi?.role === "parent" && paiement.student_id) {

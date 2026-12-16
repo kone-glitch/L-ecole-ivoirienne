@@ -93,7 +93,7 @@ export default async function EspaceSpecial({ espace, ok, demandes }: { espace: 
                 <span className={`concours-statut ${d.etat === "actif" ? "is-ouvert" : ""}`}>{ETATS[d.etat]}</span>
                 {d.concours && <p className="concours-aide">{d.concours}</p>}
                 <p>Du {jour(d.debut)} au {jour(d.fin)}</p>
-                <p className="concours-aide">{d.formule} : {d.seances} séances de {d.minutes} minutes, {d.questions_jour} questions par jour au tuteur.</p>
+                <p className="concours-aide">{d.formule} : {d.seances} séance{d.seances > 1 ? "s" : ""} de {d.minutes} minutes, {d.questions_jour} questions par jour au tuteur.</p>
                 {d.etat === "actif" && <p>Bonjour{prenom ? ` ${prenom}` : ""}, je suis {d.agent}, l’intelligence artificielle qui t’accompagne en {d.matiere}, avec ton tuteur principal.</p>}
                 {(d.etat === "expire" || d.etat === "annule") && <p className="concours-aide">Tes résultats et ta progression sont conservés.</p>}
               </article>

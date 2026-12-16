@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { creerCompteEleve, lireIdentite } from "@/lib/compte-eleve";
 import { smsActif } from "@/lib/sms";
-import { MAX_MATIERES_SPECIAL } from "@/lib/special-total";
+import { MAX_MATIERES_GRATUITES, MAX_MATIERES_SPECIAL } from "@/lib/special-total";
 import { lireChoix } from "@/lib/special-regles";
 
 function echec(message: string, planId: number | null): never {
@@ -25,6 +25,10 @@ export async function inscrireEleve(formData: FormData) {
   const matieres = [...new Set(formData.getAll("matieres").map(Number))].filter((m) => Number.isSafeInteger(m) && m > 0);
   if (special && (!matieres.length || matieres.length > MAX_MATIERES_SPECIAL))
     echec(`Choisis entre 1 et ${MAX_MATIERES_SPECIAL} matières.`, planId);
+  const choix = special ? lireChoix(formData.get("choix")).filter((c) => matieres.includes(c.matiere)) : [];
+  const payantes = new Set(choix.filter((c) => c.formule > 0).map((c) => c.matiere));
+  if (matieres.length - payantes.size > MAX_MATIERES_GRATUITES && special)
+    echec(`Tu peux prendre ${MAX_MATIERES_GRATUITES} matières gratuites au maximum. Choisis Standard ou Premium pour les autres.`, planId);
 
   const supabase = await createClient();
   if (planId) {
@@ -60,9 +64,8 @@ export async function inscrireEleve(formData: FormData) {
     const { error } = await admin.from("inscription_choix").insert({ student_id: compte.id, matieres });
     if (error) console.error("[inscription] Choix des matières non enregistré", error.code);
   }
-  // Suite naturelle : payer ses matières, ou choisir un abonnement général. L'élève peut aussi rester en Gratuit.
-  const choix = special ? lireChoix(formData.get("choix")).filter((c) => matieres.includes(c.matiere)) : [];
-  const arrivee = special ? `/eleve/special${choix.length ? `?choix=${choix.map((c) => `${c.matiere}:${c.formule}`).join(",")}` : ""}` : "/eleve/offres";
+  // Suite naturelle : le paiement des matières choisies, ou les abonnements généraux. L'élève peut aussi rester en Gratuit.
+  const arrivee = special ? `/eleve/special${payantes.size ? "/paiement" : ""}${choix.length ? `?choix=${choix.map((c) => `${c.matiere}:${c.formule}`).join(",")}` : ""}` : "/eleve/offres";
 
   const { error: erreurConnexion } = await supabase.auth.signInWithPassword({
     email: compte.email,

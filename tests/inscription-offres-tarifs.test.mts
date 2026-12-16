@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 // @ts-ignore extension nécessaire à Node
-import { MAX_MATIERES_SPECIAL, dureesProposees, tarifMatiere, tarifsCommuns, totalSpecial } from "../lib/special-total.ts";
+import { MAX_MATIERES_SPECIAL, dureesProposees, niveauDepart, nomRythme, tarifMatiere, totalSpecial } from "../lib/special-total.ts";
 // @ts-ignore extension nécessaire à Node
 import { lireChoix, nomDuree } from "../lib/special-regles.ts";
 // @ts-ignore extension nécessaire à Node
@@ -40,11 +41,17 @@ test("total du devis arrondi au multiple de 5 supérieur et réduction unique", 
   assert.equal(totalSpecial([350, 350], []).total, 700);
 });
 
-test("avant le choix de la classe, seul un prix identique partout est affiché", () => {
-  const t = (subject_id: number, prix_xof: number) => ({ subject_id, formule_id: 1, formule: "Semaine", niveau: "standard" as const, duree_jours: 7, prix_xof });
-  const communs = tarifsCommuns([
-    { matieres: [1, 2, 3], tarifs: [t(1, 350), t(2, 350), t(3, 350)] },
-    { matieres: [1, 2, 3, 4], tarifs: [t(1, 350), t(2, 500), t(4, 350)] },
-  ]);
-  assert.deepEqual(communs.map((x) => [x.subject_id, x.prix_xof]), [[1, 350], [4, 350]]);
+test("au plus 2 matières gratuites, les suivantes sont payantes", () => {
+  const prix = { standard: 530, premium: 930 };
+  assert.deepEqual([0, 1, 2, 5].map((n) => niveauDepart(n, prix)), ["gratuit", "gratuit", "standard", "standard"]);
+  assert.equal(niveauDepart(2, { premium: 930 }), "premium");
+  assert.equal(niveauDepart(2, {}), null);
+  assert.deepEqual([1, 7, 30, 365].map(nomRythme), ["Journalière", "Hebdomadaire", "Mensuelle", "Annuelle"]);
+  const action = readFileSync(new URL("../app/inscription-eleve/actions.ts", import.meta.url), "utf8");
+  assert.ok(action.indexOf("MAX_MATIERES_GRATUITES && special") < action.indexOf("await creerCompteEleve("), "refusé avant la création du compte");
+});
+
+test("après l'inscription, la page de paiement est le seul autre retour accepté", () => {
+  assert.equal(lireSuite("/eleve/special/paiement?choix=3:7,5:0"), "/eleve/special/paiement?choix=3:7,5:0");
+  assert.equal(lireSuite("/eleve/special/paiement/../../admin"), null);
 });
