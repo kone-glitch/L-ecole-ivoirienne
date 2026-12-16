@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Pencil } from "lucide-react";
+import { requireAdminPermission } from "@/lib/admin-access";
+import { titreLecon } from "@/lib/lecons";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { modifierDocument } from "./actions";
+import "../../lecons/lecons.css";
+
+export const dynamic = "force-dynamic";
+
+const OFFRES = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
+const nom = (lien: unknown) => ([lien].flat()[0] as { name?: string } | undefined)?.name;
+
+/** Lire un cours, un exercice ou un document comme l'élève, puis le corriger. */
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ erreur?: string; ok?: string }>;
+}) {
+  await requireAdminPermission("content:manage");
+  const [{ id }, { erreur, ok }] = await Promise.all([params, searchParams]);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const { data: d, error } = await createAdminClient().from("resources")
+    .select("id, title, type, access_tier, published, body, file_path, lecon_no, cle_lecon, level_id, subject_id, levels(name), subjects(name)")
+    .eq("id", id).maybeSingle();
+  if (error) throw new Error("Lecture du document impossible.");
+  if (!d) notFound();
+  const lecon = d.lecon_no && d.subject_id;
+
+  return (
+    <main className="tdb">
+      <Link href={lecon ? `/admin/lecons?classe=${d.level_id}&matiere=${d.subject_id}#lecon-${d.lecon_no}` : "/admin/bibliotheque"} className="lecons-retour">
+        <ArrowLeft size={16} aria-hidden="true" /> {lecon ? "Toutes les leçons de cette matière" : "Bibliothèque"}
+      </Link>
+      <header className="tdb-entete">
+        <div>
+          <h2>{titreLecon(d.lecon_no, d.title)}</h2>
+          <p>
+            {[nom(d.levels), nom(d.subjects), d.type === "exercice" ? "Exercices" : null, `Offre ${OFFRES[d.access_tier as keyof typeof OFFRES] ?? d.access_tier}`, d.published ? "Publié" : "Verrouillé"].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        <a href="#modifier" className="lecons-bouton"><Pencil size={16} aria-hidden="true" /> Modifier</a>
+      </header>
+      {erreur && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
+      {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
+
+      <article className="tdb-panneau">
+        {d.body ? <p className="lecon-corps">{d.body}</p> : null}
+        {d.file_path ? <a href={`/telecharger?id=${d.id}&format=pdf`} className="lecons-bouton is-discret">Ouvrir le fichier PDF</a> : null}
+        {!d.body && !d.file_path ? <p>Ce document est vide.</p> : null}
+      </article>
+
+      <section id="modifier" className="tdb-panneau lecon">
+        <h3>Modifier</h3>
+        <p className="lecons-compte">
+          {d.published ? "Ce contenu est publié : les élèves voient la correction tout de suite." : "Ce contenu est verrouillé : il le reste après la correction."}
+        </p>
+        <form action={modifierDocument} className="document-formulaire">
+          <input type="hidden" name="id" value={d.id} />
+          <label>Titre<input name="title" defaultValue={d.title} required minLength={3} maxLength={200} /></label>
+          <label>
+            Offre
+            <select name="access_tier" defaultValue={d.access_tier}>
+              {Object.entries(OFFRES).map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+            </select>
+          </label>
+          <label>
+            Texte
+            <textarea name="body" rows={22} defaultValue={d.body ?? ""} required={!d.file_path} maxLength={d.cle_lecon ? 5000 : 100000} />
+          </label>
+          <button className="lecons-bouton">Enregistrer</button>
+        </form>
+      </section>
+    </main>
+  );
+}

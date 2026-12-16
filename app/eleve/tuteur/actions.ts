@@ -11,7 +11,6 @@ import { nomTuteur } from "@/lib/nom-tuteur";
 import { consigneCours, DEMANDE_COURS, leconConnue } from "@/lib/cours-du-jour";
 import { coursPermis, emploiPourTuteur, leconDe, libererCours, noterCours, ouvrirCours, partiesDe, seanceDe, type Seance } from "@/lib/cours-eleve";
 import { lireReponse, MESSAGES_TUTEUR, refusImmediat, REGLES_HORS_COURS } from "@/lib/ia/tuteur-classe";
-import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
 
 function retourner(c: string | null, message: string, piece: string): never {
@@ -235,8 +234,7 @@ export async function poserQuestion(formData: FormData) {
     .single();
   const nomNiveau = niveau?.name ?? "son niveau";
   const examen = niveau?.exam && niveau.exam !== "AUCUN" ? ` Il prépare le ${niveau.exam}.` : "";
-  // Les cours de Clair validés par l'administrateur passent avant la lecture directe du site,
-  // gardée seulement pour les questions que la copie validée ne couvre pas encore.
+  // Le tuteur ne lit jamais Clair directement : il pourrait donner une leçon que l'administration n'a pas encore publiée.
   const { count: coursValides } = connaissances.length
     ? await admin
         .from("ai_knowledge")
@@ -244,24 +242,12 @@ export async function poserQuestion(formData: FormData) {
         .in("id", connaissances.map((f) => f.id))
         .not("clair_id", "is", null)
     : { count: 0 };
-  const payeesClair = piece || coursValides || tier === "premium" ? { toutes: [], premium: [] } : await matieresSpeciales(user.id, "bibliotheque");
-  const aNommer = [...payeesClair.toutes, ...(seance ? [seance.subject_id] : [])];
-  const { data: codesMatieres } = aNommer.length ? await admin.from("subjects").select("id, slug").in("id", aNommer) : { data: [] };
-  const codeDe = (id: number) => (codesMatieres ?? []).find((m) => m.id === id)?.slug as string | undefined;
-  const fichesClair = piece || coursValides ? [] : await chercherConnaissancesClair({
-    niveau: nomNiveau,
-    code: niveau?.code,
-    matiere: seance ? codeDe(seance.subject_id) : null,
-    question: recherche,
-    tier,
-    payees: { toutes: payeesClair.toutes.flatMap((id) => codeDe(id) ?? []), premium: payeesClair.premium.flatMap((id) => codeDe(id) ?? []) },
-  });
   // Compteur anonyme pour l'administration : ni élève, ni question. Un échec ne gêne jamais la réponse.
   await admin.rpc("clair_noter", {
     p_agent: mission.agentId ?? "athena",
     p_zone: nomNiveau,
     p_offre: tier,
-    p_origine: coursValides ? "valide" : fichesClair.length ? "site" : "aucune",
+    p_origine: coursValides ? "valide" : "aucune",
   });
 
   const profondeurCours = {
@@ -290,9 +276,9 @@ export async function poserQuestion(formData: FormData) {
 
   const documents = [
     ...(piece ? [`[Document de l'élève : ${piece.titre}]\n${piece.texte}`] : []),
-    ...fichesClair.map((fiche) => `[Cours : ${fiche.title}]\n${fiche.excerpt}`),
     ...connaissances.map((f, i) => `[Fiche ${i + 1} : ${f.title}]\n${f.extrait}`),
-    ...passages.map((p, i) => `[Cours ${i + 1} : ${p.title}]\n${p.extrait.replace(/<\/?b>/g, "")}`),
+    // Une leçon publiée est à la fois une fiche et un cours : une seule copie suffit.
+    ...passages.filter((p) => !connaissances.some((f) => f.title === p.title)).map((p, i) => `[Cours ${i + 1} : ${p.title}]\n${p.extrait.replace(/<\/?b>/g, "")}`),
   ];
 
   const lignes = [presentation];

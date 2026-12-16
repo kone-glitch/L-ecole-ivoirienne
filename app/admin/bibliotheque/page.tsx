@@ -1,6 +1,7 @@
 import { requireAdminPermission } from "@/lib/admin-access";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import Link from "next/link";
 import ChoixClasseMatiere from "../ChoixClasseMatiere";
 import { ajouterContenu, basculerPublication, supprimerContenu } from "../actions";
 import { couvertureBibliotheque } from "@/lib/couverture-bibliotheque";
@@ -22,7 +23,7 @@ async function toutesLesPages<T>(charger: (debut: number, fin: number) => Promis
 type Lien = { level_id: number; subject_id: number };
 type Contenu = {
   id: string; level_id: number; subject_id: number | null; title: string; type: string; exam_year: number | null; access_tier: string;
-  published: boolean; file_path: string | null; file_size: number | null; lecon_no: number | null;
+  published: boolean; file_path: string | null; file_size: number | null; lecon_no: number | null; cle_lecon: string | null;
 };
 
 export default async function Page({
@@ -48,10 +49,12 @@ export default async function Page({
     .select("level_id, subject_id").order("level_id").order("subject_id").range(debut, fin));
   const { data: contenus, error: erreurContenus } = await toutesLesPages<Contenu>((debut, fin) => supabase
     .from("resources")
-    .select("id, title, type, exam_year, access_tier, published, level_id, subject_id, file_path, file_size, lecon_no")
+    .select("id, title, type, exam_year, access_tier, published, level_id, subject_id, file_path, file_size, lecon_no, cle_lecon")
     .order("created_at", { ascending: false }).order("id", { ascending: false }).range(debut, fin));
 
-  const affiches = (contenus ?? []).filter((c) => (!classe || c.level_id === classe) && (!matiere || c.subject_id === matiere));
+  // Les leçons numérotées se gèrent dans leur propre écran.
+  const documents = (contenus ?? []).filter((c) => !c.cle_lecon);
+  const affiches = documents.filter((c) => (!classe || c.level_id === classe) && (!matiere || c.subject_id === matiere));
   const totalFichiers = (contenus ?? []).reduce((somme, c) => somme + (c.file_size ?? 0), 0);
   const { data: tailleBase } = await supabase.rpc("admin_db_size");
 
@@ -79,7 +82,7 @@ export default async function Page({
             Ajoute et organise les cours, exercices et annales de tes élèves.
           </p>
         </div>
-        <span className="puce puce-gris shrink-0">{contenus?.length ?? 0} contenus</span>
+        <span className="puce puce-gris shrink-0">{documents.length} contenus</span>
       </header>
 
       <div className="verre-orange grid gap-2 p-4 text-sm text-slate-700 sm:grid-cols-2">
@@ -299,6 +302,8 @@ export default async function Page({
                 </div>
 
                 <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                  <Link href={`/admin/document/${c.id}`} className="btn btn-verre flex-1 sm:flex-none">Lire</Link>
+                  <Link href={`/admin/document/${c.id}#modifier`} className="btn btn-verre flex-1 sm:flex-none">Modifier</Link>
                   <form action={basculerPublication} className="flex-1 sm:flex-none">
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="publie" value={String(c.published)} />

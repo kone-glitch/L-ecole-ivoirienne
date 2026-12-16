@@ -139,7 +139,7 @@ export async function basculerPublication(formData: FormData) {
   const id = String(formData.get("id"));
   const dejaPublie = formData.get("publie") === "true";
   const admin = createAdminClient();
-  const { error } = await admin.from("resources").update({ published: !dejaPublie }).eq("id", id);
+  const { error } = await admin.from("resources").update({ published: !dejaPublie, publier_le: null }).eq("id", id);
   if (error) retour("Impossible de modifier la publication.");
   await logAdminAction({
     actorId: acces.userId,

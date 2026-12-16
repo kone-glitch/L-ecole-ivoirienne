@@ -13,6 +13,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   ListChecks,
+  LockOpen,
   Medal,
   Mail,
   Menu,
@@ -65,6 +66,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     titre: "CONTENUS",
     liens: [
       { href: "/admin/concours", nom: "Prépa Concours", icone: Trophy, principal: true },
+      { href: "/admin/lecons", nom: "Leçons", icone: LockOpen, permission: "content:manage" },
       { href: "/admin/bibliotheque", nom: "Bibliothèque", icone: BookOpen, permission: "content:manage" },
       { href: "/admin/quiz", nom: "Quiz et examens", icone: ListChecks, permission: "content:manage" },
       { href: "/admin/classements", nom: "Notes et classements", icone: Medal, permission: "users:read" },

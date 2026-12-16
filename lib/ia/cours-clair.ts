@@ -20,6 +20,7 @@ export type CoursPropose = {
   mots_cles: string[];
   contenu: string;
   source: string;
+  numero?: number; // numéro de leçon, demandé seulement par l'écran Leçons
 };
 
 const ligne = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -98,6 +99,9 @@ export function lireCours(
       return signaler(`le contenu dépasse ${CONTENU_MAX} caractères. Découpe la leçon en plusieurs parties.`);
     const source = ligne(l.source);
     if (source.length < 3 || source.length > 300) return signaler("la source (auteur ou programme) est obligatoire.");
+    const numero = l.numero;
+    if (numero !== undefined && !(Number.isInteger(numero) && Number(numero) >= 1 && Number(numero) <= 200))
+      return signaler("« numero » doit être un nombre entier de 1 à 200.");
     const mots = l.mots_cles ?? [];
     if (!Array.isArray(mots) || mots.length > 40 || mots.some((m) => !ligne(m) || ligne(m).length > 80))
       return signaler("les mots-clés doivent être une liste de 40 textes courts au maximum.");
@@ -105,6 +109,7 @@ export function lireCours(
     lecons.push({
       id, level_ids: pourConcours ? [] : ids, concours_ids: pourConcours ? ids : [], subject_id, chapitre: chapitre || null, titre, genre, offre,
       mots_cles: [...new Set(mots.map(ligne))], contenu, source,
+      ...(numero === undefined ? {} : { numero: Number(numero) }),
     });
   });
   return erreurs.length ? { ok: false, erreurs } : { ok: true, lecons };

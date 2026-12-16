@@ -133,7 +133,7 @@ export default async function TableauDeBord() {
     admin.rpc("admin_overview"),
     admin.rpc("admin_db_size"),
     admin.from("resources").select("file_size"),
-    admin.from("resources").select("id", { count: "exact", head: true }).eq("published", false),
+    admin.from("resources").select("id", { count: "exact", head: true }).eq("published", false).is("cle_lecon", null),
     admin.rpc("site_visits_stats"),
   ]);
 

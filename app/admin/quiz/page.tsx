@@ -111,6 +111,9 @@ export default async function Page({
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
+                    <Link href={`/admin/quiz/${q.id}/lire`} className="rounded bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">
+                      Lire
+                    </Link>
                     {q.duree_minutes && q.published ? null : (
                       <Link href={`/admin/quiz?id=${q.id}`} className="rounded bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">
                         Modifier
