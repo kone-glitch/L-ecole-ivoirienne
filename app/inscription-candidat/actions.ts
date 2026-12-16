@@ -21,7 +21,7 @@ export async function inscrireCandidat(formData: FormData) {
   if (!prepa.disponible && formData.get("alerte") !== "on")
     return echec("Cette préparation n’est pas encore disponible. Coche la case d’alerte pour être averti, ou choisis une autre préparation.");
 
-  const compte = await creerCompteEleve(identite, null);
+  const compte = await creerCompteEleve(identite, null, formData.get("code_parrain"));
   if (!compte.ok) return echec(compte.erreur);
   // En cas d'échec ici, le compte reste valable : l'espace candidat propose de choisir le concours.
   if (prepa.disponible) await rejoindreConcours(compte.id, slug);

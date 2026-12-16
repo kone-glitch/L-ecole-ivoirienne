@@ -3,15 +3,16 @@ import PageAuth from "../PageAuth";
 import { CaseConditions } from "../LiensLegaux";
 import { inscrireParent } from "./actions";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { lireCode } from "@/lib/parrainage";
 
 const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 font-normal";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; plan?: string; succes?: string }>;
+  searchParams: Promise<{ erreur?: string; plan?: string; succes?: string; ref?: string }>;
 }) {
-  const { erreur, plan, succes } = await searchParams;
+  const { erreur, plan, succes, ref } = await searchParams;
   const planId = lireIdForfait(plan);
   const queryPlan = planId ? `?plan=${planId}` : "";
   return (
@@ -54,6 +55,10 @@ export default async function Page({
         <label className="block text-sm font-bold">
           Email
           <input name="email" type="email" required autoComplete="email" className={CHAMP} />
+        </label>
+        <label className="block text-sm font-bold">
+          Code de parrainage (facultatif)
+          <input name="code_parrain" defaultValue={lireCode(ref) ?? ""} maxLength={12} autoCapitalize="characters" spellCheck={false} className={CHAMP} />
         </label>
         <label className="block text-sm font-bold">
           Mot de passe (8 caractères minimum)

@@ -7,6 +7,7 @@ import BandeauAbonnement from "../BandeauAbonnement";
 import CommuniqueExamen from "./CommuniqueExamen";
 import CoursDuJour from "./CoursDuJour";
 import AvisDashboardSummary from "../AvisDashboardSummary";
+import CarteParrainage from "../parrainage/CarteParrainage";
 import OffresContenu from "../OffresContenu";
 import QuotaUtilise from "./QuotaUtilise";
 import CodeFamille from "./CodeFamille";
@@ -59,6 +60,9 @@ export default async function Page({
         ) : null}
         <CoursDuJour userId={user.id} />
         <CommuniqueExamen niveauId={moi.level_id} userId={user.id} offre={etat.offre} />
+        <div className="student-dashboard-extra">
+          <CarteParrainage userId={user.id} nom={moi.full_name} href="/eleve/parrainage" />
+        </div>
         <OffresContenu userId={user.id} role="eleve" quotaAtteint />
       </>
     );
@@ -71,6 +75,9 @@ export default async function Page({
       <BandeauAbonnement userId={user.id} role="eleve" />
       <CoursDuJour userId={user.id} />
       <CommuniqueExamen niveauId={moi.level_id} userId={user.id} offre={etat.offre} />
+      <div className="student-dashboard-extra">
+        <CarteParrainage userId={user.id} nom={moi.full_name} href="/eleve/parrainage" />
+      </div>
 
       <section className="student-chat-stage">
         <div className="student-chat-welcome">

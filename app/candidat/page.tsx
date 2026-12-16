@@ -7,6 +7,7 @@ import { alertesDe, listerConcours, parcoursDe, type Parcours } from "@/lib/conc
 import { dateFr, ETUDES, JOURS, MOMENTS, nomPrepa, prochaineSeance, slugValide, STATUTS, statutConcours, statutReel } from "@/lib/concours/regles";
 import { createClient } from "@/lib/supabase/server";
 import { ajouterAlerte, arreterParcours, choisirConcours, enregistrerEntretien, retirerAlerte } from "./actions";
+import CarteParrainage from "../parrainage/CarteParrainage";
 
 export const metadata: Metadata = { title: "Ma préparation | L’École Ivoirienne", robots: { index: false } };
 
@@ -77,6 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         {moi?.role === "parent" ? <Link href="/parent" className="btn btn-verre">Espace parent</Link>
           : moi?.level_id ? <Link href="/eleve" className="btn btn-verre">Espace élève</Link> : null}
       </div>
+      <CarteParrainage userId={user.id} nom={moi?.full_name} href={moi?.role === "parent" ? "/parent/parrainage" : "/candidat/parrainage"} />
       {erreur && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-800">{ok}</p>}
 

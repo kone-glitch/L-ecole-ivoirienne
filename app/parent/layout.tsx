@@ -1,5 +1,6 @@
 ﻿import CoqueApp from "../CoqueApp";
 import "./parent.css";
+import "../parrainage/parrainage.css";
 
 const LIENS = [
   { href: "/parent", nom: "Mes enfants" },

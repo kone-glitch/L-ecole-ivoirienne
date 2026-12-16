@@ -7,15 +7,16 @@ import type { TarifClasse } from "@/lib/special-total";
 import ChoixParcours from "./ChoixParcours";
 import { inscrireEleve } from "./actions";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
+import { lireCode } from "@/lib/parrainage";
 
 const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 font-normal";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ erreur?: string; plan?: string }>;
+  searchParams: Promise<{ erreur?: string; plan?: string; ref?: string }>;
 }) {
-  const { erreur, plan } = await searchParams;
+  const { erreur, plan, ref } = await searchParams;
   const planId = lireIdForfait(plan);
   const queryPlan = planId ? `?plan=${planId}` : "";
   const supabase = await createClient();
@@ -75,6 +76,10 @@ export default async function Page({
         <label className="block text-sm font-bold">
           Identifiant de connexion
           <input name="username" required autoComplete="username" placeholder="ex : kouame.a" className={CHAMP} />
+        </label>
+        <label className="block text-sm font-bold">
+          Code de parrainage (facultatif)
+          <input name="code_parrain" defaultValue={lireCode(ref) ?? ""} maxLength={12} autoCapitalize="characters" spellCheck={false} className={CHAMP} />
         </label>
         <label className="block text-sm font-bold">
           Mot de passe (8 caractères minimum)

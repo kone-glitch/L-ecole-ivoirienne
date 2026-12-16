@@ -8,6 +8,7 @@ import { etatAbonnement } from "@/lib/abonnement";
 import { quizPublies } from "@/lib/quiz-publies";
 import BandeauAbonnement from "../BandeauAbonnement";
 import AvisDashboardSummary from "../AvisDashboardSummary";
+import CarteParrainage from "../parrainage/CarteParrainage";
 import { ajouterEnfant, lierEnfant, reinitialiserMotDePasseEnfant } from "./actions";
 import { lireIdForfait, messagesEstimesPourEchanges } from "@/lib/abonnements-affichage";
 import { ArrowRight, Clock3, CreditCard, KeyRound, Link2, MessageSquare, School, ShieldCheck, UserRoundPlus, Users } from "lucide-react";
@@ -124,6 +125,8 @@ export default async function Page({
           <CreditCard size={17} aria-hidden="true" /> Voir les offres
         </Link>
       </div>
+
+      <CarteParrainage userId={user.id} nom={moi?.full_name} href="/parent/parrainage" />
 
       <header className="parent-section-heading" aria-labelledby="parent-children-title">
         <div>

@@ -1,6 +1,7 @@
 import CoqueApp from "../CoqueApp";
 import "../parent/parent.css";
 import "../concours/concours.css";
+import "../parrainage/parrainage.css";
 
 const LIENS = [
   { href: "/candidat", nom: "Ma préparation" },

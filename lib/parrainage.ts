@@ -2,34 +2,39 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifierParrainageInscription } from "@/lib/parrainage-inscription";
+export { FORMAT_CODE, lireCode } from "@/lib/parrainage-inscription";
 
 export const COOKIE_PARRAIN = "ei_parrain";
-export const FORMAT_CODE = /^[A-Z0-9]{4,12}$/;
 export const PRIX_MINIMUM = 200; // en dessous, le prestataire refuse le paiement
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export function lireCode(valeur: unknown): string | null {
-  const code = String(valeur ?? "").trim().toUpperCase();
-  return FORMAT_CODE.test(code) ? code : null;
-}
-
-/** Parrain retenu par le lien d'invitation, s'il existe et n'est pas la personne elle-même. */
-export async function parrainDeLInscription(telephone: string | null): Promise<string | null> {
-  const code = lireCode((await cookies()).get(COOKIE_PARRAIN)?.value);
-  if (!code) return null;
+/** Vérifie l'invitation avant de créer le compte, avec le code saisi ou celui du lien. */
+export async function parrainDeLInscription(
+  telephone: string | null,
+  saisie?: unknown,
+): Promise<{ ok: true; id: string | null } | { ok: false; erreur: string }> {
+  const jar = await cookies();
   const admin = createAdminClient();
-  const { data: parrain } = await admin
-    .from("referrers")
-    .select("user_id, active")
-    .eq("code", code)
-    .maybeSingle();
-  if (!parrain?.active) return null;
-  if (telephone) {
-    const { data: profil } = await admin.from("profiles").select("phone").eq("id", parrain.user_id).maybeSingle();
-    if (profil?.phone && profil.phone === telephone) return null; // pas d'auto-parrainage
-  }
-  return parrain.user_id;
+  const resultat = await verifierParrainageInscription({
+    saisie,
+    cookie: jar.get(COOKIE_PARRAIN)?.value,
+    telephone,
+    async chercherParrain(code) {
+      const { data, error } = await admin.from("referrers")
+        .select("user_id, active").eq("code", code).maybeSingle();
+      if (error) throw new Error("Parrainage indisponible");
+      return data ? { id: data.user_id, actif: data.active } : null;
+    },
+    async chercherTelephone(id) {
+      const { data, error } = await admin.from("profiles").select("phone").eq("id", id).maybeSingle();
+      if (error) throw new Error("Profil indisponible");
+      return data?.phone ?? null;
+    },
+  });
+  if (!resultat.ok && resultat.effacerCookie) jar.delete(COOKIE_PARRAIN);
+  return resultat.ok ? resultat : { ok: false, erreur: resultat.erreur };
 }
 
 /** Code de parrainage du compte, créé à la première visite. */

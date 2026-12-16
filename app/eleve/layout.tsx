@@ -1,6 +1,7 @@
 import { quizPublies } from "@/lib/quiz-publies";
 import CoqueApp from "../CoqueApp";
 import "./eleve.css";
+import "../parrainage/parrainage.css";
 
 const LIENS = [
   { href: "/eleve/bibliotheque", nom: "Bibliothèque" },

@@ -53,7 +53,7 @@ export async function inscrireEleve(formData: FormData) {
       echec("Une matière cochée n’est pas proposée dans cette classe.", planId);
   }
 
-  const compte = await creerCompteEleve(identite, niveau);
+  const compte = await creerCompteEleve(identite, niveau, formData.get("code_parrain"));
   if (!compte.ok) echec(compte.erreur, planId);
 
   if (special) {

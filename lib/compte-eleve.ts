@@ -34,11 +34,14 @@ export function lireIdentite(formData: FormData) {
 export async function creerCompteEleve(
   identite: { nom: string; telephone: string; identifiant: string; motDePasse: string },
   niveau: number | null,
+  codeParrain?: unknown,
 ): Promise<{ ok: true; id: string; email: string } | { ok: false; erreur: string }> {
   // Contre la création de comptes en série, qui épuiserait le quota du tuteur pour tout le monde.
   if (!(await essaiAutorise("inscriptionAdresse", await adresseVisiteur())))
     return { ok: false, erreur: "Trop de comptes créés depuis cette connexion internet. Réessaie dans une heure." };
 
+  const parrainage = await parrainDeLInscription(identite.telephone, codeParrain);
+  if (!parrainage.ok) return parrainage;
   const admin = createAdminClient();
   const email = `${identite.identifiant}@${process.env.STUDENT_EMAIL_DOMAIN}`;
   const { data: cree, error } = await admin.auth.admin.createUser({
@@ -48,7 +51,6 @@ export async function creerCompteEleve(
   });
   if (error || !cree.user) return { ok: false, erreur: "Cet identifiant est déjà utilisé. Essaie-en un autre." };
 
-  const parrain = await parrainDeLInscription(identite.telephone);
   let derniereErreur = "";
   for (let essai = 0; essai < 3; essai++) {
     const { error: erreurProfil } = await admin.from("profiles").insert({
@@ -61,7 +63,7 @@ export async function creerCompteEleve(
       parent_id: null,
       self_registered: true,
       family_code: codeFamille(),
-      referred_by: parrain,
+      referred_by: parrainage.id,
     });
     if (!erreurProfil) return { ok: true, id: cree.user.id, email };
     derniereErreur = erreurProfil.message;
