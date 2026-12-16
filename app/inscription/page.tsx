@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import PageAuth from "../PageAuth";
+import { CaseConditions } from "../LiensLegaux";
 import { inscrireParent } from "./actions";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
@@ -58,6 +59,7 @@ export default async function Page({
           Mot de passe (8 caractères minimum)
           <input name="password" type="password" required minLength={8} maxLength={72} autoComplete="new-password" className={CHAMP} />
         </label>
+        <CaseConditions />
         <button className="btn btn-primaire w-full">Créer mon compte</button>
       </form>
     </PageAuth>

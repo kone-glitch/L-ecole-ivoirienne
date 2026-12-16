@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { nomLecon } from "@/lib/lecons";
 import Maths from "../../tuteur/Maths";
 import { accesQuiz } from "../acces";
 import { corrigerQuiz } from "../actions";
@@ -15,18 +16,19 @@ export default async function Page({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ erreur?: string }>;
 }) {
-  const [{ id }, { erreur }, { niveauId, autorise }] = await Promise.all([params, searchParams, accesQuiz()]);
+  const [{ id }, { erreur }, { niveauId, autorise, peut }] = await Promise.all([params, searchParams, accesQuiz()]);
   if (!autorise || !/^[0-9a-f-]{36}$/i.test(id)) redirect("/eleve/quiz");
 
   const admin = createAdminClient();
   const { data: quiz } = await admin
     .from("quiz")
-    .select("id, title")
+    .select("id, title, lecon, lecon_no, subject_id, offre")
     .eq("id", id)
     .eq("published", true)
     .eq("level_id", niveauId ?? 0)
+    .is("duree_minutes", null)
     .maybeSingle();
-  if (!quiz) redirect("/eleve/quiz");
+  if (!quiz || !peut(quiz.subject_id, quiz.offre)) redirect("/eleve/quiz");
   // La bonne réponse et l'explication ne sont pas lues ici : elles ne peuvent pas arriver dans la page.
   const { data: questions } = await admin
     .from("quiz_questions")
@@ -40,6 +42,7 @@ export default async function Page({
         <ArrowLeft size={16} aria-hidden="true" /> Tous les quiz
       </Link>
       <h1 className="quiz-titre">{quiz.title}</h1>
+      {nomLecon(quiz.lecon_no, quiz.lecon) ? <p className="break-words font-semibold">{nomLecon(quiz.lecon_no, quiz.lecon)}</p> : null}
       <p className="quiz-consigne">
         Choisis une réponse par question. Une question laissée vide compte comme fausse.
       </p>

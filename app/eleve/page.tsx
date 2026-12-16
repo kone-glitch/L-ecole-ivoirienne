@@ -3,6 +3,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
 import BandeauAbonnement from "../BandeauAbonnement";
+import CommuniqueExamen from "./CommuniqueExamen";
+import CoursDuJour from "./CoursDuJour";
 import AvisDashboardSummary from "../AvisDashboardSummary";
 import OffresContenu from "../OffresContenu";
 import QuotaUtilise from "./QuotaUtilise";
@@ -55,6 +57,8 @@ export default async function Page({
             <CodeFamille code={moi.family_code} />
           </div>
         ) : null}
+        <CoursDuJour userId={user.id} />
+        <CommuniqueExamen niveauId={moi.level_id} userId={user.id} offre={etat.offre} />
         <OffresContenu userId={user.id} role="eleve" quotaAtteint />
       </>
     );
@@ -65,6 +69,8 @@ export default async function Page({
     <main className="student-chat-home">
       <AvisDashboardSummary />
       <BandeauAbonnement userId={user.id} role="eleve" />
+      <CoursDuJour userId={user.id} />
+      <CommuniqueExamen niveauId={moi.level_id} userId={user.id} offre={etat.offre} />
 
       <section className="student-chat-stage">
         <div className="student-chat-welcome">

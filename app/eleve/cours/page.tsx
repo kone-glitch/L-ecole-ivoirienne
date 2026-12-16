@@ -4,6 +4,8 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
+import BoutonCopie from "../telechargements/BoutonCopie";
+import { titreLecon } from "@/lib/lecons";
 
 export default async function Page({
   searchParams,
@@ -19,29 +21,27 @@ export default async function Page({
 
   const { data: moi } = await supabase
     .from("profiles")
-    .select("role, full_name")
+    .select("role, full_name, level_id")
     .eq("id", user.id)
     .single();
   const siteHote = (() => {
     try {
-      return new URL(process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app").host;
+      return new URL(process.env.SITE_URL || "https://ecoleivoirienne.online").host;
     } catch {
-      return "l-ecole-ivoirienne.vercel.app";
+      return "ecoleivoirienne.online";
     }
   })();
   const dateDuJour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Abidjan" }).format(new Date());
 
-  const { data: contenu } = await supabase
-    .from("resources")
-    .select("title, type, body, file_path")
-    .eq("id", id ?? "")
-    .single();
+  // Un élève ouvre seulement les documents de sa classe. La base applique la même règle.
+  const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, subjects(name)").eq("id", id ?? "");
+  const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
 
   if (!contenu) {
     return (
       <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
         <p className="mb-4 text-slate-700">
-          Ce contenu est introuvable ou n'est pas inclus dans ton offre.
+          Ce contenu est introuvable, ou il n’est pas prévu pour ta classe ou ton offre.
         </p>
         <Link href="/eleve/bibliotheque" className="text-emerald-700 underline">Retour à la bibliothèque</Link>
       </main>
@@ -70,12 +70,22 @@ export default async function Page({
           <span>Apprendre aujourd’hui, bâtir demain · {siteHote}</span>
         </div>
       </header>
-      <h1 className="mb-1 mt-4 text-2xl font-bold">{contenu.title}</h1>
+      <h1 className="mb-1 mt-4 text-2xl font-bold">{titreLecon(contenu.lecon_no, contenu.title)}</h1>
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 
       <div className="student-course-actions mb-6 flex flex-wrap gap-3 print:hidden">
+        {contenu.body && moi?.role === "student" ? (
+          <Link href={`/eleve/tuteur?fiche=${id}`} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+            Me l’expliquer en détail
+          </Link>
+        ) : null}
         {peutTelecharger ? (
           <>
+            {contenu.body && moi?.role === "student" && id && user.id ? (
+              <BoutonCopie id={id} eleve={user.id} genre="ressource" titre={titreLecon(contenu.lecon_no, contenu.title)}
+                matiere={([contenu.subjects].flat()[0] as { name?: string } | undefined)?.name}
+                numero={contenu.lecon_no} libelle="Garder dans mes téléchargements" />
+            ) : null}
             {contenu.body && (
               <a href={`/telecharger?id=${id}&format=doc`} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
                 Télécharger (Word)

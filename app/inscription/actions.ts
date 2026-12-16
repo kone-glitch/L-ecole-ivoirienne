@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { normaliserTelephone } from "@/lib/telephone";
+import { conditionsAcceptees, REFUS_CONDITIONS } from "@/lib/legal";
 import { smsActif } from "@/lib/sms";
 import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
 import { parrainDeLInscription } from "@/lib/parrainage";
@@ -25,6 +26,8 @@ export async function inscrireParent(formData: FormData) {
   if (!telephone) echec("Écris un numéro ivoirien à 10 chiffres, par exemple 07 00 00 00 00.", planId);
   if (motDePasse.length < 8 || motDePasse.length > 72)
     echec("Le mot de passe doit contenir entre 8 et 72 caractères.", planId);
+
+  if (!conditionsAcceptees(formData)) echec(REFUS_CONDITIONS, planId);
 
   const supabase = await createClient();
   if (planId) {

@@ -4,12 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, CreditCard, Gift, History, ListChecks, LogOut, Menu, MessageCirclePlus, Settings, X } from "lucide-react";
+import { BookOpen, CalendarClock, CreditCard, Download, Gift, History, ListChecks, LogOut, Mail, NotebookPen, Timer, Menu, MessageCirclePlus, Settings, Trophy, X } from "lucide-react";
 import { seDeconnecter } from "../actions";
 
 const ICONES: Record<string, typeof BookOpen> = {
   "/eleve/bibliotheque": BookOpen,
+  "/eleve/emploi-du-temps": CalendarClock,
+  "/eleve/messages": Mail,
   "/eleve/quiz": ListChecks,
+  "/eleve/quiz/resultats": NotebookPen,
+  "/eleve/examens": Timer,
+  "/eleve/classement": Trophy,
+  "/eleve/telechargements": Download,
   "/eleve/historique": History,
   "/eleve/offres": CreditCard,
   "/eleve/parrainage": Gift,
@@ -17,10 +23,12 @@ const ICONES: Record<string, typeof BookOpen> = {
 };
 
 export default function NavEleve({
+  nonLus,
   liens,
   nom,
   conversations,
 }: {
+  nonLus: number;
   liens: { href: string; nom: string }[];
   nom: string;
   conversations: { id: number | string; title: string | null; created_at: string }[];
@@ -79,7 +87,9 @@ export default function NavEleve({
     };
   }, [ouvert]);
 
-  const actif = (href: string) => chemin.startsWith(href);
+  // Le lien le plus précis gagne : le carnet de notes n'allume pas aussi « Quiz ».
+  const choisi = liens.map((l) => l.href).filter((h) => chemin.startsWith(h)).sort((a, b) => b.length - a.length)[0];
+  const actif = (href: string) => href === choisi;
   const tuteurActif = chemin.startsWith("/eleve/tuteur");
 
   return (
@@ -177,6 +187,7 @@ export default function NavEleve({
                 >
                   <Icone size={19} strokeWidth={1.9} aria-hidden="true" />
                   <span>{lien.nom}</span>
+                  {nonLus && lien.href === "/eleve/messages" ? <span className="messages-compte">{nonLus}<span className="sr-only"> non lus</span></span> : null}
                   {selectionne ? <span className="student-nav-dot" aria-hidden="true" /> : null}
                 </Link>
               );

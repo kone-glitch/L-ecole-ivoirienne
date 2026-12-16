@@ -1,9 +1,16 @@
+import { Fragment } from "react";
+import AvisDashboardSummary from "../../../../AvisDashboardSummary";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Check, X } from "lucide-react";
+import { dureeLisible } from "@/lib/examens";
 import { appreciation, notionsARevoir, type LigneResultat } from "@/lib/quiz";
 import Maths from "../../../tuteur/Maths";
 import { accesQuiz } from "../../acces";
+import { bilanLisible, note, type BilanCopie } from "@/lib/suivi-quiz";
+import Exercice from "../../Exercice";
+import BoutonCopie from "../../../telechargements/BoutonCopie";
+import { copieDe } from "@/lib/copie-eleve";
 import "../../quiz.css";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
@@ -11,26 +18,48 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/eleve/quiz");
   const { data: essai } = await supabase
     .from("quiz_attempts")
-    .select("quiz_id, quiz_title, score, total, detail")
+    .select("quiz_id, quiz_title, score, total, detail, bilan, examen, duree_secondes, created_at, visible_le")
     .eq("id", id)
     .eq("student_id", userId)
     .maybeSingle();
   if (!essai) redirect("/eleve/quiz");
+  // Les sujets d'examen gardent leurs intitulés sans indication de leçon.
+  const { data: quiz } = essai.quiz_id && !essai.examen
+    ? await supabase.from("quiz").select("lecon, lecon_no, subjects(name)").eq("id", essai.quiz_id).maybeSingle()
+    : { data: null };
+  const matiere = ([quiz?.subjects].flat()[0] as { name?: string } | undefined)?.name;
   const detail = (essai.detail ?? []) as LigneResultat[];
-  const notions = notionsARevoir(detail);
+  const copie = await copieDe(supabase, userId, id);
+  const bilan = essai.bilan as BilanCopie | null;
+  // Le corrigé est effacé 30 jours après l'épreuve ou la fermeture ; le bilan reste. Un giga examen n'a jamais de bilan.
+  const efface = !detail.length && Boolean(bilan);
+  const notions = efface
+    ? Object.entries(bilan!.notions).sort((a, b) => b[1] - a[1]).map(([n]) => n)
+    : notionsARevoir(detail);
+  const effaceLe = new Date(Math.max(Date.parse(essai.created_at), Date.parse(essai.visible_le ?? "") || 0) + 30 * 86_400_000);
+  const jusquAu = effaceLe.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Abidjan" });
+  const pointsExercice = (texte: string) =>
+    detail.reduce((n, l) => n + (l.exercice === texte ? Number(l.points ?? 1) : 0), 0);
 
   return (
     <main className="quiz-page">
-      <Link href="/eleve/quiz" className="student-inline-link">
-        <ArrowLeft size={16} aria-hidden="true" /> Tous les quiz
+      <Link href={essai.examen ? "/eleve/examens" : "/eleve/quiz"} className="student-inline-link">
+        <ArrowLeft size={16} aria-hidden="true" /> {essai.examen ? "Tous les examens blancs" : "Tous les quiz"}
       </Link>
       <h1 className="quiz-titre">{essai.quiz_title}</h1>
+      {essai.examen && essai.duree_secondes ? (
+        <p className="quiz-consigne">Examen blanc · temps utilisé : {dureeLisible(Math.ceil(essai.duree_secondes / 60))}</p>
+      ) : null}
       <section className="quiz-note" aria-label="Ta note">
         <strong>
-          {essai.score}
-          <small>/{essai.total}</small>
+          {note(essai.score)}
+          <small>/{note(essai.total)}</small>
         </strong>
-        <p>{appreciation(essai.score, essai.total)}</p>
+        <div>
+          {/* Ces phrases renvoient au corrigé : elles n'ont plus de sens une fois qu'il est effacé. */}
+          {efface ? null : <p>{appreciation(essai.score, essai.total)}</p>}
+          {bilan ? <p>{bilanLisible(bilan)}</p> : null}
+        </div>
       </section>
 
       {notions.length > 0 ? (
@@ -41,26 +70,56 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <li key={n}>{n}</li>
             ))}
           </ul>
-          <p>Demande à ton tuteur de t’expliquer ces notions.</p>
         </section>
       ) : null}
+      {efface ? (
+        <p role="status" className="quiz-reprise">
+          <span>
+            <strong>Le corrigé n’est plus en ligne.</strong> Un corrigé est gardé 30 jours. Ta note et tes points à revoir sont gardés. Si tu avais
+            téléchargé le corrigé, il est dans <Link href="/eleve/telechargements" className="font-bold underline">Mes téléchargements</Link>, sur
+            l’appareil que tu avais utilisé.
+          </span>
+        </p>
+      ) : detail.length && copie ? (
+        <p className="quiz-reprise">
+          <span>
+            <strong>Télécharge ton corrigé : il reste ici 30 jours</strong>
+            {effaceLe.getTime() > Date.now() ? `, jusqu’au ${jusquAu}` : ""}. Ta note, elle, reste toujours.
+          </span>
+        </p>
+      ) : null}
       <div className="quiz-actions">
-        {essai.quiz_id ? (
+        {essai.quiz_id && !essai.examen ? (
           <Link href={`/eleve/quiz/${essai.quiz_id}`} className="student-button student-button-primary">
             Recommencer
           </Link>
         ) : null}
-        <Link href="/eleve/tuteur" className="student-button student-button-secondary">
-          Demander au tuteur
-        </Link>
+        {copie ? (
+          <>
+            <Link href={`/eleve/tuteur?copie=${id}`} className={`student-button ${essai.examen ? "student-button-primary" : "student-button-secondary"}`}>
+              {essai.examen ? "M’expliquer tout l’examen" : "M’expliquer ce quiz"}
+            </Link>
+            <BoutonCopie
+              id={id}
+              eleve={userId}
+              titre={essai.quiz_title}
+              matiere={matiere} numero={quiz?.lecon_no} lecon={quiz?.lecon ?? undefined}
+              libelle={detail.length ? "Télécharger le sujet et le corrigé" : "Télécharger le sujet"}
+            />
+          </>
+        ) : null}
       </div>
 
-      <h2 className="quiz-sous-titre">Correction</h2>
+      {detail.length ? <h2 className="quiz-sous-titre">Correction</h2> : null}
       <div className="quiz-questions">
         {detail.map((l, i) => {
           const juste = l.choisi === l.correct;
           return (
-            <section key={i} className="quiz-carte">
+            <Fragment key={i}>
+            {l.exercice && l.exercice !== detail[i - 1]?.exercice ? (
+              <Exercice texte={l.exercice} points={pointsExercice(l.exercice)} />
+            ) : null}
+            <section className="quiz-carte">
               <p className={`quiz-verdict ${juste ? "est-juste" : "est-faux"}`}>
                 {juste ? <Check size={17} aria-hidden="true" /> : <X size={17} aria-hidden="true" />}
                 Question {i + 1} : {juste ? "juste" : l.choisi === null ? "sans réponse" : "faux"}
@@ -83,10 +142,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                   <strong>Pourquoi ?</strong> <Maths texte={l.explication} />
                 </div>
               ) : null}
+              <Link href={`/eleve/tuteur?copie=${id}&q=${i + 1}`} className="student-inline-link quiz-expliquer">
+                M’expliquer cette question en détail
+              </Link>
             </section>
+            </Fragment>
           );
         })}
       </div>
+      <AvisDashboardSummary />
     </main>
   );
 }

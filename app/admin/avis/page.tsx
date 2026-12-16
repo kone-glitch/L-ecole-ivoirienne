@@ -7,8 +7,8 @@ import { basculerAffichageAvis, changerEtatAvis, supprimerAvis } from "./actions
 
 type Avis = {
   id: string;
-  rating: number;
-  message: string;
+  rating: number | null;
+  message: string | null;
   display_name: string | null;
   email: string | null;
   status: "new" | "read";
@@ -128,13 +128,13 @@ export default async function Page({
                     </div>
                     <span
                       className="inline-flex items-center gap-1 text-amber-600"
-                      aria-label={item.rating + " étoiles sur 5"}
+                      aria-label={item.rating ? item.rating + " étoiles sur 5" : "Sans note"}
                     >
                       {Array.from({ length: 5 }, (_, index) => (
                         <Star
                           key={index}
                           size={17}
-                          fill={index < item.rating ? "currentColor" : "none"}
+                          fill={index < (item.rating ?? 0) ? "currentColor" : "none"}
                           aria-hidden="true"
                         />
                       ))}
@@ -142,7 +142,7 @@ export default async function Page({
                   </div>
 
                   <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                    {item.message}
+                    {item.message ?? "Sans commentaire."}
                   </p>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">

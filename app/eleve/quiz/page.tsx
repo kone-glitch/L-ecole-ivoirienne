@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, ListChecks } from "lucide-react";
+import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { nomLecon, numeroLecon } from "@/lib/lecons";
 import { accesQuiz } from "./acces";
 import "./quiz.css";
 
@@ -11,7 +12,7 @@ const ERREURS: Record<string, string> = {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
   const { erreur } = await searchParams;
-  const { supabase, userId, niveauId, autorise } = await accesQuiz();
+  const { supabase, userId, niveauId, autorise, peut } = await accesQuiz();
 
   const entete = (
     <header className="student-page-header">
@@ -21,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <p>Réponds, vois ta note et découvre les points à revoir.</p>
       </div>
       <Link href="/eleve/quiz/resultats" className="student-button student-button-secondary">
-        Mes résultats
+        Carnet de notes
       </Link>
     </header>
   );
@@ -44,9 +45,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const [{ data: quiz, error }, { data: essais }] = await Promise.all([
     createAdminClient()
       .from("quiz")
-      .select("id, title, subjects(name), quiz_questions(count)")
-      .eq("published", true)
+      .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
       .eq("level_id", niveauId ?? 0)
+      .is("duree_minutes", null)
       .order("title"),
     supabase
       .from("quiz_attempts")
@@ -56,11 +57,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .limit(500),
   ]);
 
-  const matieres = new Map<string, { id: string; titre: string; questions: number }[]>();
+  const matieres = new Map<string, { id: string; titre: string; lecon: string | null; numero: number | null; questions: number; ouvert: boolean; premium: boolean }[]>();
   for (const q of quiz ?? []) {
+    if (!peut(q.subject_id)) continue;
     const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
     const questions = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
-    matieres.set(matiere, [...(matieres.get(matiere) ?? []), { id: q.id, titre: q.title, questions }]);
+    matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
+      id: q.id, titre: q.title, lecon: nomLecon(q.lecon_no, q.lecon), numero: numeroLecon(q.lecon_no, q.lecon), questions,
+      ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
+    }]);
   }
 
   return (
@@ -84,19 +89,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             <section key={matiere} className="quiz-matiere">
               <h2>{matiere}</h2>
               <ul className="student-resource-list">
-                {liste.map((q) => {
+                {[...liste].sort((a, b) => (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER)).map((q) => {
                   const dernier = essais?.find((e) => e.quiz_id === q.id);
                   const verbe = dernier ? "Recommencer" : "Commencer";
                   return (
                     <li key={q.id} className="student-resource-row">
                       <span className="student-resource-icon">
-                        <ListChecks size={19} aria-hidden="true" />
+                        {q.ouvert ? <ListChecks size={19} aria-hidden="true" /> : <Lock size={19} aria-hidden="true" />}
                       </span>
                       <div className="student-resource-copy">
                         <strong>{q.titre}</strong>
+                        {q.lecon ? <span className="student-resource-meta [overflow-wrap:anywhere]">{q.lecon}</span> : null}
                         <span className="student-resource-meta">
                           <span>
                             {q.questions} question{q.questions > 1 ? "s" : ""}
+                            {q.premium ? " · réservé à Premium" : q.ouvert ? "" : " · verrouillé"}
                           </span>
                           {dernier ? (
                             <Link href={`/eleve/quiz/resultat/${dernier.id}`} className="student-inline-link">
@@ -105,13 +112,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                           ) : null}
                         </span>
                       </div>
-                      <Link
+                      {q.ouvert ? <Link
                         href={`/eleve/quiz/${q.id}`}
                         className="student-resource-open"
                         aria-label={`${verbe} : ${q.titre}`}
                       >
                         {verbe} <ArrowRight size={15} aria-hidden="true" />
-                      </Link>
+                      </Link> : null}
                     </li>
                   );
                 })}

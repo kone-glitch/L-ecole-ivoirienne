@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { creerCompteEleve, lireIdentite } from "@/lib/compte-eleve";
 import { smsActif } from "@/lib/sms";
+import { MAX_MATIERES_SPECIAL } from "@/lib/special-total";
 
 function echec(message: string, planId: number | null): never {
   const suitePlan = planId ? `&plan=${planId}` : "";
@@ -18,6 +19,11 @@ export async function inscrireEleve(formData: FormData) {
   const identite = lireIdentite(formData);
   if (!identite.ok) echec(identite.erreur, planId);
   if (!niveau) echec("Choisis ton niveau ou ta série.", planId);
+  // Spécial : seulement les matières cochées. Ce choix ne donne aucun accès avant le paiement.
+  const special = !planId && formData.get("parcours") === "special";
+  const matieres = [...new Set(formData.getAll("matieres").map(Number))].filter((m) => Number.isSafeInteger(m) && m > 0);
+  if (special && (!matieres.length || matieres.length > MAX_MATIERES_SPECIAL))
+    echec(`Choisis entre 1 et ${MAX_MATIERES_SPECIAL} matières.`, planId);
 
   const supabase = await createClient();
   if (planId) {
@@ -40,8 +46,23 @@ export async function inscrireEleve(formData: FormData) {
     .maybeSingle();
   if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
 
+  if (special) {
+    const { data: proposees } = await admin.from("level_subjects").select("subject_id").eq("level_id", niveau);
+    if (!matieres.every((m) => proposees?.some((p) => p.subject_id === m)))
+      echec("Une matière cochée n’est pas proposée dans cette classe.", planId);
+  }
+
   const compte = await creerCompteEleve(identite, niveau);
   if (!compte.ok) echec(compte.erreur, planId);
+
+  if (special) {
+    const { error } = await admin.from("inscription_choix").insert({ student_id: compte.id, matieres });
+    if (error) console.error("[inscription] Choix des matières non enregistré", error.code);
+  }
+  // Suite naturelle : payer ses matières, ou choisir un abonnement général. L'élève peut aussi rester en Gratuit.
+  const valeurFormule = Number(formData.get("formule"));
+  const formule = special && Number.isSafeInteger(valeurFormule) && valeurFormule > 0 && valeurFormule < 1_000_000 ? valeurFormule : null;
+  const arrivee = special ? `/eleve/special${formule ? `?formule=${formule}` : ""}` : "/eleve/offres";
 
   const { error: erreurConnexion } = await supabase.auth.signInWithPassword({
     email: compte.email,
@@ -51,11 +72,11 @@ export async function inscrireEleve(formData: FormData) {
   if (smsActif()) {
     const suite = planId
       ? `/paiement/choisir?plan=${planId}&retour=${encodeURIComponent("/eleve/offres")}`
-      : "/eleve";
+      : arrivee;
     redirect(`/verifier-telephone?suite=${encodeURIComponent(suite)}`);
   }
   if (planId) {
     redirect(`/paiement/choisir?plan=${planId}&retour=${encodeURIComponent("/eleve/offres")}`);
   }
-  redirect("/eleve");
+  redirect(arrivee);
 }

@@ -22,10 +22,10 @@ const corps = Atkinson_Hyperlegible({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app"),
-  title: "L’École Ivoirienne : cours, tuteur et préparation aux examens",
+  metadataBase: new URL(process.env.SITE_URL || "https://ecoleivoirienne.online"),
+  title: "L’École Ivoirienne : tuteur et préparation aux examens",
   description:
-    "L’École Ivoirienne accompagne les élèves ivoiriens avec des cours, des exercices et un tuteur par intelligence artificielle, dont la préparation au BEPC et au BAC.",
+    "L’École Ivoirienne accompagne les élèves ivoiriens avec un tuteur par intelligence artificielle qui explique les leçons pas à pas et prépare au BEPC et au BAC.",
 };
 
 export const viewport: Viewport = {

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
+import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
+import LiensLegaux from "./LiensLegaux";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
-import { dureeForfait, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
+import { accesDocuments, dureeForfait, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -23,17 +25,15 @@ type Limites = {
   full_dashboard: boolean;
 };
 
-function decrire(l: Limites, role: "parent" | "eleve"): string[] {
+function decrire(l: Limites, role: "parent" | "eleve", bibliotheque: boolean): string[] {
   const lignes = [
     `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
   ];
   if (role === "parent") {
     lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);
   }
-  lignes.push(
-    l.can_download ? "Téléchargement des cours et des réponses du tuteur" : "Pas de téléchargement"
-  );
-  if (l.tier === "gratuit") lignes.push(SANS_BIBLIOTHEQUE);
+  lignes.push(l.tier === "gratuit" ? SANS_BIBLIOTHEQUE : accesDocuments(l.can_download, bibliotheque));
+  if (!l.can_download) lignes.push("Pas de téléchargement");
   if (role === "parent") lignes.push("Espace parent pour suivre l’enfant");
   if (l.detailed_ai) lignes.push("Explications détaillées de l'IA");
   return lignes;
@@ -75,6 +75,7 @@ export default async function OffresContenu({
   const beneficiaireId = parent ? enfantChoisi?.id : userId;
   const etat = await etatAbonnement(beneficiaireId ?? userId);
   const { data: limites } = await supabase.from("tier_limits").select("*");
+  const bibliotheque = await bibliothequeOuverte();
   const parOffre = (limites ?? []) as Limites[];
   const { data: plans } = await supabase
     .from("plans")
@@ -198,7 +199,7 @@ export default async function OffresContenu({
               <h2 className="text-lg font-bold">{NOMS[tier]}</h2>
               {actuelle && <p className="mb-2 text-xs font-semibold text-emerald-700">Offre actuelle</p>}
               <ul className="mb-4 mt-2 space-y-1 text-sm text-slate-700">
-                {l && decrire(l, role).map((ligne) => {
+                {l && decrire(l, role, bibliotheque).map((ligne) => {
                   const inclus = !ligne.startsWith("Pas de");
                   return (
                     <li key={ligne} className={inclus ? undefined : "text-slate-500"}>
@@ -242,13 +243,15 @@ export default async function OffresContenu({
       </div>
 
       <p className="mt-6 text-xs text-slate-500">
-        Paiement sécurisé par Mobile Money : les moyens disponibles s’affichent à l’étape du paiement. Vérifie le montant avant de confirmer.
+        Paiement unique, sans renouvellement automatique. Paiement sécurisé par Mobile Money : les moyens disponibles s’affichent à l’étape du paiement. Vérifie le montant avant de confirmer.
         {parent
           ? enfantChoisi
             ? ` Cette offre sera appliquée uniquement au compte de ${enfantChoisi.full_name}.`
             : " Choisis un enfant lié pour continuer."
           : " Une offre achetée par ton parent est attribuée à un enfant précis. Si une offre a été choisie pour toi, elle apparaît ici."}
       </p>
+
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 underline"><LiensLegaux /></p>
 
       {!parent && paiements && paiements.length > 0 && (
         <section className="mt-8">

@@ -1146,6 +1146,90 @@
   color: var(--student-primary) !important;
 }
 
+.student-tutor-welcome {
+  padding: clamp(1.1rem, 4vw, 1.75rem);
+  border: 1px solid var(--student-border);
+  border-radius: var(--theme-radius-card);
+  background: var(--student-surface);
+  color: var(--student-text);
+}
+.student-tutor-welcome h2 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.student-tutor-welcome > p { margin-top: 0.4rem; max-width: 60ch; line-height: 1.6; }
+.student-tutor-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.7rem;
+  margin-top: 1.2rem;
+}
+.student-tutor-choices button {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 4rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--student-border);
+  border-radius: 0.9rem;
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.student-tutor-choices button:hover { border-color: var(--student-primary); background: color-mix(in srgb, var(--student-primary) 6%, transparent); }
+.student-tutor-choices button:focus-visible { outline: 3px solid var(--student-primary); outline-offset: 2px; }
+.student-tutor-choices svg { flex: none; color: var(--student-primary); }
+.student-tutor-choices strong, .student-tutor-choices small { display: block; }
+.student-tutor-choices small { margin-top: 0.1rem; font-size: 0.85rem; opacity: 0.78; }
+
+.student-tutor-piece {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--student-primary) 8%, transparent);
+  font-size: 0.9rem;
+}
+.student-tutor-piece > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.student-tutor-piece a { font-weight: 700; text-decoration: underline; }
+.student-tutor-piece svg { flex: none; }
+.student-library-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.2rem; }
+.student-library-tabs a {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--student-border);
+  border-radius: 999px;
+  background: var(--student-surface);
+  font-weight: 700;
+}
+.student-library-tabs a[aria-current] { border-color: #0b6b41; background: #0b6b41; color: #fff; }
+.copie-locale { padding: 1rem; border: 1px solid var(--student-border); border-radius: var(--theme-radius-card); background: var(--student-surface); }
+.copie-locale-tete { display: flex; align-items: center; gap: 0.8rem; }
+.copie-locale-tete strong, .copie-locale-tete small { display: block; overflow-wrap: anywhere; }
+.copie-cadre { width: 100%; height: min(75vh, 50rem); margin-top: 1rem; border: 1px solid var(--student-border); border-radius: 0.8rem; background: #fff; }
+.copie-etat { flex-basis: 100%; }
+.copie-etat:empty { display: none; }
+.copie-etat a { font-weight: 700; text-decoration: underline; }
+.student-resource-meta { align-items: center; }
+.student-resource-meta .student-inline-link { margin: 0; }
+.quiz-expliquer { display: inline-flex; margin-top: 0.8rem; }
+
+.student-tutor-thinking {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--student-primary);
+  font-weight: 700;
+}
+.student-tutor-thinking span { display: inline-flex; gap: 0.25rem; }
+.student-tutor-thinking i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+  animation: tuteur-reflechit 1.1s ease-in-out infinite;
+}
+.student-tutor-thinking i:nth-child(2) { animation-delay: 0.15s; }
+.student-tutor-thinking i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes tuteur-reflechit { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .student-tutor-thinking i { animation: none; } }
+
 .student-composer {
   border: 1px solid var(--student-border);
   border-radius: var(--theme-radius-card);
@@ -1403,7 +1487,7 @@
     padding-bottom: 2rem;
   }
 
-  .student-composer {
+  .student-composer:not(.is-nouvelle) {
     position: sticky;
     bottom: max(0.75rem, env(safe-area-inset-bottom));
   }
@@ -2040,15 +2124,6 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
     width: 100%;
   }
 
-  .student-composer > div:last-child {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .student-compose-submit {
-    width: 100%;
-  }
-
   .student-course-actions {
     flex-direction: column;
   }
@@ -2287,3 +2362,20 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
   .student-history-row { flex-wrap: wrap; }
   .student-history-row > a.student-history-open { flex-basis: 100%; }
 }
+
+/* Cours du jour, en tête de la conversation avec le tuteur */
+.cours-carte {
+  min-width: 0;
+  margin-bottom: 1.2rem;
+  padding: 1rem;
+  border: 1px solid var(--student-border);
+  border-radius: var(--theme-radius-card);
+  background: var(--student-surface);
+}
+.cours-carte h2 { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0 0 0.4rem; font-size: 1.1rem; font-weight: 800; }
+.cours-carte h2 span { min-width: 0; overflow-wrap: anywhere; }
+.cours-carte h2 svg { flex: none; margin-top: 0.2rem; }
+.cours-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.8rem; }
+.cours-actions .copie-etat { order: 1; }
+.cours-fini { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; }
+.cours-carte > p a { font-weight: 700; text-decoration: underline; }

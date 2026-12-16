@@ -9,13 +9,15 @@ export function echapper(texte: string) {
 export function enDocument(titre: string, texte: string, marque: MarqueDocument) {
   const blocs = texte
     .replace(/\r/g, "")
+    // Un titre collé à son paragraphe reste un titre.
+    .replace(/^#{1,2} .+$/gm, "\n$&\n")
     .split(/\n{2,}/)
     .map((bloc) => bloc.trim())
     .filter(Boolean)
     .map((b) => {
       if (b.startsWith("## ")) return `<h3>${echapper(b.slice(3))}</h3>`;
       if (b.startsWith("# ")) return `<h2>${echapper(b.slice(2))}</h2>`;
-      return `<p>${echapper(b).replace(/\n/g, "<br>")}</p>`;
+      return `<p>${echapper(b).replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`;
     });
   return (
     `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">` +
@@ -40,9 +42,9 @@ export async function marqueDocument(supabase: SupabaseClient, userId: string): 
   const { data: profil } = await supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle();
   const base = (() => {
     try {
-      return new URL(process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app");
+      return new URL(process.env.SITE_URL || "https://ecoleivoirienne.online");
     } catch {
-      return new URL("https://l-ecole-ivoirienne.vercel.app");
+      return new URL("https://ecoleivoirienne.online");
     }
   })();
   return {

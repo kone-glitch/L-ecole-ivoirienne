@@ -1,0 +1,47 @@
+.emploi-section { margin-top: 1.5rem; }
+.emploi-section > h2 { margin-bottom: 0.6rem; }
+.emploi-section + .suivi { margin-top: 1.5rem; }
+.emploi-aide { margin: 0.6rem 0; color: var(--theme-muted); font-size: 0.92rem; line-height: 1.5; }
+.emploi-ok { margin: 0.8rem 0; padding: 0.8rem 1rem; border-radius: 0.8rem; color: #0b3d2a; background: #e9f7ef; }
+.emploi-avis { margin: 0; padding: 0.7rem 0.9rem; border-radius: 0.7rem; color: #5a3d00; background: #fdeec9; font-size: 0.92rem; line-height: 1.5; }
+
+.emploi-form { display: grid; gap: 0.8rem; min-width: 0; margin-top: 0.8rem; }
+.emploi-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.emploi-form legend,
+.emploi-heure span { font-weight: 700; }
+.emploi-form .emploi-aide { margin: 0; }
+.emploi-jours { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.6rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.emploi-jours label { display: flex; align-items: center; gap: 0.5rem; min-height: 2.9rem; padding: 0.5rem 0.7rem; border: 1px solid var(--theme-border); border-radius: 0.8rem; cursor: pointer; }
+.emploi-jours input { flex: none; width: 1.1rem; height: 1.1rem; accent-color: var(--theme-primary); }
+.emploi-jours label:has(input:checked) { border-color: var(--theme-primary); background: color-mix(in srgb, var(--theme-primary) 9%, transparent); }
+.emploi-jours label:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--theme-primary) 45%, transparent); outline-offset: 2px; }
+.emploi-heure { display: grid; gap: 0.4rem; justify-items: start; }
+.emploi-heure input { min-height: 2.9rem; padding: 0.5rem 0.8rem; border: 1px solid var(--theme-border); border-radius: 0.8rem; background: var(--theme-surface); color: var(--theme-text); font-size: 1rem; }
+
+.emploi-liste { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.emploi-cours { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.7rem; align-items: start; padding: 1rem; border: 1px solid var(--theme-border); border-radius: var(--theme-radius-card); background: var(--theme-surface); color: var(--theme-text); }
+.emploi-cours.est-a_commencer,
+.emploi-cours.est-commence { border-color: var(--theme-primary); }
+.emploi-cours-texte { display: grid; gap: 0.2rem; min-width: 0; overflow-wrap: anywhere; }
+.emploi-cours-texte small { color: var(--theme-muted); }
+.emploi-etat { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 1rem; background: color-mix(in srgb, var(--theme-text) 8%, transparent); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.est-a_commencer > .emploi-etat,
+.est-commence > .emploi-etat { color: var(--theme-primary); background: color-mix(in srgb, var(--theme-primary) 12%, transparent); }
+.est-fait > .emploi-etat { color: #0b6b41; background: #e9f7ef; }
+.est-en_retard > .emploi-etat { color: #6b4a00; background: #fdeec9; }
+.est-manque > .emploi-etat { color: #a32020; background: #fdecec; }
+.emploi-actions { display: flex; flex-wrap: wrap; grid-column: 1 / -1; gap: 0.6rem; }
+
+.emploi-grille,
+.suivi-carte .emploi-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.8rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.emploi-grille > li { min-width: 0; padding: 0.7rem 0.8rem; border: 1px solid var(--theme-border); border-radius: 0.8rem; background: var(--theme-surface); color: var(--theme-text); }
+.emploi-grille > li.est-aujourdhui { border-color: var(--theme-primary); }
+.emploi-grille h3 { margin: 0 0 0.4rem; font-size: 0.95rem; font-weight: 800; }
+.emploi-grille h3 small { color: var(--theme-primary); font-size: 0.75rem; font-weight: 700; }
+.emploi-grille ol { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.emploi-grille ol li { display: grid; min-width: 0; overflow-wrap: anywhere; font-size: 0.92rem; line-height: 1.3; }
+.emploi-grille ol small { color: var(--theme-muted); font-size: 0.8rem; }
+.emploi-changer { margin-top: 0.8rem; }
+.emploi-changer summary,
+.emploi-historique summary { padding: 0.4rem 0; font-weight: 700; cursor: pointer; }
+.emploi-historique { display: grid; gap: 0.7rem; margin-top: 1rem; }

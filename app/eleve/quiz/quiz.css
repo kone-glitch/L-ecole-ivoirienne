@@ -77,3 +77,53 @@
 .quiz-corrige li.est-faux { border-color: #c94a4a; background: #fdecec; color: #6b1414; }
 .quiz-corrige em { flex: none; font-size: 0.78rem; font-style: normal; font-weight: 800; }
 .quiz-explication { margin-top: 0.8rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.quiz-reprise {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin: 1rem 0 0;
+  padding: 1rem;
+  border: 1px solid var(--student-primary);
+  border-radius: var(--theme-radius-card);
+  background: var(--student-surface);
+}
+.examen-barre {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--student-primary);
+  border-radius: var(--theme-radius-card);
+  background: var(--student-surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+}
+.examen-barre strong { display: inline-flex; flex: none; align-items: center; gap: 0.4rem; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.examen-barre span { min-width: 0; color: var(--student-muted); font-size: 0.82rem; line-height: 1.3; }
+.examen-barre.est-court { border-color: #a32020; }
+.examen-barre.est-court strong { color: #a32020; }
+.examen-sujet { display: grid; gap: 0.9rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+/* Sur téléphone, la barre reste sous le bouton du menu, qui est fixé en haut. */
+@media (max-width: 760px) {
+  .examen-barre { top: 4rem; }
+}
+.examen-communique p { margin: 0.5rem 0 0.8rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.examen-cadenas { display: inline; vertical-align: -0.15em; }
+.examen-annonce > div { flex: 1 1 16rem; min-width: 0; }
+.examen-annonce-texte { margin: 0.3rem 0; white-space: pre-line; overflow-wrap: anywhere; }
+.examen-exercice { margin-top: 0.8rem; padding: 1rem; border-left: 4px solid var(--student-primary); border-radius: 0.4rem; background: var(--student-surface); color: var(--student-text); }
+.examen-exercice h2 { overflow-wrap: anywhere; }
+.examen-exercice p { margin: 0.6rem 0 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.examen-exercice .katex-display { overflow-x: auto; overflow-y: hidden; }
+.examen-etapes { margin-top: 0.7rem; list-style: decimal; line-height: 1.6; }
+.examen-sujet-ecrit { margin-bottom: 0.9rem; }
+.examen-classement { display: grid; gap: 0.4rem; margin-top: 1rem; }
+.examen-classement li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; padding: 0.75rem 0.9rem; border: 1px solid var(--student-border, #d9e2dc); border-radius: 0.8rem; background: var(--student-surface); }
+.examen-classement li.est-moi { border-color: var(--student-primary); border-width: 2px; }
+.examen-classement span { min-width: 0; overflow-wrap: anywhere; }
+.examen-classement small { display: inline-block; margin-left: 0.4rem; padding: 0.1rem 0.5rem; border-radius: 1rem; background: #fdeec9; color: #6b4a00; font-weight: 700; }
+.examen-classement li > strong:last-child { white-space: nowrap; }

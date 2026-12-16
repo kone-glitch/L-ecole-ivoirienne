@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
+import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const GENRES = ["cours", "methode", "formule", "exercice", "erreurs", "programme", "consignes"];
@@ -28,6 +29,7 @@ export async function ajouterFiche(formData: FormData) {
   const source = String(formData.get("source") ?? "").trim() || "L’École Ivoirienne";
 
   if (!niveau) retour("Choisissez un niveau ou une série.");
+  if (matiere && !(await matiereDeLaClasse(niveau, matiere))) retour("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (!titre) retour("Le titre est obligatoire.");
   if (!GENRES.includes(genre)) retour("Type de fiche invalide.");
   if (!OFFRES.includes(offre as (typeof OFFRES)[number])) retour("Niveau d'accès invalide.");

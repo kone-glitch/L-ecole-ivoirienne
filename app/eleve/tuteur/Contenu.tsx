@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import Maths from "./Maths";
 
 function TexteEnLigne({ texte }: { texte: string }) {
-  const morceaux = texte.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
+  const morceaux = texte.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*\n]*\*)/g);
   return (
     <>
       {morceaux.map((morceau, index) => {
+        if (morceau.startsWith("$")) return <Maths key={index} texte={morceau} />;
         if (morceau.startsWith("**") && morceau.endsWith("**")) {
           return <strong key={index}><Maths texte={morceau.slice(2, -2)} /></strong>;
         }
@@ -43,6 +44,7 @@ function TexteStructure({ texte }: { texte: string }) {
     const premierElement = ligne.match(/^(?:[-*•]\s+|\d+[.)]\s+)/);
     if (premierElement) {
       const ordonnee = /^\d/.test(ligne);
+      const debut = ordonnee ? Number.parseInt(ligne, 10) : undefined;
       const items: string[] = [];
       while (index < lignes.length) {
         const element = lignes[index].trim().match(/^(?:[-*•]\s+|\d+[.)]\s+)(.+)$/);
@@ -52,7 +54,7 @@ function TexteStructure({ texte }: { texte: string }) {
       }
       const Liste = ordonnee ? "ol" : "ul";
       blocs.push(
-        <Liste key={`liste-${index}`} className={`${ordonnee ? "list-decimal" : "list-disc"} space-y-1 pl-6`}>
+        <Liste key={`liste-${index}`} {...(debut ? { start: debut } : {})} className={`${ordonnee ? "list-decimal" : "list-disc"} space-y-1 pl-6`}>
           {items.map((item, itemIndex) => <li key={itemIndex}><TexteEnLigne texte={item} /></li>)}
         </Liste>,
       );
@@ -67,7 +69,7 @@ function TexteStructure({ texte }: { texte: string }) {
       paragraphe.push(suivante);
       index += 1;
     }
-    blocs.push(<p key={`paragraphe-${index}`} className="leading-relaxed"><TexteEnLigne texte={paragraphe.join(" ")} /></p>);
+    blocs.push(<p key={`paragraphe-${index}`} className="whitespace-pre-line leading-relaxed"><TexteEnLigne texte={paragraphe.join("\n")} /></p>);
   }
 
   return <div className="space-y-3">{blocs}</div>;

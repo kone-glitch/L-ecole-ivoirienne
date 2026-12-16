@@ -1,21 +1,28 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BookOpen, LineChart, MessageCircleQuestion } from "lucide-react";
+import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
 import MarqueEcole from "./MarqueEcole";
+import LiensLegaux from "./LiensLegaux";
 import "./auth.css";
+import "./legal.css";
 
 const ATOUTS = [
   { icone: MessageCircleQuestion, texte: "Un tuteur pour travailler les questions de cours" },
-  { icone: BookOpen, texte: "Cours et annales classés par niveau" },
+  { icone: BookOpen, texte: "Des explications adaptées à ta classe" },
   { icone: LineChart, texte: "Un espace de suivi pour les parents" },
 ];
 
-export default function PageAuth({
+const ATOUTS_BIBLIOTHEQUE = ATOUTS.map((a) =>
+  a.icone === BookOpen ? { ...a, texte: "Cours et annales classés par niveau" } : a,
+);
+
+export default async function PageAuth({
   titre,
   intro,
   pied,
   surtitre = "BEPC · BAC · Programmes ivoiriens",
-  atouts = ATOUTS,
+  atouts,
   children,
 }: {
   titre: string;
@@ -25,6 +32,7 @@ export default function PageAuth({
   atouts?: typeof ATOUTS;
   children: ReactNode;
 }) {
+  const points = atouts ?? ((await bibliothequeOuverte()) ? ATOUTS_BIBLIOTHEQUE : ATOUTS);
   return (
     <div className="auth-page">
       <header className="auth-header">
@@ -41,7 +49,7 @@ export default function PageAuth({
           <h1>{titre}</h1>
           <p className="auth-lead">{intro}</p>
           <ul className="auth-points">
-            {atouts.map(({ icone: Icone, texte }) => (
+            {points.map(({ icone: Icone, texte }) => (
               <li key={texte}>
                 <span aria-hidden="true"><Icone size={18} strokeWidth={2.2} /></span>
                 {texte}
@@ -55,6 +63,7 @@ export default function PageAuth({
           {pied ? <div className="auth-foot">{pied}</div> : null}
         </div>
       </main>
+      <nav className="legal-liens" aria-label="Pages légales"><LiensLegaux /></nav>
     </div>
   );
 }

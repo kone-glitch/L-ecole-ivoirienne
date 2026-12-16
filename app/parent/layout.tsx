@@ -3,6 +3,8 @@ import "./parent.css";
 
 const LIENS = [
   { href: "/parent", nom: "Mes enfants" },
+  { href: "/parent/messages", nom: "Messages" },
+  { href: "/parent/resultats", nom: "Carnet de notes" },
   { href: "/parent/offres", nom: "Offres" },
   { href: "/parent/historique", nom: "Historique" },
   { href: "/parent/parrainage", nom: "Inviter et gagner" },

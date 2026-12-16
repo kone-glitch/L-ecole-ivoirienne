@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getSiteConfig } from "@/lib/site-config";
+import { DEFAULT_HOME_COPY, getSiteConfig } from "@/lib/site-config";
+import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
+import { textesHonnetes } from "@/lib/promesses";
+import LiensLegaux from "./LiensLegaux";
 import MarqueEcole from "./MarqueEcole";
 import {
   avantagesOffre,
@@ -9,6 +12,7 @@ import {
   NOMS_PERIODES,
   type LimitesOffre,
 } from "@/lib/abonnements-affichage";
+import AvisDashboardSummary from "./AvisDashboardSummary";
 import "./home.css";
 import { lienWhatsApp, WHATSAPP_AFFICHE } from "@/lib/contact";
 
@@ -33,10 +37,13 @@ const TYPES_RESSOURCE: Record<string, string> = {
 };
 
 export default async function Home() {
-  const [{ copy, citations }, supabase] = await Promise.all([
+  const [{ copy: textes, citations }, supabase, bibliotheque] = await Promise.all([
     getSiteConfig(),
     createClient(),
+    bibliothequeOuverte(),
   ]);
+  const copy = textesHonnetes(textes, DEFAULT_HOME_COPY, bibliotheque);
+  const entreeEleve = bibliotheque ? "Accéder aux cours" : "Mon espace élève";
 
   const [
     { data: limites },
@@ -77,7 +84,7 @@ export default async function Home() {
             <span>L’École Ivoirienne</span>
           </Link>
           <nav className="home-nav" aria-label="Navigation principale">
-            <Link href="/eleve" className="home-nav-link home-nav-courses">Accéder aux cours</Link>
+            <Link href="/eleve" className="home-nav-link home-nav-courses">{entreeEleve}</Link>
             <Link href="/concours" className="home-nav-link">Prépa concours</Link>
             <Link href="#home-offers" className="home-nav-link">Découvrir les offres</Link>
             <Link href="/connexion" className="home-nav-login">Connexion</Link>
@@ -91,6 +98,8 @@ export default async function Home() {
             </div>
           </nav>
         </header>
+
+        <AvisDashboardSummary />
 
         <section className="home-hero" aria-labelledby="home-title">
           <div className="home-hero-copy">
@@ -108,7 +117,7 @@ export default async function Home() {
                 Préparer mon concours <span>Indisponible temporairement</span>
               </button>
               <Link href="/eleve" className="home-button home-button-secondary home-action-courses">
-                Accéder aux cours <span aria-hidden="true">↗</span>
+                {entreeEleve} <span aria-hidden="true">↗</span>
               </Link>
             </div>
             <p className="home-reassurance">{copy.reassurance}</p>
@@ -156,7 +165,7 @@ export default async function Home() {
               {
                 tier: "gratuit",
                 suffixe: "Sans frais",
-                description: "Découvrir le tuteur avec les limites de l’offre gratuite.",
+                description: "Essayer le tuteur avec les limites de l’offre gratuite.",
                 href: "/inscription-eleve",
                 action: "Commencer gratuitement",
               },
@@ -169,7 +178,7 @@ export default async function Home() {
               },
               {
                 tier: "premium",
-                suffixe: "Accès complet",
+                suffixe: "Plus d’échanges",
                 description: "Consulter les forfaits Premium et leurs avantages.",
                 href: "/offres/premium",
                 action: "Voir les forfaits Premium",
@@ -208,7 +217,7 @@ export default async function Home() {
                     <p className="home-plan-price-note">Aucun forfait actif pour le moment.</p>
                   )}
                   <ul className="home-plan-benefits">
-                    {avantagesOffre(limite).map((benefice) => (
+                    {avantagesOffre(limite, bibliotheque).map((benefice) => (
                       <li key={benefice}>{benefice}</li>
                     ))}
                   </ul>
@@ -317,6 +326,7 @@ export default async function Home() {
             <Link href="/inscription">Inscription parent</Link>
             <Link href="/inscription-eleve">Inscription élève</Link>
             <Link href="/concours">Prépa concours</Link>
+            <LiensLegaux />
             <a href={lienWhatsApp()} target="_blank" rel="noopener noreferrer">
               Plus d’infos sur WhatsApp · {WHATSAPP_AFFICHE}
             </a>

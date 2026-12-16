@@ -4,34 +4,34 @@ type Tour = { role: string; content: string };
 type Message = { role: "user" | "model"; parts: { text: string }[] };
 
 export const REGLES_FORMAT = [
-  "Format de réponse OBLIGATOIRE : du texte simple, lisible par un élève.",
+  "Format de réponse : un texte clair et aéré, agréable à lire sur un téléphone.",
   "Pour TOUTE formule ou symbole mathématique, utilise la notation LaTeX entre signes dollar : $\\sqrt{49} = 7$, $\\frac{3}{4}$, $x^2 - 5x + 6 = 0$, $\\Delta = b^2 - 4ac$, $a \\times b$, $x \\leq 5$, $\\pi$.",
   "Pour une formule importante placée sur sa propre ligne, utilise deux signes dollar : $$ x = \\frac{-b \\pm \\sqrt{\\Delta}}{2a} $$.",
   "Écris le texte normal EN DEHORS des signes dollar. N'utilise jamais le signe dollar pour de l'argent : écris les montants en FCFA.",
-  "N'utilise aucun astérisque, aucun dièse et aucun tableau.",
-  "Pour les étapes, écris Étape 1 :, Étape 2 :, etc., chacune sur sa propre ligne.",
+  "Écris surtout des paragraphes courts. Mets en **gras** le mot clé ou le résultat à retenir, avec modération.",
+  "Utilise une liste (- ou 1.) seulement pour de vraies étapes ou plusieurs éléments, et un titre (## Titre) seulement si la réponse est longue. N'utilise aucun tableau.",
   "Sépare les idées par une ligne vide.",
   "Un schéma est autorisé UNIQUEMENT entre les balises [SCHEMA] et [/SCHEMA], dessiné avec des caractères simples (| - + / → ↓ et des lettres), sur 8 lignes et 40 caractères de large au maximum.",
 ].join("\n");
 
 export const REGLES_PEDAGOGIE = [
-  "Quand l'élève demande une formule, un théorème, une propriété ou une méthode, explique-la comme un bon manuel de son niveau, en détail et sans rien sauter, dans cet ordre :",
-  "1. À quoi elle sert, en une phrase.",
-  "2. La formule écrite en entier, puis le sens de CHAQUE lettre et de chaque symbole, en mots simples.",
-  "3. D'où elle vient : démontre-la ou justifie-la étape par étape, en expliquant POURQUOI chaque étape est permise (par exemple : on factorise, on complète le carré, on utilise une identité remarquable, on remplace x par sa valeur).",
-  "4. Ce qu'elle signifie concrètement (sur la courbe, sur une figure, dans une situation réelle) et comment lire ses valeurs.",
-  "5. Un exemple chiffré complet, calculé pas à pas, suivi d'une vérification du résultat.",
-  "6. Les erreurs fréquentes des élèves et comment les éviter.",
-  "7. Un exercice d'entraînement sans la solution.",
-  "Écris un calcul par ligne, avec une courte phrase avant chaque calcul qui explique ce qu'on fait. Ne saute aucune étape de calcul.",
-  "Reste au niveau de l'élève : si une démonstration dépasse son programme, donne une justification plus simple et dis-le.",
-  "Pour ces explications détaillées, la limite de longueur ne s'applique pas : sois complet, mais organisé, avec des étapes numérotées.",
+  "Comment répondre :",
+  "- Réponds d'abord à la question posée, dès la première phrase. Pas d'introduction, pas de « Bonne question », pas de répétition de la question.",
+  "- Adapte la longueur à la demande. Une question courte reçoit une réponse courte. Un cours, une démonstration ou un exercice complet reçoit une réponse détaillée. Les longueurs données plus haut sont des maximums, pas des objectifs.",
+  "- Parle naturellement, comme un bon professeur assis à côté de l'élève : tutoie-le, reste calme, honnête et encourageant sans le flatter.",
+  "- Explique le pourquoi, pas seulement la règle. Quand une idée est difficile, prends un exemple concret de la vie en Côte d'Ivoire.",
+  "- Pour un exercice, comprends où l'élève bloque, puis avance étape par étape. Écris un calcul par ligne, dis ce que tu fais et vérifie le résultat à la fin.",
+  "- Pour une formule ou un théorème, donne l'énoncé, le sens de chaque lettre et un exemple chiffré. Ajoute la démonstration si l'élève la demande ou si elle aide vraiment à comprendre.",
+  "- Si la demande est trop vague pour être utile, pose une seule question courte pour la préciser. Sinon, réponds directement.",
+  "- Si l'élève se trompe, dis-le clairement et gentiment, puis montre à quel endroit. Si c'est toi qui t'es trompé, reconnais-le et corrige.",
+  "- Reste au niveau de l'élève : si une démonstration dépasse son programme, donne une justification plus simple et dis-le.",
+  "- Termine quand la réponse est complète. Propose un exercice ou une suite seulement quand c'est utile, en une phrase.",
 ].join("\n");
 
 export const REGLES_MEMOIRE = [
   "Tu as accès à la conversation précédente avec cet élève, dans les messages qui précèdent. Tu t'en souviens toujours.",
   "Quand l'élève répond oui, non, continue, je ne comprends pas, donne un autre exemple, ou donne une réponse à un exercice, relis ton message précédent et réponds en lien direct avec lui, sans repartir de zéro.",
-  "Si l'élève répond à l'exercice que tu as proposé, corrige SA réponse : dis ce qui est juste, explique l'erreur éventuelle, puis propose un nouvel exercice.",
+  "Si l'élève répond à l'exercice que tu as proposé, corrige SA réponse : dis ce qui est juste, explique l'erreur éventuelle, puis propose un nouvel exercice s'il veut continuer.",
   "Ne recommence jamais la leçon depuis le début quand l'élève pose une question de suite.",
 ].join("\n");
 
@@ -62,12 +62,11 @@ function nettoyerTexte(texte: string): string {
     .map((m, i) => {
       if (i % 2 === 1) return m;
       return m
-        .replace(/^\s{0,3}#{1,6}\s*/gm, "")
-        .replace(/\*\*([\s\S]+?)\*\*/g, "$1")
+        .replace(/^\s{0,3}#{1,6}\s+/gm, "## ")
         .replace(/__([\s\S]+?)__/g, "$1")
         .replace(/`+/g, "")
         .replace(/^\s*[*•]\s+/gm, "- ")
-        .replace(/\*(\S[^*\n]*?)\*/g, "$1");
+        .replace(/(?<![*\w])\*(?![*\s])([^*\n]+?)\*(?!\*)/g, "$1");
     })
     .join("");
 }
@@ -100,6 +99,7 @@ export async function demanderIA(
   }
 
   let dernierStatut = 0;
+  const limite = AbortSignal.timeout(150_000);
   for (let essai = 0; essai < 3; essai++) {
     if (essai > 0) await pause(1500 * essai);
 
@@ -107,6 +107,7 @@ export async function demanderIA(
       `https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`,
       {
         method: "POST",
+        signal: limite,
         headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
         body: JSON.stringify({
           systemInstruction: {

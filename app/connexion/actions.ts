@@ -18,7 +18,7 @@ function retourBibliothequeEleve(retour: string): string | null {
     ) return null;
 
     const [cle, id] = identifiants[0];
-    if (cle !== "ressource" || !/^[1-9]\d*$/.test(id) || url.hash !== `#ressource-${id}`) return null;
+    if (cle !== "ressource" || !/^[0-9a-f-]{36}$/i.test(id) || url.hash !== `#ressource-${id}`) return null;
     return `/eleve/bibliotheque?ressource=${id}#ressource-${id}`;
   } catch {
     return null;

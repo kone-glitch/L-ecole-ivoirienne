@@ -13,6 +13,8 @@ import {
   GraduationCap,
   LayoutDashboard,
   ListChecks,
+  Medal,
+  Mail,
   Menu,
   MessagesSquare,
   Palette,
@@ -20,7 +22,6 @@ import {
   PanelLeftOpen,
   Quote,
   RefreshCw,
-  School,
   Sparkles,
   Trophy,
   ScrollText,
@@ -62,10 +63,10 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
   {
     titre: "CONTENUS",
     liens: [
-      { href: "/admin/classes", nom: "Classes et matières", icone: School, principal: true },
       { href: "/admin/concours", nom: "Prépa Concours", icone: Trophy, principal: true },
       { href: "/admin/bibliotheque", nom: "Bibliothèque", icone: BookOpen, permission: "content:manage" },
-      { href: "/admin/quiz", nom: "Quiz", icone: ListChecks, permission: "content:manage" },
+      { href: "/admin/quiz", nom: "Quiz et examens", icone: ListChecks, permission: "content:manage" },
+      { href: "/admin/classements", nom: "Notes et classements", icone: Medal, permission: "users:read" },
       { href: "/admin/clair", nom: "Synchronisation Clair", icone: RefreshCw, principal: true },
       { href: "/admin/connaissances", nom: "Connaissances IA", icone: BrainCircuit, permission: "knowledge:manage" },
     ],
@@ -74,6 +75,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
     titre: "ÉLÈVES ET FAMILLES",
     liens: [
       { href: "/admin/utilisateurs", nom: "Utilisateurs", icone: UsersRound, permission: "users:read" },
+      { href: "/admin/messages", nom: "Messages", icone: Mail, permission: "users:manage" },
       { href: "/admin/familles", nom: "Familles", icone: GraduationCap, permission: "families:read" },
       { href: "/admin/conversations", nom: "Conversations", icone: MessagesSquare, permission: "conversations:read" },
       { href: "/admin/avis", nom: "Avis", icone: Star, permission: "reviews:manage" },

@@ -12,6 +12,7 @@ import {
   NOMS_OFFRES,
   NOMS_PERIODES,
 } from "@/lib/abonnements-affichage";
+import LiensLegaux from "../../LiensLegaux";
 import PaymentChooser from "./PaymentChooser";
 import { prixPourPayeur, soldeDuParrain } from "@/lib/parrainage";
 
@@ -134,8 +135,9 @@ export default async function Page({
       />
 
       <p className="mt-4 text-xs text-slate-700">
-        Le paiement se fait sur une page de paiement sécurisée. L’abonnement s’active dès que le paiement est confirmé.
+        Le paiement se fait sur une page de paiement sécurisée. L’abonnement s’active dès que le paiement est confirmé. Tu paies une seule fois, sans renouvellement automatique.
       </p>
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-700 underline"><LiensLegaux /></p>
       <Link href={retour} className="mt-4 inline-block min-h-12 py-3 text-sm font-semibold text-slate-800 underline underline-offset-2">← Annuler</Link>
     </main>
   );

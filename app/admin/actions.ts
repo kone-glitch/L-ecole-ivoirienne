@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { logAdminAction } from "@/lib/admin-audit";
+import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lireNumeroLecon } from "@/lib/lecons";
 
 const TAILLE_MAX = 20 * 1024 * 1024; // 20 Mo
 
@@ -18,6 +20,7 @@ export async function ajouterContenu(formData: FormData) {
 
   const titre = String(formData.get("title") ?? "").trim();
   const type = String(formData.get("type") ?? "");
+  const numero = lireNumeroLecon(formData.get("lecon_no"));
   const niveau = Number(formData.get("level_id"));
   const matiere = Number(formData.get("subject_id")) || null;
   const annee = Number(formData.get("exam_year")) || null;
@@ -27,7 +30,10 @@ export async function ajouterContenu(formData: FormData) {
   const fichier = formData.get("file"); const texte = String(formData.get("body") ?? "").trim();
 
   if (!titre) retour("Le titre est obligatoire.");
+  if (numero === undefined) retour("Le numéro de leçon doit être compris entre 1 et 200.");
+  if (numero && !["cours", "fiche", "exercice"].includes(type)) retour("Un numéro de leçon est réservé aux cours, fiches et exercices.");
   if (!niveau) retour("Choisissez un niveau ou une série.");
+  if (matiere && !(await matiereDeLaClasse(niveau, matiere))) retour("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (!["gratuit", "standard", "premium"].includes(accessTier)) retour("Niveau d’accès invalide.");
   const tuteurAutorise = acces.isPrincipal || hasAdminPermission(acces.permissions, "knowledge:manage");
   if (pourTuteur) {
@@ -55,6 +61,7 @@ export async function ajouterContenu(formData: FormData) {
 
   const { data: ressource, error } = await admin.from("resources").insert({
     title: titre,
+    lecon_no: numero,
     type,
     level_id: niveau,
     subject_id: matiere,

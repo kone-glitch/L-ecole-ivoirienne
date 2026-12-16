@@ -6,6 +6,7 @@ import { listerConcours } from "@/lib/concours";
 import { nomPrepa, slugValide } from "@/lib/concours/regles";
 import { createClient } from "@/lib/supabase/server";
 import PageAuth from "../PageAuth";
+import { CaseConditions } from "../LiensLegaux";
 import { inscrireCandidat } from "./actions";
 
 export const metadata: Metadata = { title: "Préparer mon concours | L’École Ivoirienne", robots: { index: false } };
@@ -61,6 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </label>
         )}
         <p className="text-sm text-slate-600">Ce compte ne t’inscrit pas officiellement au concours : cette démarche se fait auprès de l’organisateur.</p>
+        <CaseConditions />
         <button className="btn btn-primaire w-full">Créer mon espace candidat</button>
       </form>
     </PageAuth>

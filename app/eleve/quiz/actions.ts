@@ -17,6 +17,15 @@ export async function corrigerQuiz(formData: FormData) {
     if (UUID.test(id) && /^[0-5]$/.test(String(valeur))) reponses[id] = Number(valeur);
   }
 
+  // Un examen blanc passe par son chronomètre, jamais par ici.
+  const { data: simple } = await createAdminClient()
+    .from("quiz")
+    .select("id")
+    .eq("id", quiz)
+    .is("duree_minutes", null)
+    .maybeSingle();
+  if (!simple) redirect("/eleve/quiz?erreur=indisponible");
+
   // La base vérifie l'abonnement, la classe et la limite du jour, puis calcule la note.
   const { data, error } = await createAdminClient().rpc("quiz_corriger", {
     p_student: userId,

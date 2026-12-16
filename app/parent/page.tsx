@@ -72,7 +72,8 @@ export default async function Page({
   const { data: essais } = ids.length
     ? await supabase.from("quiz_attempts").select("id").in("student_id", ids).limit(1)
     : { data: [] };
-  const voirResultats = Boolean(essais?.length) || (await quizPublies());
+  const enLigne = await quizPublies();
+  const voirResultats = Boolean(essais?.length) || enLigne.quiz || enLigne.examens;
 
   // Ligne affichée seulement si l'accord du parent est exigé pour LEI Intelligence.
   const { data: reglageIA } = await createAdminClient()
@@ -176,7 +177,7 @@ export default async function Page({
                 </div>
                 {voirResultats ? (
                   <Link href={`/parent/resultats?enfant=${e.id}`} className="parent-child-link">
-                    Résultats aux quiz <ArrowRight size={16} aria-hidden="true" />
+                    Carnet de notes : notes, progrès, erreurs <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 ) : null}
                 <Link href="/parent/historique" className="parent-child-link">

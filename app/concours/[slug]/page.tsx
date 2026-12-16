@@ -88,7 +88,7 @@ export default async function Page({ params }: Params) {
   const c = await trouver((await params).slug);
   if (!c) notFound();
   const nom = nomPrepa(c);
-  const adresse = new URL(`/concours/${c.slug}`, process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app").href;
+  const adresse = new URL(`/concours/${c.slug}`, process.env.SITE_URL || "https://ecoleivoirienne.online").href;
   const details = ([["Diplômes requis", c.diplomes], ["Conditions d’admission", c.conditions], ["Épreuves", c.disponible ? null : c.epreuves], ["Documents nécessaires", c.documents]] as const).filter(([, t]) => t);
 
   return (

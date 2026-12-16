@@ -1,9 +1,29 @@
 import { requireAdminPermission } from "@/lib/admin-access";
 import { hasAdminPermission } from "@/lib/admin-permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
+import ChoixClasseMatiere from "../ChoixClasseMatiere";
 import { ajouterContenu, basculerPublication, supprimerContenu } from "../actions";
+import { couvertureBibliotheque } from "@/lib/couverture-bibliotheque";
+import { titreLecon } from "@/lib/lecons";
 
 const mo = (octets: number) => (octets / 1048576).toFixed(1);
+
+// La limite de réponse de l’API ne doit pas faire apparaître une matière comme vide.
+async function toutesLesPages<T>(charger: (debut: number, fin: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const lignes: T[] = [];
+  for (let debut = 0; ; debut += 1000) {
+    const { data, error } = await charger(debut, debut + 999);
+    if (error) return { data: null, error };
+    lignes.push(...(data ?? []));
+    if (!data || data.length < 1000) return { data: lignes, error: null };
+  }
+}
+
+type Lien = { level_id: number; subject_id: number };
+type Contenu = {
+  id: string; level_id: number; subject_id: number | null; title: string; type: string; exam_year: number | null; access_tier: string;
+  published: boolean; file_path: string | null; file_size: number | null; lecon_no: number | null;
+};
 
 export default async function Page({
   searchParams,
@@ -21,10 +41,12 @@ export default async function Page({
     .order("position")
     .order("name");
   const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
-  const { data: contenus } = await supabase
+  const { data: liens, error: erreurLiens } = await toutesLesPages<Lien>((debut, fin) => supabase.from("level_subjects")
+    .select("level_id, subject_id").order("level_id").order("subject_id").range(debut, fin));
+  const { data: contenus, error: erreurContenus } = await toutesLesPages<Contenu>((debut, fin) => supabase
     .from("resources")
-    .select("id, title, type, exam_year, access_tier, published, level_id, subject_id, file_path, file_size")
-    .order("created_at", { ascending: false });
+    .select("id, title, type, exam_year, access_tier, published, level_id, subject_id, file_path, file_size, lecon_no")
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).range(debut, fin));
 
   const totalFichiers = (contenus ?? []).reduce((somme, c) => somme + (c.file_size ?? 0), 0);
   const { data: tailleBase } = await supabase.rpc("admin_db_size");
@@ -33,15 +55,11 @@ export default async function Page({
   const nomMatiere = (id: number | null) => matieres?.find((m) => m.id === id)?.name ?? "";
 
   // Carte de couverture : contenus publiés par niveau et par matière
-  const publies = (contenus ?? []).filter((c) => c.published);
-  const compte = (niveau: number, matiere: number) =>
-    publies.filter((c) => c.level_id === niveau && c.subject_id === matiere).length;
+  const couverture = couvertureBibliotheque(liens ?? [], contenus ?? []);
   const matieresCarte = matieres ?? [];
-  const casesVides = (niveaux ?? []).reduce(
-    (total, n) => total + matieresCarte.filter((m) => compte(n.id, m.id) === 0).length,
-    0,
-  );
-  const casesTotal = (niveaux?.length ?? 0) * matieresCarte.length;
+  const casesApplicables = (niveaux ?? []).flatMap((n) => matieresCarte.filter((m) => couverture.applicable(n.id, m.id)).map((m) => couverture.compter(n.id, m.id)));
+  const casesTotal = casesApplicables.length;
+  const casesCouvertes = casesApplicables.filter((nb) => nb > 0).length;
 
   return (
     <main className="dashboard-motion flex flex-col gap-6">
@@ -88,10 +106,10 @@ export default async function Page({
             </p>
           </div>
           <span className="puce puce-gris">
-            {casesTotal - casesVides} / {casesTotal} cases couvertes
+            {erreurLiens || erreurContenus ? "Indisponible" : `${casesCouvertes} / ${casesTotal} cases couvertes`}
           </span>
         </div>
-        <div className="couv-wrap">
+        {erreurLiens || erreurContenus ? <p role="alert">La couverture n’a pas pu être chargée. Rechargez la page.</p> : <div className="couv-wrap">
           <table className="couv-table">
             <thead>
               <tr>
@@ -106,7 +124,8 @@ export default async function Page({
                 <tr key={n.id}>
                   <th scope="row">{n.name}</th>
                   {matieresCarte.map((m) => {
-                    const nb = compte(n.id, m.id);
+                    if (!couverture.applicable(n.id, m.id)) return <td key={m.id} title="Hors programme de la classe" aria-label="Hors programme de la classe">—</td>;
+                    const nb = couverture.compter(n.id, m.id);
                     return (
                       <td key={m.id} className={nb === 0 ? "is-vide" : nb < 3 ? "is-peu" : "is-ok"} title={`${n.name} · ${m.name} : ${nb} contenu${nb > 1 ? "s" : ""}`}>
                         {nb}
@@ -117,9 +136,9 @@ export default async function Page({
               ))}
             </tbody>
           </table>
-        </div>
+        </div>}
         <p className="couv-legende">
-          <span className="is-vide">0</span> rien · <span className="is-peu">1–2</span> à compléter · <span className="is-ok">3+</span> correct
+          — hors programme · <span className="is-vide">0</span> rien · <span className="is-peu">1–2</span> à compléter · <span className="is-ok">3+</span> correct
         </p>
       </section>
 
@@ -141,6 +160,11 @@ export default async function Page({
           </label>
 
           <label className="admin-field">
+            <span>Numéro de leçon <span className="admin-field-optional">Facultatif</span></span>
+            <input name="lecon_no" type="number" min={1} max={200} step={1} placeholder="Exemple : 1" className="w-full" />
+          </label>
+
+          <label className="admin-field">
             <span>Type de contenu</span>
             <select name="type" defaultValue="cours" className="w-full">
               <option value="cours">Cours</option>
@@ -153,25 +177,14 @@ export default async function Page({
             </select>
           </label>
 
-          <label className="admin-field">
-            <span>Niveau / série <span className="admin-required">Obligatoire</span></span>
-            <select name="level_id" required defaultValue="" className="w-full">
-              <option value="" disabled>Choisir un niveau</option>
-              {niveaux?.map((n) => (
-                <option key={n.id} value={n.id}>{n.name}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="admin-field">
-            <span>Matière <span className="admin-field-optional">Facultatif</span></span>
-            <select name="subject_id" defaultValue="" className="w-full">
-              <option value="">Choisir une matière</option>
-              {matieres?.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
-            </select>
-          </label>
+          <ChoixClasseMatiere
+            niveaux={niveaux ?? []}
+            matieres={matieres ?? []}
+            liens={liens ?? []}
+            vides={["Choisir une classe", "Sans matière"]}
+            etiquette="admin-field"
+            select="w-full"
+          />
 
           <label className="admin-field">
             <span>Année de l’examen</span>
@@ -258,7 +271,7 @@ export default async function Page({
           <span className="puce puce-gris">{contenus?.length ?? 0}</span>
         </header>
 
-        {contenus && contenus.length > 0 ? (
+        {erreurContenus ? <p role="alert">Les contenus n’ont pas pu être chargés. Rechargez la page.</p> : contenus && contenus.length > 0 ? (
           <ul className="flex flex-col gap-3">
             {contenus.map((c) => (
               <li
@@ -266,7 +279,7 @@ export default async function Page({
                 className="verre flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="font-display font-bold text-encre">{c.title}</p>
+                  <p className="font-display font-bold text-encre">{titreLecon(c.lecon_no, c.title)}</p>
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
                     {c.type} · {nomNiveau(c.level_id)}
                     {c.subject_id ? ` · ${nomMatiere(c.subject_id)}` : ""}

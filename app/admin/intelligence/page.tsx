@@ -6,6 +6,7 @@ import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
 import { activerAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
 import Embleme from "./Embleme";
+import MissionsOffres from "./MissionsOffres";
 import "./intelligence.css";
 
 export const dynamic = "force-dynamic";
@@ -318,6 +319,8 @@ export default async function Page({
           </button>
         </form>
       </div>
+
+      <MissionsOffres agents={liste} />
 
       <p className="tdb-section">Agents : {actifs} actif(s) sur {agents.data?.length ?? 0}</p>
       <p className="tdb-vide">

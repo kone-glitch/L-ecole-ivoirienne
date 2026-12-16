@@ -105,13 +105,13 @@ export default async function EspaceParrain({
     ]);
   const compteComplet = Boolean(parrain?.payout_operator && parrain?.payout_phone && parrain?.payout_name);
 
-  const site = process.env.SITE_URL || "https://l-ecole-ivoirienne.vercel.app";
+  const site = process.env.SITE_URL || "https://ecoleivoirienne.online";
   const lienEleve = `${site}/inscription-eleve?ref=${code}`;
   const lienParent = `${site}/inscription?ref=${code}`;
   const lienCandidat = `${site}/concours?ref=${code}`;
   const enReserve = (reserves ?? []).reduce((t, r) => t + r.credit_xof, 0);
   const reduction = Math.max(0, ...(reglages ?? []).map((r) => Number(r.invitee_discount_pct)));
-  const messageBase = "Je révise le BEPC et le BAC avec L’École Ivoirienne : un tuteur qui explique pas à pas, des cours et des annales.";
+  const messageBase = "Je révise le BEPC et le BAC avec L’École Ivoirienne : un tuteur qui explique pas à pas.";
   const mentionReduction = reduction > 0
     ? " Avec mon lien, tu peux bénéficier d’une réduction allant jusqu’à " + reduction + " % :"
     : " Inscris-toi avec mon lien :";

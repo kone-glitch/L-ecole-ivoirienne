@@ -8,6 +8,8 @@ import {
   NOMS_PERIODES,
   type LimitesOffre,
 } from "@/lib/abonnements-affichage";
+import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
+import LiensLegaux from "../../LiensLegaux";
 import "../offres.css";
 
 type Plan = {
@@ -47,7 +49,8 @@ export default async function Page({
 
   const plans = (forfaits ?? []) as Plan[];
   const limite = limites as LimitesOffre | null;
-  const avantages = avantagesOffre(limite);
+  const bibliotheque = await bibliothequeOuverte();
+  const avantages = avantagesOffre(limite, bibliotheque);
 
   let retour = "/parent/offres";
   let compteParent = false;
@@ -74,7 +77,7 @@ export default async function Page({
           <p className="offer-eyebrow">FORMULE {formule.toUpperCase()}</p>
           <h1>Tarifs {NOMS_OFFRES[formule]}</h1>
           <p>
-            Choisis une période. Le tarif et la durée ci-dessous proviennent des forfaits actifs configurés dans l’administration.
+            Choisis la durée qui te convient. Tu paies une seule fois : il n’y a pas de renouvellement automatique.
           </p>
         </header>
 
@@ -87,6 +90,7 @@ export default async function Page({
           ) : (
             <p>Les avantages de cette formule ne sont pas renseignés pour le moment.</p>
           )}
+          {bibliotheque ? null : <p>La bibliothèque de cours et d’annales est en préparation. Elle n’est pas encore disponible : ton achat donne accès au tuteur et à l’espace parent.</p>}
         </section>
 
         <section className="offer-periods" aria-labelledby="offer-periods-title">
@@ -95,7 +99,7 @@ export default async function Page({
               <p className="offer-eyebrow">PÉRIODES DISPONIBLES</p>
               <h2 id="offer-periods-title">Choisis le forfait qui te convient</h2>
             </div>
-            <p>Chaque période active est affichée avec son prix réel et sa durée enregistrés.</p>
+            <p>À la fin, ton compte revient à l’offre gratuite.</p>
           </div>
 
           {plans.length > 0 ? (
@@ -144,6 +148,7 @@ export default async function Page({
               <Link href="/inscription">Créer un compte parent</Link>
             </>
           )}
+          <LiensLegaux />
         </footer>
       </div>
     </main>

@@ -20,7 +20,7 @@ type Droit = {
 const ETATS = { actif: "Actif", a_venir: "Démarre ensuite", expire: "Expiré", annule: "Annulé" };
 const jour = (d: string) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export default async function EspaceSpecial({ espace, ok }: { espace: "eleve" | "candidat"; ok?: string }) {
+export default async function EspaceSpecial({ espace, ok, formule }: { espace: "eleve" | "candidat"; ok?: string; formule?: number }) {
   const base = espace === "eleve" ? "/eleve" : "/candidat";
   const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) redirect("/connexion");
@@ -34,6 +34,11 @@ export default async function EspaceSpecial({ espace, ok }: { espace: "eleve" | 
   ]);
   if (espace === "eleve" && moi?.role !== "student") redirect("/parent");
   const droits = (lus ?? []) as Droit[];
+  // Matières cochées à l'inscription : déjà cochées ici, tant que l'élève n'a rien acheté.
+  const { data: choix } = espace === "eleve" && !droits.length
+    ? await admin.from("inscription_choix").select("matieres").eq("student_id", user.id).maybeSingle()
+    : { data: null };
+  const { data: choisies } = choix ? await admin.from("subjects").select("id, name").in("id", choix.matieres) : { data: null };
   const prenom = (moi?.full_name ?? "").split(" ")[0];
 
   // Chaque espace ne propose que son parcours : classe de l'élève, ou concours du candidat.
@@ -92,6 +97,7 @@ export default async function EspaceSpecial({ espace, ok }: { espace: "eleve" | 
 
       <section className="grid gap-4">
         <h2>Composer mon abonnement spécial</h2>
+        {choisies?.length ? <p>Matières choisies à l’inscription : <strong>{choisies.map((m) => m.name).join(", ")}</strong>.</p> : null}
         {!config?.vente_ouverte ? (
           <p className="concours-aide">Les abonnements par matière ne sont pas encore ouverts.</p>
         ) : manqueGeneral ? (
@@ -102,7 +108,7 @@ export default async function EspaceSpecial({ espace, ok }: { espace: "eleve" | 
           <div key={c.cle} className="grid gap-3">
             <h3 className="font-bold">{c.titre}</h3>
             {c.catalogue.length === 0 ? <p className="concours-aide">Aucune matière n’est encore disponible pour ce parcours.</p>
-              : <Composer parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
+              : <Composer initiales={c.parcours === "scolaire" ? (choix?.matieres ?? []) : []} formule={formule} parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
           </div>
         ))}
       </section>

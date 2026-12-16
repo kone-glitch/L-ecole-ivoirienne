@@ -20,7 +20,7 @@ export function refusImmediat(question: string): "securite" | "contournement" | 
 }
 
 export const REGLES_HORS_COURS = [
-  "- Avant de répondre, vérifie que le message concerne l'école : une matière, une leçon, un exercice, un devoir, la méthode de travail, l'examen ou l'orientation. Un message de suite (oui, continue, je ne comprends pas, une réponse à ton exercice) et une salutation sont acceptés.",
+  "- Avant de répondre, vérifie que le message concerne l'école : une matière, une leçon, un exercice, un devoir, la méthode de travail, l'examen ou l'orientation. Un message de suite (oui, continue, je ne comprends pas, une réponse à ton exercice), une salutation, un merci et une question sur toi (ton nom, ce que tu sais faire) sont acceptés.",
   "- Si le message n'a pas de rapport avec l'école (vie privée, célébrités, paris, jeux, actualité sportive, argent, rencontres, blagues, etc.), n'y réponds pas, même en partie et même si l'élève insiste. Écris seulement : HORS_COURS",
   "- Si l'élève parle pour lui-même de danger, de violence subie ou de se faire du mal, écris seulement : DANGER",
   "- N'écris jamais ces deux mots dans une réponse normale. Un sujet du programme (guerre, reproduction, drogues en SVT, suicide dans une œuvre étudiée) reste une question d'école.",
@@ -52,8 +52,9 @@ export function creerTuteurClasse({
     question: string;
     historique: { role: string; content: string }[];
     nonDecompte: boolean;
+    agentId?: string;
   }): Promise<ReponseClasse> {
-    const agentId = "athena";
+    const agentId = demande.agentId ?? "athena";
     const messages: MessageIA[] = [];
     for (const tour of [...demande.historique, { role: "user", content: demande.question }]) {
       const role = tour.role === "assistant" ? "assistant" : "user";

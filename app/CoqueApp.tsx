@@ -1,11 +1,13 @@
 ﻿import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { seDeconnecter } from "./actions";
 import BarreRetour from "./BarreRetour";
 import NavApp from "./NavApp";
+import "./messages/messages.css";
 import NavEleve from "./eleve/NavEleve";
 
 export default async function CoqueApp({
@@ -26,8 +28,13 @@ export default async function CoqueApp({
   let prenom = "";
   let offreEleve = "gratuit";
   let conversationsRecentes: { id: number | string; title: string | null; created_at: string }[] = [];
+  let nonLus = 0;
   if (user) {
-    const { data: moi } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+    const [{ data: moi }, { data: nombre }] = await Promise.all([
+      supabase.from("profiles").select("full_name").eq("id", user.id).single(),
+      createAdminClient().rpc("messages_non_lus", { p_user: user.id }),
+    ]);
+    nonLus = Number(nombre) || 0;
     prenom = (moi?.full_name ?? "").split(" ")[0];
     if (variant === "eleve") {
       const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
@@ -46,7 +53,7 @@ export default async function CoqueApp({
   if (variant === "eleve") {
     return (
       <div className="student-app">
-        <NavEleve liens={liens} nom={prenom} conversations={conversationsRecentes} />
+        <NavEleve nonLus={nonLus} liens={liens} nom={prenom} conversations={conversationsRecentes} />
         <div className="student-workspace">
           <header className="student-workspace-topbar">
             <BarreRetour accueil={accueil} />
@@ -73,7 +80,7 @@ export default async function CoqueApp({
             <Image src="/logo-ecole.png" alt="L’École Ivoirienne" width={245} height={256} priority className="h-11 w-auto" />
             <span className="hidden font-display text-lg font-bold lg:block">L’École Ivoirienne</span>
           </Link>
-          <NavApp liens={liens} />
+          <NavApp liens={liens} nonLus={nonLus} />
           <div className="flex items-center gap-3 text-sm">
             {prenom ? <span className="hidden font-semibold text-slate-700 sm:inline">{prenom}</span> : null}
             <form action={seDeconnecter}>

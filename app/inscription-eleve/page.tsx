@@ -1,6 +1,10 @@
 ﻿import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import PageAuth from "../PageAuth";
+import { CaseConditions } from "../LiensLegaux";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { TarifClasse } from "@/lib/special-total";
+import ChoixParcours from "./ChoixParcours";
 import { inscrireEleve } from "./actions";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 
@@ -15,12 +19,25 @@ export default async function Page({
   const planId = lireIdForfait(plan);
   const queryPlan = planId ? `?plan=${planId}` : "";
   const supabase = await createClient();
-  const { data: niveaux } = await supabase
-    .from("levels")
-    .select("id, name")
-    .eq("is_open", true)
-    .order("position")
-    .order("name");
+  const admin = createAdminClient();
+  const jour = new Date().toISOString().slice(0, 10);
+  const [{ data: niveaux }, { data: matieres }, { data: liens }, { data: baremes }, { data: tarifs }, { data: config }] = await Promise.all([
+    supabase.from("levels").select("id, name").eq("is_open", true).order("position").order("name"),
+    supabase.from("subjects").select("id, name").order("name"),
+    admin.from("level_subjects").select("level_id, subject_id"),
+    admin.from("special_reductions").select("nom, pct, min_matieres, parcours, debut, fin").eq("active", true),
+    planId ? Promise.resolve({ data: [] }) : admin.rpc("special_tarifs_classe_apercu"),
+    admin.from("special_config").select("vente_ouverte").eq("singleton", true).maybeSingle(),
+  ]);
+  // Sans prix réglé dans l'administration, la liste est vide et aucun montant ne s'affiche.
+  const classes = (niveaux ?? []).map((n) => ({
+      ...n,
+      matieres: (liens ?? []).filter((l) => l.level_id === n.id).map((l) => l.subject_id as number),
+      tarifs: ((tarifs ?? []) as (TarifClasse & { level_id: number })[]).filter((t) => t.level_id === n.id),
+    }));
+  const reductions = (baremes ?? [])
+    .filter((r) => (!r.parcours || r.parcours === "scolaire") && (!r.debut || r.debut <= jour) && (!r.fin || r.fin >= jour))
+    .map((r) => ({ nom: r.nom, pct: Number(r.pct), min_matieres: r.min_matieres }));
 
   return (
     <PageAuth
@@ -49,15 +66,8 @@ export default async function Page({
           Nom complet
           <input name="full_name" required autoComplete="name" className={CHAMP} />
         </label>
-        <label className="block text-sm font-bold">
-          Ton niveau ou ta série
-          <select name="level_id" required defaultValue="" className={CHAMP}>
-            <option value="" disabled>Choisir</option>
-            {niveaux?.map((n) => (
-              <option key={n.id} value={n.id}>{n.name}</option>
-            ))}
-          </select>
-        </label>
+        <ChoixParcours classes={classes} matieres={matieres ?? []} reductions={reductions} general={Boolean(planId)}
+          venteOuverte={Boolean(config?.vente_ouverte)} />
         <label className="block text-sm font-bold">
           Numéro de téléphone
           <input name="phone" required autoComplete="tel" className={CHAMP} />
@@ -74,6 +84,7 @@ export default async function Page({
           <input name="accord" type="checkbox" required className="mt-1 h-4 w-4 shrink-0" />
           <span>J'ai 18 ans ou plus, ou j'ai l'accord de mes parents pour utiliser cette plateforme.</span>
         </label>
+        <CaseConditions />
         <button className="btn btn-primaire w-full">Créer mon compte</button>
       </form>
     </PageAuth>

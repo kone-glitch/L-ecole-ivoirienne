@@ -26,7 +26,7 @@ Dans Vercel, ajouter ces variables côté serveur pour les environnements concer
 - `SASPAY_MODE` : `sandbox` pour le test ou `production` pour l'encaissement réel.
 - `SASPAY_API_KEY` : clé SasPay autorisée pour `PAYIN`, du même environnement.
 - `SASPAY_WEBHOOK_SECRET` : secret de signature configuré dans le tableau de bord SasPay.
-- `SITE_URL` : origine HTTPS du site, par exemple `https://l-ecole-ivoirienne.vercel.app`.
+- `SITE_URL` : origine HTTPS du site, par exemple `https://ecoleivoirienne.online`.
 
 Ne pas mettre les clés dans le code, un commit ou le chat. La clé sandbox ne protège pas contre un débit si le code appelle l'hôte de production; l'application sélectionne l'hôte par `SASPAY_MODE` et impose la correspondance du préfixe de clé.
 

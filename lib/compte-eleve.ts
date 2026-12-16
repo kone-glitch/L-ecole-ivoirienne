@@ -1,6 +1,7 @@
 import "server-only";
 
 import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
+import { conditionsAcceptees, REFUS_CONDITIONS } from "@/lib/legal";
 import { parrainDeLInscription } from "@/lib/parrainage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliserTelephone } from "@/lib/telephone";
@@ -25,6 +26,7 @@ export function lireIdentite(formData: FormData) {
     return refus("Identifiant : 3 à 30 caractères (lettres minuscules, chiffres, point, tiret).");
   if (motDePasse.length < 8 || motDePasse.length > 72) return refus("Mot de passe : entre 8 et 72 caractères.");
   if (formData.get("accord") !== "on") return refus("Tu dois avoir 18 ans ou l'accord de tes parents pour t'inscrire.");
+  if (!conditionsAcceptees(formData)) return refus(REFUS_CONDITIONS);
   return { ok: true as const, nom, telephone, identifiant, motDePasse };
 }
 

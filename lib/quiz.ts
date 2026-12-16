@@ -1,6 +1,15 @@
 // Quiz : lecture du texte écrit par l'administrateur et bilan d'un résultat. Aucun accès à la base ici.
 
-export type QuestionQuiz = { question: string; choix: string[]; correct: number; explication: string; notion: string };
+export type QuestionQuiz = {
+  question: string;
+  choix: string[];
+  correct: number;
+  explication: string;
+  notion: string;
+  /** Examens : points de la question et exercice (titre, puis énoncé commun). */
+  points?: number;
+  exercice?: string;
+};
 
 export type LigneResultat = {
   question: string;
@@ -9,6 +18,8 @@ export type LigneResultat = {
   choisi: number | null;
   explication: string | null;
   notion: string | null;
+  points?: number;
+  exercice?: string | null;
 };
 
 export const QUESTIONS_MAX = 50;
@@ -16,12 +27,26 @@ export const QUESTIONS_MAX = 50;
 /**
  * Une question par bloc, séparée par une ligne vide :
  * la question, puis « * » devant la bonne réponse, « - » devant les mauvaises,
- * « > » devant l'explication et « # » devant la notion à revoir (facultatifs).
+ * « > » devant l'explication, « # » devant la notion à revoir et « + » devant les points (facultatifs).
+ * Un bloc qui commence par « = » ouvre un exercice : son énoncé vaut pour les questions qui suivent.
  */
 export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: string[] } {
   const blocs = texte.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   const erreurs: string[] = [];
-  const questions = blocs.map((bloc, i) => {
+  let exercice: string | undefined;
+  let vide = false;
+  const questions: QuestionQuiz[] = [];
+  for (const bloc of blocs) {
+    if (bloc.startsWith("=")) {
+      if (vide) erreurs.push(`« ${exercice!.split("\n")[0]} » n’a aucune question.`);
+      exercice = bloc.slice(1).trim();
+      vide = true;
+      if (!exercice) erreurs.push("Un exercice n’a pas de titre après « = ».");
+      if (exercice.length > 4000) erreurs.push("L’énoncé d’un exercice est trop long (4 000 caractères maximum).");
+      continue;
+    }
+    vide = false;
+    const i = questions.length;
     const q: QuestionQuiz = { question: "", choix: [], correct: -1, explication: "", notion: "" };
     const enonce: string[] = [];
     const explication: string[] = [];
@@ -37,6 +62,7 @@ export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: s
         q.choix.push(reste);
       } else if (ligne.startsWith(">")) explication.push(reste);
       else if (ligne.startsWith("#")) q.notion = reste;
+      else if (q.choix.length && /^\+\s*\d+([.,]\d+)?$/.test(ligne)) q.points = Number(reste.replace(",", "."));
       else if (explication.length) explication.push(ligne);
       else if (q.choix.length) q.choix[q.choix.length - 1] += ` ${ligne}`;
       else enonce.push(ligne);
@@ -53,8 +79,11 @@ export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: s
     if (new Set(q.choix.map((c) => c.toLowerCase())).size !== q.choix.length) erreur("deux réponses sont identiques.");
     if (q.explication.length > 1500) erreur("explication trop longue (1 500 caractères maximum).");
     if (q.notion.length > 120) erreur("notion trop longue (120 caractères maximum).");
-    return q;
-  });
+    if (q.points !== undefined && (q.points < 0.25 || q.points > 20)) erreur("les points vont de 0,25 à 20.");
+    if (exercice) q.exercice = exercice;
+    questions.push(q);
+  }
+  if (vide) erreurs.push(`« ${exercice!.split("\n")[0]} » n’a aucune question.`);
   if (questions.length === 0) erreurs.push("Écris au moins une question.");
   if (questions.length > QUESTIONS_MAX) erreurs.push(`${QUESTIONS_MAX} questions maximum par quiz.`);
   return { questions, erreurs };
@@ -62,15 +91,19 @@ export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: s
 
 /** Retour au texte modifiable. */
 export function ecrireQuiz(questions: QuestionQuiz[]): string {
+  let exercice: string | undefined;
   return questions
-    .map((q) =>
-      [
+    .map((q) => {
+      const entete = q.exercice && q.exercice !== exercice ? `= ${q.exercice}\n\n` : "";
+      exercice = q.exercice;
+      return entete + [
         q.question,
         ...q.choix.map((c, i) => `${i === q.correct ? "*" : "-"} ${c}`),
         ...(q.explication ? q.explication.split("\n").map((l) => `> ${l}`) : []),
         ...(q.notion ? [`# ${q.notion}`] : []),
-      ].join("\n"),
-    )
+        ...(q.points === undefined ? [] : [`+ ${String(q.points).replace(".", ",")}`]),
+      ].join("\n");
+    })
     .join("\n\n");
 }
 
@@ -91,10 +124,29 @@ export function notionsARevoir(detail: LigneResultat[]): string[] {
   return [...erreurs].sort((a, b) => b[1] - a[1]).map(([notion]) => notion);
 }
 
+const NUMERO = "(?:\\d+(?!\\d|\\s*(?:h\\d*|heures?|mn|min|minutes?|jours?|semaines?|fois|questions?|exercices?|points?|pages?)\\b)|(?:[ivx]+|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\\b(?!\\s*(?:heures?|minutes?|jours?|semaines?|fois)\\b))";
+const RANG = "(?:\\d+\\s*(?:ere|er|re|eme|e)|premiere?s?|seconde?s?|derniere?s?|(?:deux|trois|quatr|cinqu|six|sept|huit|neuv|dix)ieme)";
+const LECON_CITEE = [
+  // « leçon 1 à 3 », « leçons n° 2 et 4 », « chap. 3 », « leçons de 1 à 5 »
+  new RegExp(`\\b(?:lecon|chapitre|chap)(?:s|\\(s\\))?\\b\\.?[\\s:#(_-]*(?:n\\s*[°ºo]s?\\.?\\s*|numeros?\\s+)?(?:de\\s+)?(?:la\\s+|le\\s+)?${NUMERO}`),
+  /\b(?:lecon|chapitre)_?\d/,
+  // « première leçon », « 2e chapitre »
+  new RegExp(`\\b${RANG}\\s+(?:lecon|chapitre)s?\\b`),
+  // « Leçon : Thalès », « la leçon sur Thalès », mais pas « apprenez vos leçons : l’examen approche »
+  /(?<!\b(?:mes|tes|ses|nos|vos|leurs)\s)\b(?:lecon|chapitre)s?\s*[:«]/,
+  /\b(?:lecon|chapitre)\s+sur\b/,
+];
+
+/** Vrai si un titre ou un communiqué d'examen dit quelles leçons réviser : l'élève ne doit pas le savoir. */
+export function citeLecon(texte: string): boolean {
+  const simple = texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return LECON_CITEE.some((motif) => motif.test(simple));
+}
+
 export function appreciation(score: number, total: number): string {
   const part = total ? score / total : 0;
   if (part === 1) return "Parfait, tout est juste !";
   if (part >= 0.7) return "Très bien ! Encore un petit effort sur les points ratés.";
-  if (part >= 0.5) return "C’est la moyenne. Revois les points ci-dessous, puis recommence.";
-  return "Ne te décourage pas : lis les corrections, revois la leçon et recommence.";
+  if (part >= 0.5) return "Tu as la moyenne. Revois les points ci-dessous pour aller plus loin.";
+  return "Ne te décourage pas : lis les corrections, puis revois la leçon.";
 }

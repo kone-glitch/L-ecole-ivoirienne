@@ -1,6 +1,7 @@
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
+import ChoixClasseMatiere from "../ChoixClasseMatiere";
 import { ajouterFiche, basculerFiche, supprimerFiche } from "./actions";
 
 const GENRES: Record<string, string> = {
@@ -30,6 +31,7 @@ export default async function Page({
 
   const { data: niveaux } = await supabase.from("levels").select("id, name").order("id");
   const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
+  const { data: liens } = await supabase.from("level_subjects").select("level_id, subject_id");
   const { data: fiches } = await supabase
     .from("ai_knowledge")
     .select("id, title, kind, chapter, level_id, concours_id, subject_id, access_tier, active")
@@ -66,18 +68,14 @@ export default async function Page({
       <section className="mb-10">
         <h2 className="mb-3 text-lg font-semibold">Ajouter une fiche</h2>
         <form action={ajouterFiche} className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-2">
-          <select name="level_id" required defaultValue="" className="rounded border p-3">
-            <option value="" disabled>Niveau / série</option>
-            {niveaux?.map((n) => (
-              <option key={n.id} value={n.id}>{n.name}</option>
-            ))}
-          </select>
-          <select name="subject_id" defaultValue="" className="rounded border p-3">
-            <option value="">Matière (facultatif)</option>
-            {matieres?.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
+          <ChoixClasseMatiere
+            niveaux={niveaux ?? []}
+            matieres={matieres ?? []}
+            liens={liens ?? []}
+            vides={["Choisir une classe", "Sans matière"]}
+            etiquette="grid gap-1 text-sm font-semibold"
+            select="rounded border p-3 font-normal"
+          />
           <select name="kind" defaultValue="cours" className="rounded border p-3">
             {Object.entries(GENRES).map(([valeur, nom]) => (
               <option key={valeur} value={valeur}>{nom}</option>

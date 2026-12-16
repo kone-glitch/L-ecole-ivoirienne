@@ -28,10 +28,17 @@ export default function AvisWidget() {
     return () => window.removeEventListener("keydown", fermerAvecEchap);
   }, [ouvert]);
 
+  // Les étoiles affichées dans les pages ouvrent cette fenêtre avec leur note.
+  useEffect(() => {
+    const ouvrirAvecNote = (e: Event) => ouvrir(Number((e as CustomEvent).detail) || 0);
+    window.addEventListener("avis:ouvrir", ouvrirAvecNote);
+    return () => window.removeEventListener("avis:ouvrir", ouvrirAvecNote);
+  }, []);
+
   if (pathname?.startsWith("/admin") || pathname === "/design") return null;
 
-  function ouvrir() {
-    setNote(0);
+  function ouvrir(etoiles = 0) {
+    setNote(etoiles);
     setNom("");
     setEmail("");
     setMessage("");
@@ -43,8 +50,8 @@ export default function AvisWidget() {
 
   async function envoyer(evenement: FormEvent<HTMLFormElement>) {
     evenement.preventDefault();
-    if (note < 1 || note > 5) {
-      setErreur("Choisis une note de 1 à 5 étoiles.");
+    if (!note && !message.trim()) {
+      setErreur("Donne une note ou écris un commentaire.");
       return;
     }
 
@@ -56,7 +63,7 @@ export default function AvisWidget() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          rating: note,
+          rating: note || null,
           display_name: nom,
           email,
           message,
@@ -85,7 +92,7 @@ export default function AvisWidget() {
       <button
         type="button"
         className="avis-floating-button"
-        onClick={ouvrir}
+        onClick={() => ouvrir()}
       >
         <MessageSquareText size={18} aria-hidden="true" />
         <span>Donner un avis</span>
@@ -140,7 +147,7 @@ export default function AvisWidget() {
             ) : (
               <form className="avis-form" onSubmit={envoyer}>
                 <fieldset className="avis-rating">
-                  <legend>Ta note</legend>
+                  <legend>Ta note <small>Facultatif</small></legend>
                   <div className="avis-stars">
                     {[1, 2, 3, 4, 5].map((valeur) => (
                       <button
@@ -150,7 +157,7 @@ export default function AvisWidget() {
                           "avis-star-button" +
                           (valeur <= note ? " is-selected" : "")
                         }
-                        onClick={() => setNote(valeur)}
+                        onClick={() => setNote(valeur === note ? 0 : valeur)}
                         aria-label={"Donner " + valeur + " étoile" + (valeur > 1 ? "s" : "")}
                         aria-pressed={note === valeur}
                       >
@@ -161,17 +168,15 @@ export default function AvisWidget() {
                 </fieldset>
 
                 <label className="avis-field">
-                  <span>Ton commentaire</span>
+                  <span>Ton commentaire <small>Facultatif</small></span>
                   <textarea
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    minLength={10}
                     maxLength={2000}
                     rows={5}
-                    required
                     placeholder="Dis-nous ce qui t’a plu ou ce que nous pouvons améliorer."
                   />
-                  <small>10 à 2 000 caractères.</small>
+                  <small>2 000 caractères au maximum.</small>
                 </label>
 
                 <div className="avis-optional-fields">
@@ -211,7 +216,7 @@ export default function AvisWidget() {
                 {erreur && <p className="avis-error" role="alert">{erreur}</p>}
 
                 <footer className="avis-form-footer">
-                  <p>Ton avis reste privé et sera lu par l’équipe.</p>
+                  <p>Ton commentaire reste privé. Ta note compte dans la moyenne affichée sur le site.</p>
                   <button
                     type="submit"
                     className="avis-submit-button"

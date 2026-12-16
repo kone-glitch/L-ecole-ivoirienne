@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import BibliothequeEleve from "../BibliothequeEleve";
+import OngletsBibliotheque from "../OngletsBibliotheque";
+import QuizEtSujets from "./QuizEtSujets";
+import { matieresDeClasse } from "@/lib/matieres-classe";
 import { ArrowLeft, Search } from "lucide-react";
 
 const TYPES: [string, string][] = [
@@ -17,10 +20,10 @@ const TYPES: [string, string][] = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ ressource?: string; niveau?: string; matiere?: string; type?: string; q?: string }>;
+  searchParams: Promise<{ ressource?: string; matiere?: string; type?: string; q?: string; vue?: string }>;
 }) {
-  const { ressource, niveau: niveauParam, matiere: matiereParam, type: typeParam, q: qParam } = await searchParams;
-  const ressourceSelectionnee = ressource && /^[1-9]\d*$/.test(ressource) ? ressource : undefined;
+  const { ressource, matiere: matiereParam, type: typeParam, q: qParam, vue } = await searchParams;
+  const ressourceSelectionnee = ressource && /^[0-9a-f-]{36}$/i.test(ressource) ? ressource : undefined;
   const cheminBibliotheque = ressourceSelectionnee
     ? `/eleve/bibliotheque?ressource=${ressourceSelectionnee}#ressource-${ressourceSelectionnee}`
     : "/eleve/bibliotheque";
@@ -36,6 +39,20 @@ export default async function Page({
     .eq("id", user.id)
     .single();
   if (moi?.role !== "student") redirect("/parent");
+  if (!moi.level_id) redirect("/candidat");
+
+  // Suit les droits des quiz : un élève inscrit à une seule matière y retrouve aussi les siens.
+  if (vue === "quiz")
+    return (
+      <main className="student-library-page">
+        <header className="student-library-page-heading">
+          <h1>Bibliothèque</h1>
+          <p>Réfléchis d’abord, puis revois la correction et demande une explication.</p>
+        </header>
+        <OngletsBibliotheque actif="quiz" />
+        <QuizEtSujets />
+      </main>
+    );
 
   // L'offre Gratuit n'ouvre pas la bibliothèque. La base applique la même règle.
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
@@ -48,6 +65,7 @@ export default async function Page({
           </Link>
           <h1>Bibliothèque</h1>
         </header>
+        <OngletsBibliotheque actif="cours" />
         <div className="student-empty-state" role="status">
           <p>
             <strong>Réservé aux offres Standard et Premium.</strong>
@@ -61,21 +79,19 @@ export default async function Page({
     );
   }
 
-  // Filtres : sa classe par défaut, « tout » pour voir toutes les classes
-  const niveauFiltre =
-    niveauParam === "tout" ? null : /^[1-9]\d*$/.test(niveauParam ?? "") ? Number(niveauParam) : ressourceSelectionnee ? null : moi.level_id ?? null;
   const matiereFiltre = /^[1-9]\d*$/.test(matiereParam ?? "") ? Number(matiereParam) : null;
   const typeFiltre = TYPES.some(([v]) => v === typeParam) ? typeParam! : null;
   const recherche = (qParam ?? "").trim().slice(0, 80);
-  const filtreActif = Boolean(matiereFiltre || typeFiltre || recherche || niveauParam);
+  const filtreActif = Boolean(matiereFiltre || typeFiltre || recherche);
 
   let requete = supabase
     .from("resources")
-    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id")
+    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id, lecon_no, subjects(name)")
     .eq("published", true)
+    // Sa classe seulement. La base applique la même règle.
+    .eq("level_id", moi.level_id)
     .order("created_at", { ascending: false })
     .limit(300);
-  if (niveauFiltre) requete = requete.eq("level_id", niveauFiltre);
   if (matiereFiltre) requete = requete.eq("subject_id", matiereFiltre);
   if (typeFiltre) requete = requete.eq("type", typeFiltre);
   if (recherche) {
@@ -85,11 +101,11 @@ export default async function Page({
 
   const [
     { data: niveaux, error: erreurNiveaux },
-    { data: matieres },
+    matieres,
     { data: contenus, error: erreurContenus },
   ] = await Promise.all([
-    supabase.from("levels").select("id, name").order("name"),
-    supabase.from("subjects").select("id, name").order("name"),
+    supabase.from("levels").select("id, name").eq("id", moi.level_id),
+    matieresDeClasse(moi.level_id),
     requete,
   ]);
 
@@ -102,7 +118,10 @@ export default async function Page({
 
   const classes = (niveaux ?? []).map((niveau) => ({
     ...niveau,
-    ressources: (contenus ?? []).filter((contenu) => contenu.level_id === niveau.id),
+    ressources: (contenus ?? []).filter((contenu) => contenu.level_id === niveau.id).map(({ subjects, ...contenu }) => ({
+      ...contenu,
+      matiere: ([subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres",
+    })),
   }));
 
   return (
@@ -112,8 +131,9 @@ export default async function Page({
           <ArrowLeft size={16} aria-hidden="true" /> Retour à mon espace
         </Link>
         <h1>Bibliothèque</h1>
-        <p>Cours, fiches, annales et corrigés de L’École Ivoirienne.</p>
+        <p>Cours, fiches, annales et corrigés de ta classe{niveaux?.[0] ? ` : ${niveaux[0].name}` : ""}.</p>
       </header>
+      <OngletsBibliotheque actif="cours" />
       <form className="student-library-filters" role="search" action="/eleve/bibliotheque">
         <label className="student-library-search">
           <Search size={17} aria-hidden="true" />
@@ -121,19 +141,10 @@ export default async function Page({
           <input name="q" type="search" defaultValue={recherche} placeholder="Rechercher : théorème de Thalès, accord du participe…" />
         </label>
         <label>
-          <span className="sr-only">Classe</span>
-          <select name="niveau" defaultValue={niveauFiltre ? String(niveauFiltre) : "tout"}>
-            <option value="tout">Toutes les classes</option>
-            {(niveaux ?? []).map((n) => (
-              <option key={n.id} value={n.id}>{n.name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
           <span className="sr-only">Matière</span>
           <select name="matiere" defaultValue={matiereFiltre ? String(matiereFiltre) : ""}>
             <option value="">Toutes les matières</option>
-            {(matieres ?? []).map((m) => (
+            {matieres.map((m) => (
               <option key={m.id} value={m.id}>{m.name}</option>
             ))}
           </select>
@@ -149,15 +160,18 @@ export default async function Page({
         </label>
         <button type="submit" className="student-library-filter-btn">Filtrer</button>
         {filtreActif && (
-          <Link href="/eleve/bibliotheque?niveau=tout" className="student-inline-link">Tout afficher</Link>
+          <Link href="/eleve/bibliotheque" className="student-inline-link">Tout afficher</Link>
         )}
       </form>
+      {ressourceSelectionnee && contenus && !contenus.some((c) => c.id === ressourceSelectionnee) ? (
+        <p className="student-library-empty" role="status">Ce document n’est pas disponible dans ta classe.</p>
+      ) : null}
       {erreurContenus || erreurNiveaux ? (
         <p className="student-empty-state" role="alert">
           La bibliothèque n’a pas pu être chargée. Recharge la page ; si le problème continue, contacte l’administration.
         </p>
       ) : (
-        <BibliothequeEleve classes={classes} ressourceId={ressourceSelectionnee} filtre={filtreActif || Boolean(niveauFiltre)} />
+        <BibliothequeEleve classes={classes} ressourceId={ressourceSelectionnee} filtre={filtreActif} />
       )}
     </main>
   );

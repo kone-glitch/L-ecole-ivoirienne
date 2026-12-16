@@ -30,14 +30,24 @@ export function messagesEstimesPourEchanges(echanges: number): number {
 /** Ce que l’offre Gratuit ne comprend pas. */
 export const SANS_BIBLIOTHEQUE = "Sans la bibliothèque, les quiz et les examens";
 
-export function avantagesOffre(limites?: LimitesOffre | null): string[] {
+/** Documents et réponses inclus, sans annoncer des cours quand la bibliothèque est vide. */
+export function accesDocuments(telechargement: boolean, bibliotheque: boolean): string {
+  if (telechargement) {
+    return bibliotheque
+      ? "Documents publiés pour ta classe et réponses du tuteur à télécharger"
+      : "Réponses du tuteur à télécharger";
+  }
+  return bibliotheque ? "Documents publiés pour ta classe à lire en ligne" : "Réponses du tuteur à lire en ligne";
+}
+
+export function avantagesOffre(limites: LimitesOffre | null | undefined, bibliotheque: boolean): string[] {
   if (!limites) return [];
 
   return [
     `${limites.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(limites.ai_questions_per_day)} messages question + réponse)`,
     // N'afficher que des avantages réellement disponibles : les quiz ne sont pas encore
     // proposés et l'espace parent est le même pour toutes les offres.
-    limites.tier === "gratuit" ? SANS_BIBLIOTHEQUE : limites.can_download ? "Cours et réponses à télécharger" : "Lecture en ligne",
+    limites.tier === "gratuit" ? SANS_BIBLIOTHEQUE : accesDocuments(limites.can_download, bibliotheque),
     "Espace parent pour suivre l’élève",
     `Jusqu’à ${limites.max_children} enfant${limites.max_children === 1 ? "" : "s"} pour un compte parent`,
     ...(limites.detailed_ai ? ["Explications détaillées du tuteur IA"] : []),

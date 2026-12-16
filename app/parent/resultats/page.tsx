@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import SuiviCours from "../../SuiviCours";
 import SuiviQuiz from "../../SuiviQuiz";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ enfant?: string }> }) {
@@ -25,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     <main className="mx-auto max-w-3xl">
       <header className="parent-page-heading">
         <div>
-          <h1 className="text-2xl font-bold">Résultats aux quiz</h1>
+          <h1 className="text-2xl font-bold">Cours et carnet de notes</h1>
           {choisi ? <p className="mt-1 text-slate-700">{choisi.full_name}</p> : null}
         </div>
         <Link href="/parent" className="parent-button parent-button-secondary">← Retour à l’espace parent</Link>
@@ -39,7 +40,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           ))}
         </nav>
       ) : null}
-      {choisi ? <SuiviQuiz eleveId={choisi.id} pour="parent" /> : <p className="text-slate-600">Aucun enfant ajouté.</p>}
+      {choisi ? (
+        <div className="grid gap-6">
+          <SuiviCours eleveId={choisi.id} pour="parent" />
+          <section className="min-w-0">
+            <h2 className="mb-3 text-xl font-bold">Notes</h2>
+            <SuiviQuiz eleveId={choisi.id} pour="parent" />
+          </section>
+        </div>
+      ) : (
+        <p className="text-slate-600">Aucun enfant ajouté.</p>
+      )}
     </main>
   );
 }

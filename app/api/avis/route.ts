@@ -37,17 +37,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const rating = Number(donnees.rating);
+  // Note et commentaire sont chacun facultatifs, mais pas les deux à la fois.
+  const rating = donnees.rating == null ? null : Number(donnees.rating);
   const message = typeof donnees.message === "string" ? donnees.message.trim() : "";
   const displayName =
     typeof donnees.display_name === "string" ? donnees.display_name.trim() : "";
   const email = typeof donnees.email === "string" ? donnees.email.trim().toLowerCase() : "";
 
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+  if (rating !== null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
     return NextResponse.json({ error: "Choisis une note de 1 à 5 étoiles." }, { status: 400 });
   }
-  if (message.length < 10 || message.length > 2000) {
-    return NextResponse.json({ error: "Le commentaire doit contenir de 10 à 2 000 caractères." }, { status: 400 });
+  if (rating === null && !message) {
+    return NextResponse.json({ error: "Donne une note ou écris un commentaire." }, { status: 400 });
+  }
+  if (message.length === 1 || message.length > 2000) {
+    return NextResponse.json({ error: "Le commentaire doit contenir de 2 à 2 000 caractères." }, { status: 400 });
   }
   if (displayName.length > 80) {
     return NextResponse.json({ error: "Le nom ne peut pas dépasser 80 caractères." }, { status: 400 });
@@ -59,7 +63,7 @@ export async function POST(request: Request) {
   // Comptage et enregistrement dans une seule opération en base : une rafale ne dépasse pas la limite.
   const { data: statut, error } = await createAdminClient().rpc("enregistrer_avis", {
     p_rating: rating,
-    p_message: message,
+    p_message: message || null,
     p_display_name: displayName || null,
     p_email: email || null,
     p_sender_hash: empreinteExpediteur(request),

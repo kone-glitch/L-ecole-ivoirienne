@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 
-export default function NavApp({ liens }: { liens: { href: string; nom: string }[] }) {
+export default function NavApp({ liens, nonLus = 0 }: { liens: { href: string; nom: string }[]; nonLus?: number }) {
   const chemin = usePathname();
   const [ouvert, setOuvert] = useState(false);
   const racines = ["/eleve", "/parent"];
@@ -50,6 +50,7 @@ export default function NavApp({ liens }: { liens: { href: string; nom: string }
             onClick={() => setOuvert(false)}
           >
             {l.nom}
+            {nonLus && l.href.endsWith("/messages") ? <span className="messages-compte">{nonLus}<span className="sr-only"> non lus</span></span> : null}
           </Link>
         ))}
       </nav>

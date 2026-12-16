@@ -1,5 +1,6 @@
 import "server-only";
 
+import { matieresSpeciales } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { creerOpenRouter } from "./openrouter";
 import { consigneAgent } from "./regles";
@@ -129,10 +130,21 @@ export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>
   return creerTuteur({ executer: executerAgent, programmeDe, noterRefus, bloquer })(demande);
 }
 
-// Tuteur ouvert à toutes les classes, utilisé quand l'administrateur active ATHENA.
-export async function tuteurClasseActif(): Promise<boolean> {
-  const { data } = await createAdminClient().from("ai_agents").select("enabled").eq("id", "athena").maybeSingle();
-  return data?.enabled === true;
+export type Mission = { agentId: string | null; mission: string | null };
+
+/**
+ * Agent et mission de l'élève, selon son abonnement : l'élève ne choisit jamais.
+ * Un agent éteint est remplacé par ATHENA. agentId null : aucun agent allumé, l'ancien tuteur répond.
+ */
+export async function missionDe(utilisateurId: string, offre: "gratuit" | "standard" | "premium"): Promise<Mission> {
+  const admin = createAdminClient();
+  const special = offre === "gratuit" && (await matieresSpeciales(utilisateurId)).length > 0;
+  const [{ data: reglage }, { data: actifs }] = await Promise.all([
+    admin.from("ai_missions_offres").select("agent_id, mission").eq("offre", special ? "special" : offre).maybeSingle(),
+    admin.from("ai_agents").select("id").eq("enabled", true).eq("for_students", true),
+  ]);
+  const allume = (id?: string) => (id && actifs?.some((a) => a.id === id) ? id : null);
+  return { agentId: allume(reglage?.agent_id) ?? allume("athena"), mission: reglage?.mission ?? null };
 }
 
 export function repondreClasse(demande: Parameters<ReturnType<typeof creerTuteurClasse>>[0]) {
