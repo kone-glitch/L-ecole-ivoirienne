@@ -4,7 +4,7 @@ import { useFormStatus } from "react-dom";
 import { LoaderCircle, Send } from "lucide-react";
 import AvatarTuteur from "./AvatarTuteur";
 
-export default function BoutonEnvoyer({ nom, avatar }: { nom: string; avatar: string | null }) {
+export default function BoutonEnvoyer({ nom, avatar, desactive = false }: { nom: string; avatar: string | null; desactive?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <div className="student-compose-submit-wrap">
@@ -16,10 +16,11 @@ export default function BoutonEnvoyer({ nom, avatar }: { nom: string; avatar: st
       ) : null}
       <button
         type="submit"
-        disabled={pending}
-        className="student-button student-button-primary student-compose-submit shrink-0 disabled:cursor-wait disabled:opacity-70"
+        disabled={pending || desactive}
+        aria-busy={pending}
+        className="student-button student-button-primary student-compose-submit shrink-0 disabled:cursor-not-allowed aria-busy:cursor-wait disabled:opacity-70"
       >
-        {pending ? <LoaderCircle size={17} aria-hidden="true" className="animate-spin" /> : <Send size={17} aria-hidden="true" />}
+        {pending ? <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Send size={17} aria-hidden="true" />}
         <span aria-live="polite">{pending ? "Préparation…" : "Envoyer"}</span>
       </button>
     </div>
