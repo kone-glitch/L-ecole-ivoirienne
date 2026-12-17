@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, GraduationCap, PencilLine, SpellCheck } from "lucide-react";
+import Image from "next/image";
 
 /** Accueil d'une nouvelle conversation. Un choix prépare le début du message ; l'élève le complète et l'envoie. */
 export default function Accueil({ piece, nom, classe, examen }: { piece: string | null; nom: string; classe: string | null; examen: string | null }) {
@@ -24,21 +25,31 @@ export default function Accueil({ piece, nom, classe, examen }: { piece: string 
   if (piece)
     return (
       <section className="student-tutor-welcome" aria-labelledby="accueil-tuteur">
-        <h2 id="accueil-tuteur">On regarde « {piece} » ensemble.</h2>
-        <p>
-          Envoie la demande préparée, ou écris ce que tu n’as pas compris. Je t’explique partie par partie : écris « continue »
-          pour avancer.
-        </p>
+        <div className="student-tutor-welcome-heading">
+          <Image src="/logo-ecole.png" alt="Avatar du tuteur de L’École Ivoirienne" width={245} height={256} sizes="3rem" className="student-tutor-welcome-avatar" />
+          <div>
+            <h2 id="accueil-tuteur">On regarde « {piece} » ensemble.</h2>
+            <p>
+              Envoie la demande préparée, ou écris ce que tu n’as pas compris. Je t’explique partie par partie : écris « continue »
+              pour avancer.
+            </p>
+          </div>
+        </div>
       </section>
     );
 
   return (
     <section className="student-tutor-welcome" aria-labelledby="accueil-tuteur">
-      <h2 id="accueil-tuteur">Bonjour, je suis {nom}.</h2>
-      <p>
-        Je t’accompagne dans tes cours{classe ? ` de ${classe}` : ""}
-        {examen ? ` et dans ta préparation au ${examen}` : ""}. Sur quoi travaillons-nous aujourd’hui ?
-      </p>
+      <div className="student-tutor-welcome-heading">
+        <Image src="/logo-ecole.png" alt="Avatar du tuteur de L’École Ivoirienne" width={245} height={256} sizes="3rem" className="student-tutor-welcome-avatar" />
+        <div>
+          <h2 id="accueil-tuteur">Bonjour, je suis {nom}.</h2>
+          <p>
+            Je t’accompagne dans tes cours{classe ? ` de ${classe}` : ""}
+            {examen ? ` et dans ta préparation au ${examen}` : ""}. Sur quoi travaillons-nous aujourd’hui ?
+          </p>
+        </div>
+      </div>
       <div className="student-tutor-choices">
         {choix.map(({ icone: Icone, titre, aide, debut }) => (
           <button key={titre} type="button" onClick={() => commencer(debut)}>
@@ -50,3 +61,4 @@ export default function Accueil({ piece, nom, classe, examen }: { piece: string 
     </section>
   );
 }
+

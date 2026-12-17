@@ -1,4 +1,4 @@
-﻿import Image from "next/image";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,6 +29,7 @@ export default async function CoqueApp({
     data: { user },
   } = await supabase.auth.getUser();
   let prenom = "";
+  let nomComplet = "";
   let offreEleve = "gratuit";
   let special = false;
   let quotaUtilise = 0;
@@ -41,7 +42,8 @@ export default async function CoqueApp({
       createAdminClient().rpc("messages_non_lus", { p_user: user.id }),
     ]);
     nonLus = Number(nombre) || 0;
-    prenom = (moi?.full_name ?? "").split(" ")[0];
+    nomComplet = moi?.full_name ?? "";
+    prenom = nomComplet.split(" ")[0];
     if (variant === "eleve") {
       const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
       if (typeof offre === "string" && offre in NOMS_OFFRES) offreEleve = offre;
@@ -72,7 +74,7 @@ export default async function CoqueApp({
         <NavEleve
           nonLus={nonLus}
           liens={liens}
-          nom={prenom}
+          nom={nomComplet}
           conversations={conversationsRecentes}
           quota={{ utilisees: quotaUtilise, limite: quotaLimite }}
         />
@@ -131,3 +133,4 @@ export default async function CoqueApp({
     </div>
   );
 }
+

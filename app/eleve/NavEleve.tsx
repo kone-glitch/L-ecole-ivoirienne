@@ -93,6 +93,13 @@ export default function NavEleve({
   const choisi = liens.map((l) => l.href).filter((h) => chemin.startsWith(h)).sort((a, b) => b.length - a.length)[0];
   const actif = (href: string) => href === choisi;
   const tuteurActif = chemin.startsWith("/eleve/tuteur");
+  const avatarInitiales = (nom || "Élève")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((mot) => mot.charAt(0).toLocaleUpperCase("fr-FR"))
+    .join("");
 
   return (
     <>
@@ -220,8 +227,8 @@ export default function NavEleve({
         </div>
 
         <div className="student-sidebar-footer">
-          <div className="student-user-mark" aria-hidden="true">
-            {(nom || "É").slice(0, 1).toLocaleUpperCase("fr-FR")}
+          <div className="student-user-mark" role="img" aria-label={`Avatar de ${nom || "l’élève"}`}>
+            {avatarInitiales || "É"}
           </div>
           <div className="student-user-name">
             <span>Connecté comme</span>
@@ -237,3 +244,4 @@ export default function NavEleve({
     </>
   );
 }
+

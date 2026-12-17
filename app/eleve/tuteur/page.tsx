@@ -1,4 +1,4 @@
-﻿import { questionsParJour } from "@/lib/questions-jour";
+import { questionsParJour } from "@/lib/questions-jour";
 import { redirect } from "next/navigation";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { createClient } from "@/lib/supabase/server";
@@ -149,7 +149,14 @@ export default async function Page({
                 className="student-message-assistant student-chat-bubble student-chat-bubble-assistant scroll-mt-24 mr-auto w-full max-w-[96%] rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
               >
                 <div className="student-message-heading">
-                  <Image src="/logo-ecole.png" alt="" width={245} height={256} className="student-message-avatar" />
+                  <Image
+                    src="/logo-ecole.png"
+                    alt="Avatar du tuteur de L’École Ivoirienne"
+                    width={245}
+                    height={256}
+                    sizes="2rem"
+                    className="student-message-avatar"
+                  />
                   <p className="student-message-agent mb-0 text-xs font-bold uppercase tracking-wide">{nom}</p>
                 </div>
                 <Contenu texte={m.content} />
@@ -258,3 +265,4 @@ export default async function Page({
     </main>
   );
 }
+
