@@ -3,6 +3,7 @@ import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomLecon, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
 import { offresAvec } from "@/lib/classe-examens";
+import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "./acces";
 import "./quiz.css";
 
@@ -43,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       </main>
     );
 
-  const [{ data: quiz, error }, { data: essais }, { data: programme }] = await Promise.all([
+  const [{ data: quiz, error }, { data: essais }, { data: programme }, { data: niveau }] = await Promise.all([
     createAdminClient()
       .from("quiz")
       .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
@@ -63,6 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .not("validated_at", "is", null)
       .order("position")
       .limit(1000),
+    createAdminClient().from("levels").select("name").eq("id", niveauId ?? 0).maybeSingle(),
   ]);
 
   const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
@@ -99,7 +101,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <p className="student-empty-state">Aucun quiz pour ta classe pour l’instant.</p>
       ) : (
         [...matieres]
-          .sort(([a], [b]) => a.localeCompare(b, "fr"))
+          .sort(([a], [b]) => estTerminaleD(niveau?.name)
+            ? ordreMatiereTerminaleD(a) - ordreMatiereTerminaleD(b) || a.localeCompare(b, "fr")
+            : a.localeCompare(b, "fr"))
           .map(([matiere, liste]) => (
             <section key={matiere} className="quiz-matiere">
               <h2>{matiere}</h2>
@@ -144,3 +148,4 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     </main>
   );
 }
+

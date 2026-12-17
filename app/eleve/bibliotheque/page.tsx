@@ -8,6 +8,7 @@ import { matieresSpeciales, offresAvec } from "@/lib/classe-examens";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ProgrammeLecon } from "@/lib/lecons";
+import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { ArrowLeft, Search } from "lucide-react";
 
 const TYPES: [string, string][] = [
@@ -111,7 +112,7 @@ export default async function Page({
 
   const [
     { data: niveaux, error: erreurNiveaux },
-    matieres,
+    matieresNonTriees,
     { data: contenus, error: erreurContenus },
     { data: programmeLus, error: erreurProgramme },
   ] = await Promise.all([
@@ -138,6 +139,10 @@ export default async function Page({
     // validé. Les ressources correctement rattachées restent visibles.
     console.error("[eleve-bibliotheque] Programme validé indisponible", erreurProgramme.code);
   }
+
+  const matieres = estTerminaleD(niveaux?.[0]?.name)
+    ? [...matieresNonTriees].sort((a, b) => ordreMatiereTerminaleD(a.name) - ordreMatiereTerminaleD(b.name) || a.name.localeCompare(b.name, "fr"))
+    : matieresNonTriees;
 
   const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
   for (const chapitre of programmeLus ?? []) {
@@ -210,3 +215,4 @@ export default async function Page({
     </main>
   );
 }
+

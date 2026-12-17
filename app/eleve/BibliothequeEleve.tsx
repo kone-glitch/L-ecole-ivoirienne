@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
 import { classerRessources, numeroLeconCanonique, parMatiere, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
+import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 
 const TYPES: Record<string, string> = {
   cours: "Cours",
@@ -128,7 +129,10 @@ export default function BibliothequeEleve({
       {classesAvecDocuments.map((classe) => (
         <section key={classe.id} className="student-library-group" aria-labelledby={`niveau-${classe.id}`}>
           <h3 id={`niveau-${classe.id}`}>{classe.name}</h3>
-          {parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLeconCanonique(r.lecon_no, r.title, r.cle_lecon, classe.programmes?.[Number(r.subject_id)] ?? []), comparerRessources).map(([matiere, ressources]) => {
+          {(estTerminaleD(classe.name)
+            ? trierGroupesTerminaleD(parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLeconCanonique(r.lecon_no, r.title, r.cle_lecon, classe.programmes?.[Number(r.subject_id)] ?? []), comparerRessources))
+            : parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLeconCanonique(r.lecon_no, r.title, r.cle_lecon, classe.programmes?.[Number(r.subject_id)] ?? []), comparerRessources)
+          ).map(([matiere, ressources]) => {
             const programme = classe.programmes?.[Number(ressources[0]?.subject_id)] ?? [];
             const classement = classerRessources(ressources, {
               programme,
@@ -190,3 +194,4 @@ export default function BibliothequeEleve({
     </div>
   );
 }
+
