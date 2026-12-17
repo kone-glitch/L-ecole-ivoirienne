@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomLecon, numeroLecon } from "@/lib/lecons";
+import { nomLecon, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
 import { offresAvec } from "@/lib/classe-examens";
 import { accesQuiz } from "./acces";
 import "./quiz.css";
@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       </main>
     );
 
-  const [{ data: quiz, error }, { data: essais }] = await Promise.all([
+  const [{ data: quiz, error }, { data: essais }, { data: programme }] = await Promise.all([
     createAdminClient()
       .from("quiz")
       .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
@@ -56,15 +56,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .eq("student_id", userId)
       .order("created_at", { ascending: false })
       .limit(500),
+    createAdminClient()
+      .from("chapters")
+      .select("subject_id, position, title")
+      .eq("level_id", niveauId ?? 0)
+      .not("validated_at", "is", null)
+      .order("position")
+      .limit(1000),
   ]);
 
+  const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
+  for (const chapitre of programme ?? []) {
+    const liste = programmeParMatiere.get(chapitre.subject_id) ?? [];
+    if (!liste.some((p) => p.numero === chapitre.position)) liste.push({ numero: chapitre.position, titre: chapitre.title });
+    programmeParMatiere.set(chapitre.subject_id, liste);
+  }
   const matieres = new Map<string, { id: string; titre: string; lecon: string | null; numero: number | null; questions: number; ouvert: boolean; premium: boolean }[]>();
   for (const q of quiz ?? []) {
     if (!peut(q.subject_id)) continue;
     const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
     const questions = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
+    const numero = numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
     matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
-      id: q.id, titre: q.title, lecon: nomLecon(q.lecon_no, q.lecon), numero: numeroLecon(q.lecon_no, q.lecon), questions,
+      id: q.id, titre: q.title, lecon: numero === null ? null : nomLecon(numero, q.lecon), numero, questions,
       ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
     }]);
   }
