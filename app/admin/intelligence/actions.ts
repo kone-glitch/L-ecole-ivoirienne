@@ -263,3 +263,43 @@ export async function reglerModele(formData: FormData) {
   retour("Modèle enregistré.", true);
 }
 
+/** Enregistre l’agent et la mission associés à une offre élève. */
+export async function reglerMissionOffre(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const offre = String(formData.get("offre") ?? "");
+  const agent = String(formData.get("agent") ?? "");
+  const mission = String(formData.get("mission") ?? "").replace(/\r\n?/g, "\n").trim();
+  if (!["gratuit", "standard", "premium", "special"].includes(offre)) retour("Abonnement inconnu.");
+  if (mission.length < 10 || mission.length > 1000) retour("La tâche doit contenir entre 10 et 1 000 caractères.");
+
+  const admin = createAdminClient();
+  const { data: choisi } = await admin
+    .from("ai_agents")
+    .select("id, name, min_tier, ready, for_students, department")
+    .eq("id", agent)
+    .maybeSingle();
+  if (!choisi?.for_students || !choisi.ready || choisi.department !== "pedagogie") {
+    retour("Cet agent ne peut pas s'occuper des élèves.");
+  }
+
+  const rang = ["gratuit", "standard", "premium"];
+  if (rang.indexOf(choisi.min_tier) > rang.indexOf(offre === "special" ? "gratuit" : offre)) {
+    retour(`${choisi.name} est réservé à partir d'une offre plus haute. Changez d'abord ce réglage sur sa fiche.`);
+  }
+
+  const { error } = await admin
+    .from("ai_missions_offres")
+    .update({ agent_id: agent, mission, updated_at: new Date().toISOString() })
+    .eq("offre", offre);
+  if (error) retour("La tâche n'a pas pu être enregistrée.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.mission.updated",
+    resourceType: "ai_missions_offres",
+    resourceId: offre,
+    details: { agent },
+  });
+  retour("Agent et tâche enregistrés.", true);
+}
+
