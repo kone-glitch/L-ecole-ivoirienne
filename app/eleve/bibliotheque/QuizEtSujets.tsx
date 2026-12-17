@@ -5,13 +5,15 @@ import { note } from "@/lib/suivi-quiz";
 import { nomLecon, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
 import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "../quiz/acces";
+import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 
 const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
 
 /** Quiz et sujets de l'élève : déjà faits et corrigés, ou à faire. L'explication vient après la réflexion. */
 export default async function QuizEtSujets() {
   const { supabase, userId, niveauId, peut } = await accesQuiz();
-  const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }, { data: niveau }] = await Promise.all([
+  const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }, { data: niveau }, ordre] = await Promise.all([
     // La base ne rend une copie d'examen qu'après la fermeture.
     supabase
       .from("quiz_attempts")
@@ -32,6 +34,7 @@ export default async function QuizEtSujets() {
       .order("position")
       .limit(1000),
     createAdminClient().from("levels").select("name").eq("id", niveauId ?? 0).maybeSingle(),
+    lireOrdreLecons(niveauId ?? 0),
   ]);
   if (error || sansQuiz) return <p className="student-empty-state" role="alert">Les quiz et les sujets n’ont pas pu être chargés. Recharge la page.</p>;
   // Dernier essai de chaque quiz ; chaque examen passé reste.
@@ -51,17 +54,29 @@ export default async function QuizEtSujets() {
     programmeParMatiere.set(chapitre.subject_id, liste);
   }
   const programmeDe = (subjectId: number | null | undefined) => programmeParMatiere.get(Number(subjectId)) ?? [];
+  const rangs = (subjectId: number | null | undefined) => ordre.positions[Number(subjectId)] ?? {};
+  const positionsActives = (subjectId: number | null | undefined) => Object.keys(rangs(subjectId)).length > 0;
+  const numeroDuQuizObjet = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) =>
+    positionsActives(q.subject_id) ? numeroInterneLecon(q.lecon_no)
+      : numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id));
+  const rangDuQuizObjet = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) => {
+    const no = numeroDuQuizObjet(q);
+    return no === null ? null : rangLecon(rangs(q.subject_id), no);
+  };
+  const nomDeLaLecon = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) => {
+    const no = numeroDuQuizObjet(q);
+    if (!positionsActives(q.subject_id)) return nomLecon(no, q.lecon);
+    const titre = q.lecon?.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "");
+    return no !== null && rangs(q.subject_id)[no] ? nomLecon(rangs(q.subject_id)[no], titre) : titre;
+  };
   const leconDe = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
-    const numero = q && !q.duree_minutes ? numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) : null;
-    return q && !q.duree_minutes && numero !== null ? nomLecon(numero, q.lecon) : null;
+    return q && !q.duree_minutes ? nomDeLaLecon(q) : null;
   };
   const numeroDuQuiz = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
-    return q && !q.duree_minutes ? numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) : null;
+    return q && !q.duree_minutes ? rangDuQuizObjet(q) : null;
   };
-  const numeroDuQuizObjet = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) =>
-    numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id));
   const aFaire = (quiz ?? []).filter((q) => q.published && !q.duree_minutes && peut(q.subject_id, q.offre) && !vus.has(q.id));
   const triTitreFait = (a: { quiz_title: string }, b: { quiz_title: string }) => a.quiz_title.localeCompare(b.quiz_title, "fr");
   const triTitreQuiz = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, "fr");
@@ -86,7 +101,7 @@ export default async function QuizEtSujets() {
       <span className="student-resource-icon"><ListChecks size={19} aria-hidden="true" /></span>
       <div className="student-resource-copy">
         <strong>{q.title}</strong>
-        {numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) !== null ? <span className="student-resource-meta [overflow-wrap:anywhere]">{nomLecon(numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)), q.lecon)}</span> : null}
+        {nomDeLaLecon(q) ? <span className="student-resource-meta [overflow-wrap:anywhere]">{nomDeLaLecon(q)}</span> : null}
         <span className="student-resource-meta"><span>{nomDe(q.subjects)} · Quiz</span></span>
       </div>
       <Link href={`/eleve/quiz/${q.id}`} className="student-resource-open" aria-label={`Commencer : ${q.title}`}>
@@ -128,8 +143,8 @@ export default async function QuizEtSujets() {
         <section className="student-library-group">
           <h3>À faire</h3>
           {(estTerminaleD(niveau?.name)
-            ? trierGroupesTerminaleD(parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz))
-            : parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz)
+            ? trierGroupesTerminaleD(parMatiere(aFaire, (q) => nomDe(q.subjects), rangDuQuizObjet, triTitreQuiz))
+            : parMatiere(aFaire, (q) => nomDe(q.subjects), rangDuQuizObjet, triTitreQuiz)
           ).map(([matiere, liste]) => {
             const rattaches = liste.filter((q) => numeroDuQuizObjet(q) !== null);
             const nonRattaches = liste.filter((q) => numeroDuQuizObjet(q) === null);

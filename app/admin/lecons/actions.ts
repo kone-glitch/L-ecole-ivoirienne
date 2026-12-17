@@ -7,6 +7,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireCours, TAILLE_MAX_COURS } from "@/lib/ia/cours-clair";
 import { lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
+import { lirePositions } from "@/lib/ordre-lecons";
 import { calendrier, dansHeures, dateHeure, lireDateHeure, RYTHMES, type Rythme } from "@/lib/publication-lecons";
 
 const PAGE = "/admin/lecons";
@@ -122,4 +123,20 @@ export async function ajouterLecons(formData: FormData) {
   }
   await logAdminAction({ actorId: acces.userId, action: "lesson.imported", resourceType: "resources", details: { textes: lignes.length, quiz: quizEnregistres } });
   retour("", `${lignes.length} texte(s) et ${quizEnregistres} quiz enregistré(s). Les nouvelles leçons sont verrouillées.`, true);
+}
+
+/** Classe l’affichage seulement : les dates et les rattachements restent intacts. */
+export async function reglerOrdreLecons(formData: FormData) {
+  const acces = await requireAdminPermission("content:manage");
+  const o = cible(acces.userId, formData);
+  const ordre = lirePositions(formData);
+  if (!ordre) retour(o.chemin, "Donne une position différente à chaque leçon à classer, entre 1 et 200.");
+  const { data, error } = await createAdminClient().rpc("ordre_lecons_regler", {
+    p_level: o.classe, p_subject: o.matiere, p_ordre: ordre,
+  });
+  if (error || data !== ordre.length) retour(o.chemin, "L’ordre n’a pas pu être enregistré. Rien n’a changé.");
+  await logAdminAction({ actorId: acces.userId, action: "lesson.order.updated", resourceType: "resources",
+    details: { level_id: o.classe, subject_id: o.matiere, positions: ordre } });
+  revalidatePath("/eleve/bibliotheque");
+  retour(o.chemin, "Ordre enregistré. Les dates et les quiz restent rattachés à leurs cours.", true);
 }

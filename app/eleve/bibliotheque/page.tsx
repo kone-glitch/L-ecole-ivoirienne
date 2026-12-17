@@ -8,6 +8,7 @@ import { matieresSpeciales, offresAvec } from "@/lib/classe-examens";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ProgrammeLecon } from "@/lib/lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { ArrowLeft, Search } from "lucide-react";
 
@@ -115,6 +116,7 @@ export default async function Page({
     matieresNonTriees,
     { data: contenus, error: erreurContenus },
     { data: programmeLus, error: erreurProgramme },
+    ordre,
   ] = await Promise.all([
     supabase.from("levels").select("id, name").eq("id", moi.level_id),
     matieresDeClasse(moi.level_id).then((m) => (general ? m : m.filter((x) => speciales.includes(x.id)))),
@@ -126,6 +128,7 @@ export default async function Page({
       .not("validated_at", "is", null)
       .order("position")
       .limit(1000),
+    lireOrdreLecons(moi.level_id),
   ]);
 
   if (erreurContenus) {
@@ -160,6 +163,7 @@ export default async function Page({
         matiere: ([subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres",
       })),
     programmes: Object.fromEntries(programmeParMatiere),
+    positions: ordre.positions,
   }));
 
   return (

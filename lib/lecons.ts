@@ -1,3 +1,5 @@
+import { comparerLecons, numeroInterneLecon, type PositionsLecons } from "./ordre-lecons.ts";
+
 // Classement par matière et par leçon, et groupes de classes. Calcul seul, aucun accès à la base.
 
 const DEJA_NUMEROTE = /^\s*le[çc]on\s*(?:n\s*[°ºo.]\s*)?(\d{1,3})(?!\d)/i;
@@ -117,13 +119,16 @@ export function classerRessources<T>(
   liste: T[],
   options: {
     programme?: ProgrammeLecon[];
+    positions?: PositionsLecons;
     numero: (x: T) => number | null | undefined;
     titre: (x: T) => string;
     type: (x: T) => string;
     cleLecon?: (x: T) => string | null | undefined;
   },
 ): ClassementRessources<T> {
-  const programme = options.programme ?? [];
+  const positions = options.positions ?? {};
+  const classementSaisi = Object.keys(positions).length > 0;
+  const programme = classementSaisi ? [] : options.programme ?? [];
   const groupes = new Map<number, { titre: string | null; ressources: T[] }>();
   const sujets = new Map<number, { titre: string | null; ressources: T[] }>();
   const bacGeneral: T[] = [];
@@ -132,7 +137,8 @@ export function classerRessources<T>(
   for (const x of liste) {
     const titre = options.titre(x);
     const type = options.type(x);
-    const numero = numeroLeconCanonique(options.numero(x), titre, options.cleLecon?.(x), programme);
+    const numero = classementSaisi ? numeroInterneLecon(options.numero(x))
+      : numeroLeconCanonique(options.numero(x), titre, options.cleLecon?.(x), programme);
     const programmeLecon = numero ? programme.find((p) => p.numero === numero) : null;
     const rattache = numero !== null && (
       programme.length > 0 ||
@@ -159,7 +165,7 @@ export function classerRessources<T>(
   }
 
   const versListe = (m: Map<number, { titre: string | null; ressources: T[] }>) => [...m]
-    .sort(([a], [b]) => a - b)
+    .sort(([a], [b]) => comparerLecons(positions, a, b))
     .map(([numero, groupe]) => ({ numero, ...groupe }));
   return { lecons: versListe(groupes), sujetsTypeBac: versListe(sujets), bacGeneral, complements };
 }
