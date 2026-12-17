@@ -30,7 +30,12 @@ export function nomLecon(numero: number | null | undefined, lecon: string | null
 }
 
 /** Par matière, dans l'ordre alphabétique ; dans chaque matière, par numéro de leçon. Sans numéro : après, dans l'ordre reçu. */
-export function parMatiere<T>(liste: T[], matiere: (x: T) => string | null | undefined, numero: (x: T) => number | null | undefined): [string, T[]][] {
+export function parMatiere<T>(
+  liste: T[],
+  matiere: (x: T) => string | null | undefined,
+  numero: (x: T) => number | null | undefined,
+  apresNumero?: (a: T, b: T) => number,
+): [string, T[]][] {
   const groupes = new Map<string, T[]>();
   for (const x of liste) {
     const nom = matiere(x) || "Autres";
@@ -38,7 +43,11 @@ export function parMatiere<T>(liste: T[], matiere: (x: T) => string | null | und
   }
   return [...groupes]
     .sort(([a], [b]) => Number(a === "Autres") - Number(b === "Autres") || a.localeCompare(b, "fr"))
-    .map(([nom, l]) => [nom, l.sort((a, b) => (numero(a) ?? Infinity) === (numero(b) ?? Infinity) ? 0 : (numero(a) ?? Infinity) - (numero(b) ?? Infinity))]);
+    .map(([nom, l]) => [nom, l.sort((a, b) => {
+      const na = numero(a) ?? Infinity;
+      const nb = numero(b) ?? Infinity;
+      return na === nb ? (apresNumero?.(a, b) ?? 0) : na - nb;
+    })]);
 }
 
 export const GROUPES_CLASSES = ["Primaire et collège", "Lycée général", "Lycée technique", "Lycée artistique"] as const;

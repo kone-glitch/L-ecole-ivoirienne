@@ -90,11 +90,15 @@ export default async function Page({
 
   let requete = supabase
     .from("resources")
-    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id, lecon_no, subjects(name)")
+    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id, lecon_no, access_tier, subjects(name)")
     .eq("published", true)
     // Sa classe seulement. La base applique la même règle.
     .eq("level_id", moi.level_id)
-    .order("created_at", { ascending: false })
+    .order("subject_id", { ascending: true })
+    .order("lecon_no", { ascending: true, nullsFirst: false })
+    .order("type", { ascending: true })
+    .order("access_tier", { ascending: true })
+    .order("title", { ascending: true })
     .limit(300);
   if (matiereFiltre) requete = requete.eq("subject_id", matiereFiltre);
   if (typeFiltre) requete = requete.eq("type", typeFiltre);
