@@ -335,23 +335,46 @@
 
 /* Contact WhatsApp pour les visiteurs */
 .whatsapp-flottant {
+  position: fixed;
+  z-index: 60;
+  top: 50%;
+  right: max(0px, env(safe-area-inset-right));
   display: inline-flex;
   min-height: 3.1rem;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6rem 1.05rem 0.6rem 0.85rem;
-  border-radius: 999px;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid rgba(6, 48, 26, 0.14);
+  border-right: 0;
+  border-radius: 1rem 0 0 1rem;
   background: #25D366;
   box-shadow: 0 4px 12px rgba(7, 59, 30, 0.16);
   color: #06301A;
   font-weight: 800;
   text-decoration: none;
+  transform: translateY(-50%);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
 .whatsapp-flottant:hover {
-  transform: translateY(-2px);
+  transform: translate(-2px, -50%);
   box-shadow: 0 14px 28px rgba(7, 59, 30, 0.32);
+}
+
+@media (max-width: 540px) {
+  .whatsapp-flottant {
+    min-height: 3.2rem;
+    padding: 0.75rem 0.65rem;
+  }
+
+  .whatsapp-flottant span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 .whatsapp-flottant:focus-visible {
