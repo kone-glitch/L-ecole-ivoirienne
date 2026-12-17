@@ -177,7 +177,7 @@ export default function NavEleve({
           </section>
         ) : null}
 
-        <div className="student-sidebar-scroll>
+        <div className="student-sidebar-scroll">
           <p className="student-nav-heading">RÉCENT</p>
           {conversations.length > 0 ? (
             <nav className="student-recent-conversations" aria-label="Conversations récentes">
