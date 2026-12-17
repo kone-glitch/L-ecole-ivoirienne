@@ -30,3 +30,9 @@
 .lecon-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem; margin-top: 0.6rem; }
 .emploi-ligne { min-width: 0; padding: 0; border: 0; }
 .emploi-reserve { display: grid; gap: 0.3rem; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+.lecon-onglets { display: flex; gap: 0.4rem; margin: 0 0 1rem; border-bottom: 2px solid var(--theme-border, #cbd5d0); }
+.lecon-onglets a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; font-weight: 700; border-radius: 0.5rem 0.5rem 0 0; text-decoration: none; }
+.lecon-onglets a.is-actif { background: #0b7a4b; color: #fff; }
+.lecon-quiz { display: grid; gap: 0.9rem; padding-left: 1.2rem; }
+.lecon-quiz ul { margin: 0.3rem 0; padding-left: 1.1rem; list-style: disc; }
+.lecon-quiz .is-bonne { color: #0b7a4b; font-weight: 700; }

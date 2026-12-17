@@ -21,6 +21,7 @@ export type CoursPropose = {
   contenu: string;
   source: string;
   numero?: number; // numéro de leçon, demandé seulement par l'écran Leçons
+  quiz?: string; // quiz de la leçon, au format de l'écran Quiz (écran Leçons seulement)
 };
 
 const ligne = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -102,6 +103,9 @@ export function lireCours(
     const numero = l.numero;
     if (numero !== undefined && !(Number.isInteger(numero) && Number(numero) >= 1 && Number(numero) <= 200))
       return signaler("« numero » doit être un nombre entier de 1 à 200.");
+    const quiz = l.quiz === undefined ? undefined : texteLong(l.quiz);
+    if (quiz !== undefined && (origine !== "fichier" || numero === undefined || quiz.length < 30 || quiz.length > 20000))
+      return signaler("« quiz » n'est accepté que dans un fichier de leçons numérotées, en texte de 30 à 20 000 caractères.");
     const mots = l.mots_cles ?? [];
     if (!Array.isArray(mots) || mots.length > 40 || mots.some((m) => !ligne(m) || ligne(m).length > 80))
       return signaler("les mots-clés doivent être une liste de 40 textes courts au maximum.");
@@ -110,6 +114,7 @@ export function lireCours(
       id, level_ids: pourConcours ? [] : ids, concours_ids: pourConcours ? ids : [], subject_id, chapitre: chapitre || null, titre, genre, offre,
       mots_cles: [...new Set(mots.map(ligne))], contenu, source,
       ...(numero === undefined ? {} : { numero: Number(numero) }),
+      ...(quiz === undefined ? {} : { quiz }),
     });
   });
   return erreurs.length ? { ok: false, erreurs } : { ok: true, lecons };

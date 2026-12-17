@@ -188,3 +188,10 @@ test("fichiers de départ tirés de Clair", { skip: !existsSync(local("cours.jso
   assert.ok((await chercher("cours de philosophie", "gratuit", 7)).some((t) => t.startsWith("Construire une pensée")));
   assert.ok((await chercher("exercice de maths", "gratuit")).every((t) => !/Exercices corrigés|Sujet d’entraînement/.test(t)));
 });
+
+test("quiz joint : seulement dans un fichier de leçons numérotées", () => {
+  const base = { id: "abc-1", classes: ["3EME"], matiere: "maths", titre: "Titre", contenu: "x".repeat(40), source: "Source", quiz: "Question ?\n* oui\n- non et encore non" };
+  assert.equal(lu([{ ...base, numero: 1 }], "fichier").ok, true);
+  assert.equal(lu([base], "fichier").ok, false, "sans numéro");
+  assert.equal(lu([{ ...base, numero: 1 }], "clair").ok, false, "depuis Clair");
+});

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
-import { citeLecon, lireQuiz, melanger } from "@/lib/quiz";
+import { citeLecon, lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireNumeroLecon } from "@/lib/lecons";
@@ -37,7 +37,7 @@ export async function enregistrerQuiz(
   const texte = String(formData.get("questions") ?? "");
   // Giga examen : un sujet écrit, composé sur feuille. Pas de questions à cocher.
   const sujet = giga ? String(formData.get("sujet") ?? "").replace(/\r\n?/g, "\n").trim() : null;
-  const { questions, erreurs } = giga ? { questions: [], erreurs: [] as string[] } : lireQuiz(texte);
+  const { questions, erreurs } = giga ? { questions: [], erreurs: [] as string[] } : lireQuiz(texte, duree === null ? QUESTIONS_MIN : 1);
   if (sujet !== null && (sujet.length < 20 || sujet.length > 20000))
     erreurs.push("Le sujet doit contenir entre 20 et 20 000 caractères.");
   if (titre.length < 3 || titre.length > 120) erreurs.unshift("Le titre doit contenir entre 3 et 120 caractères.");

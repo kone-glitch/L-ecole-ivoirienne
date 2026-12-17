@@ -23,6 +23,8 @@ export type LigneResultat = {
 };
 
 export const QUESTIONS_MAX = 50;
+/** Un quiz trop court ne mesure rien : 5 questions au moins. */
+export const QUESTIONS_MIN = 5;
 
 /**
  * Une question par bloc, séparée par une ligne vide :
@@ -30,7 +32,7 @@ export const QUESTIONS_MAX = 50;
  * « > » devant l'explication, « # » devant la notion à revoir et « + » devant les points (facultatifs).
  * Un bloc qui commence par « = » ouvre un exercice : son énoncé vaut pour les questions qui suivent.
  */
-export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: string[] } {
+export function lireQuiz(texte: string, minimum = 1): { questions: QuestionQuiz[]; erreurs: string[] } {
   const blocs = texte.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
   const erreurs: string[] = [];
   let exercice: string | undefined;
@@ -85,6 +87,7 @@ export function lireQuiz(texte: string): { questions: QuestionQuiz[]; erreurs: s
   }
   if (vide) erreurs.push(`« ${exercice!.split("\n")[0]} » n’a aucune question.`);
   if (questions.length === 0) erreurs.push("Écris au moins une question.");
+  else if (questions.length < minimum) erreurs.push(`Un quiz doit avoir au moins ${minimum} questions.`);
   if (questions.length > QUESTIONS_MAX) erreurs.push(`${QUESTIONS_MAX} questions maximum par quiz.`);
   return { questions, erreurs };
 }

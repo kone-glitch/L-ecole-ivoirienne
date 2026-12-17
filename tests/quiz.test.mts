@@ -112,3 +112,9 @@ test("base : abonnement, classe, limite du jour, correction et secret des répon
   await assert.rejects(lire("select * from quiz"), /permission denied/);
   await assert.rejects(lire("select quiz_corriger($1,$1,'{}')", [ELEVE]), /permission denied/);
 });
+
+test("un quiz de leçon demande au moins 5 questions", () => {
+  const une = "Combien font 2 + 2 ?\n* 4\n- 5";
+  assert.deepEqual(lireQuiz(une, 5).erreurs, ["Un quiz doit avoir au moins 5 questions."]);
+  assert.deepEqual(lireQuiz(Array(5).fill(une).join("\n\n"), 5).erreurs, []);
+});

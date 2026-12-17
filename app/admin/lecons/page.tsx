@@ -144,7 +144,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               return (
                 <li key={no} id={`lecon-${no}`} className="tdb-panneau lecon">
                   <div className="lecon-tete">
-                    <h3>{titreLecon(no, textes[0].title)}</h3>
+                    <h3><Link href={`/admin/lecons/lecon?classe=${classe.id}&matiere=${matiere.id}&no=${no}`}>{titreLecon(no, textes[0].title)}</Link></h3>
                     <span className={`lecon-etat ${publiee ? "is-publiee" : le ? "is-programmee" : ""}`}>
                       {publiee ? <LockOpen size={14} aria-hidden="true" /> : le ? <CalendarClock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}
                       {publiee ? "Publiée" : le ? `Programmée : ${dateHeure(le)}` : "Verrouillée"}

@@ -6,6 +6,7 @@ import { requireAdminPermission } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireCours, TAILLE_MAX_COURS } from "@/lib/ia/cours-clair";
+import { lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { calendrier, dansHeures, dateHeure, lireDateHeure, RYTHMES, type Rythme } from "@/lib/publication-lecons";
 
 const PAGE = "/admin/lecons";
@@ -89,6 +90,9 @@ export async function ajouterLecons(formData: FormData) {
   if (!lecture.ok) retour("", `Fichier refusé, rien n'a changé. ${lecture.erreurs.slice(0, 5).join(" ")}`);
   const sansNumero = lecture.lecons.find((l) => !l.numero);
   if (sansNumero) retour("", `Fichier refusé, rien n'a changé. « ${sansNumero.titre} » n'a pas de numéro de leçon.`);
+  const quiz = lecture.lecons.filter((l) => l.quiz).map((l) => ({ l, ...lireQuiz(l.quiz!, QUESTIONS_MIN) }));
+  const mauvais = quiz.find((x) => x.erreurs.length);
+  if (mauvais) retour("", `Fichier refusé, rien n'a changé. Quiz de « ${mauvais.l.titre} » : ${mauvais.erreurs.slice(0, 3).join(" ")}`);
   const lignes = lecture.lecons.flatMap((l) => l.level_ids.map((level_id) => ({
     level_id, cle_lecon: l.id, lecon_no: l.numero, subject_id: l.subject_id, title: l.titre,
     type: l.genre === "exercice" ? "exercice" : "cours", access_tier: l.offre, body: l.contenu, source: l.source,
@@ -96,6 +100,26 @@ export async function ajouterLecons(formData: FormData) {
   // Une seule écriture : tout entre, ou rien. « published » est absent : une nouvelle leçon est verrouillée, une ancienne garde son état.
   const { error } = await admin.from("resources").upsert(lignes, { onConflict: "level_id,cle_lecon" });
   if (error) retour("", "Les leçons n'ont pas pu être enregistrées. Rien n'a changé.");
-  await logAdminAction({ actorId: acces.userId, action: "lesson.imported", resourceType: "resources", details: { textes: lignes.length } });
-  retour("", `${lignes.length} texte(s) enregistré(s). Les nouvelles leçons sont verrouillées.`, true);
+  // Le quiz suit sa leçon : un par classe, remplacé s'il existe, ouvert seulement si la leçon l'est déjà.
+  let quizEnregistres = 0;
+  for (const { l, questions } of quiz) {
+    for (const level_id of l.level_ids) {
+      const [{ data: existant }, { data: textes }] = await Promise.all([
+        admin.from("quiz").select("id").eq("level_id", level_id).eq("subject_id", l.subject_id).eq("lecon_no", l.numero!).is("duree_minutes", null).limit(1).maybeSingle(),
+        admin.from("resources").select("published").eq("level_id", level_id).eq("subject_id", l.subject_id).eq("lecon_no", l.numero!),
+      ]);
+      const { data: id, error: erreurQuiz } = await admin.rpc("quiz_enregistrer", {
+        p_id: existant?.id ?? null, p_title: l.titre.slice(0, 120), p_level: level_id, p_subject: l.subject_id,
+        p_questions: questions.map((q) => melanger(q)), p_duree: null, p_giga: false, p_sujet: null, p_offre: "standard",
+      });
+      const ouverte = !!textes?.length && textes.every((t) => t.published);
+      const suite = id && !erreurQuiz
+        ? await admin.from("quiz").update({ lecon: l.titre.slice(0, 120), lecon_no: l.numero, published: ouverte }).eq("id", id)
+        : { error: erreurQuiz };
+      if (suite.error) retour("", `Les textes sont enregistrés, mais le quiz de « ${l.titre} » n'a pas pu l'être. Renvoie le même fichier.`);
+      quizEnregistres++;
+    }
+  }
+  await logAdminAction({ actorId: acces.userId, action: "lesson.imported", resourceType: "resources", details: { textes: lignes.length, quiz: quizEnregistres } });
+  retour("", `${lignes.length} texte(s) et ${quizEnregistres} quiz enregistré(s). Les nouvelles leçons sont verrouillées.`, true);
 }
