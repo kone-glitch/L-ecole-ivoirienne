@@ -70,6 +70,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <ArrowLeft size={16} aria-hidden="true" /> {matiere ? `Matières de ${classe.name}` : "Toutes les classes"}
         </Link>
       )}
+      {!matiere && (
+        <Link href={classe ? `/admin/lecons/emploi?classe=${classe.id}` : "/admin/lecons/emploi"} className="lecons-retour">
+          <CalendarClock size={16} aria-hidden="true" /> {classe ? "Emploi du temps de cette classe" : "Emplois du temps des classes"}
+        </Link>
+      )}
       {params.erreur && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{params.erreur}</p>}
       {params.ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{params.ok}</p>}
       {enErreur && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">Les leçons n’ont pas pu être lues. Recharge la page.</p>}

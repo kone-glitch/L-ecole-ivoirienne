@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import SuiviCours from "../../SuiviCours";
 import Actualiser from "./Actualiser";
 import CarteCours from "./CarteCours";
+import EmploiClasse from "./EmploiClasse";
 import FormEmploi from "./FormEmploi";
 import Grille from "./Grille";
 import "../quiz/quiz.css";
@@ -26,10 +27,11 @@ import "./emploi.css";
 
 const ERREURS: Record<string, string> = {
   tot: "Ce cours n’est pas encore ouvert. Reviens à l’heure prévue.",
-  passee: "Ce cours est passé. Il sera repris à ta prochaine séance de cette matière.",
+  passee: "Le jour de ce cours est passé. Regarde tes prochains cours ci-dessous.",
   abonnement: "Ton abonnement actuel ne comprend pas ce cours.",
   indisponible: "L’action n’a pas pu être faite. Réessaie dans un instant.",
   attente: "Tu as déjà changé ton emploi du temps cette semaine.",
+  langue: "Choisis ta langue, puis enregistre.",
   jours: "Choisis plus de jours, pour avoir toutes tes matières dans la semaine.",
   heure: "Choisis une heure de début entre 5 h et 20 h.",
 };
@@ -81,6 +83,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <p className="student-empty-state" role="status">
           Les matières de ta classe ne sont pas encore prêtes. Réessaie plus tard.
         </p>
+      ) : e.classe ? (
+        <section className="quiz-carte emploi-section">
+          <h2>L’emploi du temps de ta classe</h2>
+          <EmploiClasse eleveId={user.id} depuis="emploi" />
+        </section>
       ) : (
         <div className="student-empty-state quiz-ferme" role="status">
           <p>
@@ -95,6 +102,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     );
   }
 
+  if (!e.emploi && e.classe)
+    return cadre(
+      <section className="quiz-carte emploi-section">
+        <h2>L’emploi du temps de ta classe</h2>
+        <EmploiClasse eleveId={user.id} depuis="emploi" />
+      </section>,
+    );
   if (!e.emploi)
     return cadre(
       <section className="quiz-carte emploi-section">
@@ -131,7 +145,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         <h2>{titre}</h2>
         <ul className="emploi-liste">
           {liste.map((s) => (
-            <CarteCours key={s.id} cours={s} maintenant={maintenant} date={dateLongue(s.jour)} />
+            <CarteCours key={s.id} cours={s} maintenant={maintenant} date={dateLongue(s.jour)} officiel={Boolean(e.classe)} />
           ))}
         </ul>
       </section>
@@ -146,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         </p>
       ) : null}
 
-      {e.change ? (
+      {e.change && !e.classe ? (
         <section className="quiz-carte emploi-section">
           <h2>Refais ton emploi du temps</h2>
           <p className="emploi-aide">Ta classe ou tes matières ont changé. Tu peux le refaire maintenant, sans attendre.</p>
@@ -177,8 +191,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
       <section className="emploi-section">
         <h2>Ma semaine</h2>
-        <Grille creneaux={e.creneaux} maintenant={maintenant} />
-        {e.change ? null : attente ? (
+        {e.classe ? <EmploiClasse eleveId={user.id} depuis="emploi" /> : <Grille creneaux={e.creneaux} maintenant={maintenant} />}
+        {e.change || e.classe ? null : attente ? (
           <p className="emploi-aide">
             Ton emploi du temps est strict. Tu pourras le changer à partir du {dateLongue(attente)} à{" "}
             {heureLisible(attente.toISOString().slice(11, 16))}.

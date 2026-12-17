@@ -5,6 +5,12 @@ import { coursDuJour, lireEmploi, type EmploiEleve } from "@/lib/emploi-eleve";
 import "./quiz/quiz.css";
 
 function annonce(e: EmploiEleve): { titre: string; texte: string; bouton: string } {
+  if (e.classe && (!e.emploi || e.change))
+    return {
+      titre: e.emploi ? "Ton emploi du temps a changé" : "L’emploi du temps de ta classe est prêt",
+      texte: e.emploi ? "Mets-le à jour en un clic." : "Enregistre-le en un clic : ton tuteur te donnera un cours à chaque séance.",
+      bouton: "Voir mon emploi du temps",
+    };
   if (!e.emploi)
     return {
       titre: "Crée ton emploi du temps",

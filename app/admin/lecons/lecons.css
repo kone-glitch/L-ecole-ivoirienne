@@ -28,3 +28,5 @@
 .quiz-choix svg { display: inline; color: #0b7a4b; }
 .lecon-corps { max-width: 75ch; padding: 0.75rem 0; overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.6; }
 .lecon-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem; margin-top: 0.6rem; }
+.emploi-ligne { min-width: 0; padding: 0; border: 0; }
+.emploi-reserve { display: grid; gap: 0.3rem; margin: 0.6rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }

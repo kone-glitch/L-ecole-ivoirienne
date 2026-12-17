@@ -1,6 +1,8 @@
 import "server-only";
 
+import type { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { texteLecon } from "@/lib/emploi-classe";
 import {
   choisirLecon, infoEmploi, leconConnue, lireTitre, partiesDonnees, titreRepli, titresFaits,
   type Lecon, type SeancePassee,
@@ -16,12 +18,14 @@ export type Seance = {
   matiere: string;
   titre: string | null;
   numero: number | null;
+  /** Numéro de la leçon écrite donnée à cette séance. null : cours préparé par l'IA. */
+  lecon_no: number | null;
   etat: "a_faire" | "commencee" | "faite";
   conversation_id: string | null;
 };
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const COLONNES = "id, jour, heure, subject_id, titre, numero, etat, conversation_id, subjects(name)";
+const COLONNES = "id, jour, heure, subject_id, titre, numero, lecon_no, etat, conversation_id, subjects(name)";
 // Au-delà, la préparation a été interrompue (l'IA répond en 90 secondes au plus) : l'élève peut relancer son cours.
 const PREPARATION_MAX = 3 * 60_000;
 
@@ -111,6 +115,20 @@ export async function libererCours(seance: Seance, conversationId: string) {
   await admin.from("conversations").delete().eq("id", conversationId);
 }
 
+/**
+ * Leçon écrite prévue pour cette séance, lue avec les droits de l'élève : la base applique sa classe et son offre.
+ * null : aucune leçon écrite ne lui est ouverte, l'IA prépare alors le cours.
+ */
+export async function leconEcrite(eleve: Awaited<ReturnType<typeof createClient>>, eleveId: string, niveauId: number, seance: Seance) {
+  const { data: numero, error } = await createAdminClient().rpc("seance_lecon", { p_student: eleveId, p_seance: seance.id });
+  if (error) console.error("[cours] Leçon prévue illisible:", error.code);
+  if (!numero) return null;
+  const { data: textes } = await eleve.from("resources").select("title, body, type, access_tier")
+    .eq("level_id", niveauId).eq("subject_id", seance.subject_id).eq("lecon_no", numero).eq("published", true);
+  const texte = texteLecon(Number(numero), textes ?? []);
+  return texte && { numero: Number(numero), ...texte };
+}
+
 /** Leçon de cette séance, et leçons déjà finies dans la matière. */
 export async function leconDe(eleveId: string, niveauId: number, seance: Seance): Promise<{ lecon: Lecon; faits: string[] }> {
   const admin = createAdminClient();
@@ -143,10 +161,10 @@ export async function leconDe(eleveId: string, niveauId: number, seance: Seance)
 }
 
 /** Garde le titre de la leçon donnée. Sans effet si la séance a été reprise entre-temps par une autre conversation. */
-export async function noterCours(seance: Seance, conversationId: string, lecon: Lecon | null, reponse: string) {
+export async function noterCours(seance: Seance, conversationId: string, lecon: Lecon | null, reponse: string, numero: number | null = null) {
   const admin = createAdminClient();
   const titre = (lecon?.titre ?? lireTitre(reponse) ?? titreRepli(seance.matiere, seance.jour)).slice(0, 160);
-  const { error } = await admin.from("seances_cours").update({ titre }).eq("id", seance.id).eq("conversation_id", conversationId);
+  const { error } = await admin.from("seances_cours").update({ titre, ...(numero ? { lecon_no: numero } : {}) }).eq("id", seance.id).eq("conversation_id", conversationId);
   if (error) console.error("[cours] Titre non enregistré:", error.code);
   await admin.from("conversations").update({ title: (leconConnue(titre) ? `Cours : ${titre}` : titre).slice(0, 80) }).eq("id", conversationId);
 }

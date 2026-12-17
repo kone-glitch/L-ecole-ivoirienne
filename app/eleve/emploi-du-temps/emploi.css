@@ -45,3 +45,14 @@
 .emploi-changer summary,
 .emploi-historique summary { padding: 0.4rem 0; font-weight: 700; cursor: pointer; }
 .emploi-historique { display: grid; gap: 0.7rem; margin-top: 1rem; }
+.emploi-lecon { display: flex; align-items: center; gap: 0.25rem; margin-top: 0.1rem; }
+.emploi-suivre { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem; margin-top: 0.8rem; }
+.emploi-suivre p { margin: 0; align-self: center; }
+.emploi-heure select { min-height: 2.9rem; padding: 0.5rem 0.8rem; border: 1px solid var(--theme-border); border-radius: 0.8rem; background: var(--theme-surface); color: var(--theme-text); font-size: 1rem; }
+.emploi-du-jour { margin-bottom: 0.8rem; }
+.emploi-volet > summary { display: flex; align-items: center; gap: 0.6rem; min-height: 2.9rem; cursor: pointer; }
+.emploi-volet > summary svg { flex: none; }
+.emploi-volet > summary span { display: grid; min-width: 0; }
+.emploi-volet > summary small { color: var(--theme-muted); }
+.emploi-volet[open] > summary { margin-bottom: 0.8rem; }
+.emploi-lien { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 700; text-decoration: underline; }

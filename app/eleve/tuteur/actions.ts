@@ -9,7 +9,7 @@ import { missionDe, repondreClasse } from "@/lib/ia";
 import { pieceDuTuteur, reglesPiece } from "@/lib/copie-eleve";
 import { nomTuteur } from "@/lib/nom-tuteur";
 import { consigneCours, DEMANDE_COURS, leconConnue } from "@/lib/cours-du-jour";
-import { coursPermis, emploiPourTuteur, leconDe, libererCours, noterCours, ouvrirCours, partiesDe, seanceDe, type Seance } from "@/lib/cours-eleve";
+import { coursPermis, emploiPourTuteur, leconDe, leconEcrite, libererCours, noterCours, ouvrirCours, partiesDe, seanceDe, type Seance } from "@/lib/cours-eleve";
 import { lireReponse, MESSAGES_TUTEUR, refusImmediat, REGLES_HORS_COURS } from "@/lib/ia/tuteur-classe";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
 
@@ -160,6 +160,19 @@ export async function poserQuestion(formData: FormData) {
     retour(null, "Conversation introuvable.");
   }
 
+  // Leçon écrite de l'emploi du temps : donnée telle quelle, sans appeler l'IA.
+  const ecrite = debutCours && seance ? await leconEcrite(supabase, user.id, moi.level_id, seance) : null;
+  if (ecrite && seance) {
+    const { error } = await admin.from("messages").insert({ conversation_id: conversationId, role: "assistant", content: ecrite.contenu });
+    if (error) {
+      await rembourser();
+      await liberer();
+      retour(null, "Ton cours n’a pas pu être enregistré. Réessaie dans un instant : ta question n’a pas été décomptée.");
+    }
+    await noterCours(seance, conversationId, { titre: ecrite.titre, source: "programme" }, ecrite.contenu, ecrite.numero);
+    redirect(`/eleve/tuteur?c=${conversationId}&${suitePiece}`);
+  }
+
   // Mémoire : les derniers messages de cette conversation, avant la question actuelle
   const { data: precedents } = await supabase
     .from("messages")
@@ -306,6 +319,7 @@ export async function poserQuestion(formData: FormData) {
         lecon,
         faits,
         debut: debutCours,
+        ecrite: Boolean(seance.lecon_no),
         parties: debutCours || !conversationId ? [] : await partiesDe(conversationId),
         // Matière payée avec LEI Spécial : même longueur de réponse que le niveau payé, pendant son cours.
         offre: payees?.premium.includes(seance.subject_id) ? "premium" : tier === "gratuit" && payees?.toutes.includes(seance.subject_id) ? "standard" : tier,

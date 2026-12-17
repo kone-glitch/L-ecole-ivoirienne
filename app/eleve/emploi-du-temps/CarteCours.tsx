@@ -14,7 +14,7 @@ const ETATS: Record<EtatCours, string> = {
 };
 
 /** Un cours, son état et ce que l'élève peut faire maintenant. */
-export default function CarteCours({ cours, maintenant, date }: { cours: Seance; maintenant: Date; date?: string }) {
+export default function CarteCours({ cours, maintenant, date, officiel = false }: { cours: Seance; maintenant: Date; date?: string; officiel?: boolean }) {
   const etat = etatCours(cours, maintenant);
   const lien = cours.conversation_id ? `/eleve/tuteur?c=${cours.conversation_id}&seance=${cours.id}` : null;
   // Commencé mais sans conversation : la leçon n'a pas pu être donnée, l'élève la redemande. Le jour même seulement.
@@ -56,7 +56,7 @@ export default function CarteCours({ cours, maintenant, date }: { cours: Seance;
         {cours.titre ? <span>{cours.titre}</span> : null}
         {etat === "verrouille" ? <small>Ce cours s’ouvre à {heureLisible(cours.heure)}.</small> : null}
         {etat === "en_retard" ? <small>Commence-le aujourd’hui, sinon il sera compté manqué.</small> : null}
-        {etat === "manque" ? <small>Il sera repris à ta prochaine séance de cette matière.</small> : null}
+        {etat === "manque" ? <small>{officiel ? "Rattrape-le : la leçon reste ouverte dans ta bibliothèque." : "Il sera repris à ta prochaine séance de cette matière."}</small> : null}
         {commenceEnRetard(cours) ? <small>Commencé en retard.</small> : null}
       </div>
       <span className="emploi-etat">

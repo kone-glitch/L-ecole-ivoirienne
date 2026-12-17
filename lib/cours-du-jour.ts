@@ -62,6 +62,8 @@ export function consigneCours(c: {
   faits: string[];
   /** Vrai pour le premier message du cours, faux pour la suite et les questions. */
   debut: boolean;
+  /** Vrai si la leçon écrite a déjà été donnée en entier. */
+  ecrite?: boolean;
   parties: string[];
   offre: keyof typeof MOTS_REPONSE;
 }): string {
@@ -69,6 +71,13 @@ export function consigneCours(c: {
     "objectif, rappel utile, définitions, explication progressive, méthode, exemples résolus étape par étape, erreurs fréquentes, résumé à retenir, puis exercices d'entraînement sans leur solution";
   const longueur =
     "- Le cours est complet : aucune limite de mots de ces règles ne doit le raccourcir. Un message fait 900 mots au maximum. Si le cours est plus long, finis la partie en cours, ne commence pas la suivante, et termine en invitant l'élève à écrire « continue ».";
+  if (!c.debut && c.ecrite)
+    return [
+      `COURS DU JOUR. L'élève vient de recevoir en entier sa leçon écrite de ${c.matiere}${c.lecon.titre ? ` : « ${c.lecon.titre} »` : ""}. Elle est dans la conversation et dans les documents de référence.`,
+      "- Réponds à partir de cette leçon, avec ses mots et ses notations. Ne la recopie pas et ne la contredis pas.",
+      "- Si l'élève écrit « continue », dis que la leçon est complète et propose-lui un court exercice d'entraînement sur elle.",
+      `- Réponds en ${MOTS_REPONSE[c.offre]} mots au maximum.`,
+    ].join("\n");
   if (!c.debut)
     return [
       `COURS DU JOUR. Tu donnes à l'élève son cours de ${c.matiere}${c.lecon.titre ? ` : « ${c.lecon.titre} »` : ""}. La conversation porte sur ce cours.`,

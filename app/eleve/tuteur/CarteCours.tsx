@@ -18,7 +18,7 @@ export default function CarteCours({ seance, eleve, nom, donne }: { seance: Sean
       </h2>
       {donne ? (
         <>
-          <p>Lis ton cours, puis pose tes questions en bas de la page. Écris « continue » s’il reste une suite. Télécharge-le : il reste ici au moins 30 jours.</p>
+          <p>Lis ton cours, puis pose tes questions en bas de la page. {seance.lecon_no ? "" : "Écris « continue » s’il reste une suite. "}Télécharge-le : il reste ici au moins 30 jours.</p>
           <div className="cours-actions">
             <BoutonCopie id={seance.id} eleve={eleve} titre={lecon ? titreLecon(seance.numero, lecon) : seance.matiere}
               matiere={seance.matiere} numero={seance.numero} libelle="Télécharger le cours" genre="cours" />

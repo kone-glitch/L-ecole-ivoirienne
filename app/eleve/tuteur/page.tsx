@@ -18,6 +18,7 @@ import { nomTuteur } from "@/lib/nom-tuteur";
 import { seanceDe } from "@/lib/cours-eleve";
 import BoutonCours from "./BoutonCours";
 import CarteCours from "./CarteCours";
+import EmploiClasse from "../emploi-du-temps/EmploiClasse";
 
 export default async function Page({
   searchParams,
@@ -128,7 +129,7 @@ export default async function Page({
       ) : null}
       {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
-      {seance ? <CarteCours seance={seance} eleve={user.id} nom={nom} donne={coursDonne} /> : null}
+      {seance ? <CarteCours seance={seance} eleve={user.id} nom={nom} donne={coursDonne} /> : piece || messages?.length ? null : <EmploiClasse eleveId={user.id} depuis="tuteur" />}
 
       <div className="mb-6 flex flex-col gap-4">
         {seance && !coursDonne ? null : messages && messages.length > 0 ? (
@@ -172,10 +173,10 @@ export default async function Page({
           <div>
             <p className="font-bold">Tu as atteint ton quota quotidien du tuteur.</p>
             <p className="text-sm text-slate-600">
-              {seance && coursDonne ? "S’il reste une suite à ton cours, tu peux encore la demander. Tes autres questions attendront demain." : "Consulte les abonnements pour voir les formules disponibles."}
+              {seance && coursDonne && !seance.lecon_no ? "S’il reste une suite à ton cours, tu peux encore la demander. Tes autres questions attendront demain." : "Consulte les abonnements pour voir les formules disponibles."}
             </p>
           </div>
-          {seance && coursDonne ? (
+          {seance && coursDonne && !seance.lecon_no ? (
             <form action={poserQuestion}>
               <input type="hidden" name="c" value={c ?? ""} />
               <input type="hidden" name="seance" value={seance.id} />
