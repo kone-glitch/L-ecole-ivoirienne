@@ -1,7 +1,8 @@
-﻿import { questionsParJour } from "@/lib/questions-jour";
+import { questionsParJour } from "@/lib/questions-jour";
 import { redirect } from "next/navigation";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { createClient } from "@/lib/supabase/server";
+import Image from "next/image";
 import Link from "next/link";
 import { Download, MessageCirclePlus, Paperclip } from "lucide-react";
 import BandeauAbonnement from "../../BandeauAbonnement";
@@ -89,8 +90,8 @@ export default async function Page({
   const derniere = dernier?.role === "assistant" ? dernier : null;
 
   return (
-    <main className="student-tutor-page mx-auto max-w-3xl">
-      <header className="student-page-header">
+    <main className="student-tutor-page student-chat-shell mx-auto max-w-3xl">
+      <header className="student-page-header student-chat-header">
         <div>
           <span className="student-page-eyebrow">Besoin d’aide ?</span>
           <h1 className="font-display text-3xl font-extrabold leading-tight">{nom}, ton tuteur</h1>
@@ -131,13 +132,13 @@ export default async function Page({
 
       {seance ? <CarteCours seance={seance} eleve={user.id} nom={nom} donne={coursDonne} /> : piece || messages?.length ? null : <EmploiClasse eleveId={user.id} depuis="tuteur" />}
 
-      <div className="mb-6 flex flex-col gap-4">
+      <div className="student-chat-thread mb-6 flex flex-col gap-4">
         {seance && !coursDonne ? null : messages && messages.length > 0 ? (
           messages.map((m) =>
             m.role === "user" ? (
               <div
                 key={m.id}
-                className="student-message-user ml-auto max-w-[88%] rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
+                className="student-message-user student-chat-bubble student-chat-bubble-user ml-auto max-w-[88%] rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
               >
                 <Contenu texte={m.content} />
               </div>
@@ -145,9 +146,12 @@ export default async function Page({
               <div
                 key={m.id}
                 id={`reponse-${m.id}`}
-                className="student-message-assistant scroll-mt-24 mr-auto w-full max-w-[96%] rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
+                className="student-message-assistant student-chat-bubble student-chat-bubble-assistant scroll-mt-24 mr-auto w-full max-w-[96%] rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed"
               >
-                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-orange-700">{nom}</p>
+                <div className="student-message-heading">
+                  <Image src="/logo-ecole.png" alt="" width={245} height={256} className="student-message-avatar" />
+                  <p className="student-message-agent mb-0 text-xs font-bold uppercase tracking-wide">{nom}</p>
+                </div>
                 <Contenu texte={m.content} />
                 <div className="mt-3 border-t border-slate-200 pt-2 text-xs">
                   {peutTelecharger ? (
@@ -190,7 +194,7 @@ export default async function Page({
         </section>
       ) : seance && !coursDonne ? null : (
         <>
-          <form action={poserQuestion} className={`student-composer verre-fort flex flex-col gap-3 p-3 ${messages?.length ? "sticky bottom-3" : "is-nouvelle"}`}>
+          <form action={poserQuestion} className={`student-composer student-chat-composer verre-fort flex flex-col gap-3 p-3 ${messages?.length ? "sticky bottom-3" : "is-nouvelle"}`}>
             <input type="hidden" name="c" value={c ?? ""} />
             {seance ? <input type="hidden" name="seance" value={seance.id} /> : null}
             {piece ? (
@@ -254,3 +258,4 @@ export default async function Page({
     </main>
   );
 }
+

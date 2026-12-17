@@ -260,6 +260,47 @@
   border-bottom: 1px solid var(--student-border);
 }
 
+.student-topbar-leading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.student-workspace-brand {
+  display: inline-flex;
+  min-height: 2.75rem;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--student-text);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.student-workspace-brand-logo {
+  width: auto;
+  height: 2.35rem;
+  object-fit: contain;
+}
+
+.student-workspace-brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student-workspace-brand:hover {
+  color: var(--student-primary);
+}
+
+.student-workspace-brand:focus-visible {
+  border-radius: 0.6rem;
+  outline: 3px solid var(--theme-link);
+  outline-offset: 3px;
+}
+
 .student-workspace-topbar-label {
   color: var(--student-muted);
   font-size: 0.72rem;
@@ -1153,6 +1194,60 @@
   letter-spacing: -0.035em;
 }
 
+.student-chat-shell {
+  max-width: 62rem !important;
+}
+
+.student-chat-header,
+.student-chat-thread,
+.student-chat-composer {
+  width: min(100%, 56rem);
+  margin-inline: auto;
+}
+
+.student-chat-header {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--student-border);
+}
+
+.student-chat-thread {
+  padding-inline: clamp(0rem, 2vw, 1.1rem);
+}
+
+.student-chat-bubble {
+  line-height: 1.7;
+}
+
+.student-chat-bubble-user {
+  max-width: min(88%, 42rem) !important;
+}
+
+.student-chat-bubble-assistant {
+  max-width: 100% !important;
+}
+
+.student-message-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.7rem;
+}
+
+.student-message-avatar {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  padding: 0.16rem;
+  border: 1px solid var(--student-border);
+  border-radius: 0.65rem;
+  object-fit: contain;
+  background: #fffdf8;
+}
+
+.student-message-agent {
+  color: var(--student-primary) !important;
+}
+
 .student-message-user {
   border-color: color-mix(in srgb, var(--student-primary) 27%, var(--student-border)) !important;
   color: var(--student-text);
@@ -1259,6 +1354,15 @@
   border-radius: var(--theme-radius-card);
   background: var(--student-surface);
   box-shadow: 0 12px 34px color-mix(in srgb, var(--student-text) 10%, transparent);
+}
+
+.student-chat-composer {
+  position: sticky;
+  z-index: 12;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  margin-top: 0.75rem;
+  backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--student-surface) 92%, transparent);
 }
 
 .student-composer textarea {
@@ -1418,6 +1522,14 @@
     padding-right: 3rem;
   }
 
+  .student-workspace-brand-name {
+    display: none;
+  }
+
+  .student-workspace-brand-logo {
+    height: 2.1rem;
+  }
+
   .student-sidebar.is-open {
     transform: translateX(0);
   }
@@ -1514,6 +1626,20 @@
   .student-composer:not(.is-nouvelle) {
     position: sticky;
     bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .student-chat-header,
+  .student-chat-thread,
+  .student-chat-composer {
+    width: 100%;
+  }
+
+  .student-chat-thread {
+    padding-inline: 0;
+  }
+
+  .student-chat-bubble-user {
+    max-width: 94% !important;
   }
 
   .student-history-row {
@@ -2403,3 +2529,4 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
 .cours-actions .copie-etat { order: 1; }
 .cours-fini { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; }
 .cours-carte > p a { font-weight: 700; text-decoration: underline; }
+
