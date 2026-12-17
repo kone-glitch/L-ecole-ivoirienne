@@ -5,6 +5,7 @@ import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
 import { textesHonnetes } from "@/lib/promesses";
 import LiensLegaux from "./LiensLegaux";
 import MarqueEcole from "./MarqueEcole";
+import InstallerApplication from "./InstallerApplication";
 import {
   avantagesOffre,
   dureeForfait,
@@ -153,6 +154,8 @@ export default async function Home() {
             </div>
           </aside>
         </section>
+
+        <InstallerApplication placement="home" />
 
         <section id="home-offers" className="home-offers" aria-labelledby="home-offers-title">
           <div className="home-section-heading home-offers-heading">
