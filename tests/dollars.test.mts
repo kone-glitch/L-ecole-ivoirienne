@@ -27,6 +27,12 @@ test("dollars : un prix saisi devient un montant accepté en FCFA", () => {
 
 test("dollars : réservés à l'administrateur principal", () => {
   const lire = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-  for (const f of ["page", "statistiques/page", "utilisateurs/page"]) assert.match(lire(`app/admin/${f}.tsx`), /isPrincipal \? await tauxDuJour\(\) : null/);
+  for (const f of ["page", "statistiques/page"]) assert.match(lire(`app/admin/${f}.tsx`), /isPrincipal \? await tauxDuJour\(\) : null/);
   for (const f of ["paiements", "parrainage", "special", "offres"]) assert.match(lire(`app/admin/${f}/page.tsx`), /await requirePrincipalAdmin\(\);\r?\n  const taux\w* = await tauxDuJour/);
+});
+
+test("utilisateurs : aucune activation manuelle non vérifiée", () => {
+  const page = readFileSync(new URL("../app/admin/utilisateurs/page.tsx", import.meta.url), "utf8");
+  const actions = readFileSync(new URL("../app/admin/utilisateurs/actions.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(page + actions, /activerManuellement/);
 });

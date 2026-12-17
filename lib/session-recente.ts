@@ -15,7 +15,7 @@ export function sessionDeRecuperation(jeton: string | null | undefined, maintena
     const secondes = maintenant / 1000;
     return methodes.some(
       (m) =>
-        typeof m?.method === "string" &&
+        (m?.method === "recovery" || m?.method === "otp") &&
         typeof m.timestamp === "number" &&
         m.timestamp <= secondes + 300 &&
         secondes - m.timestamp <= DUREE_MAX_SECONDES,
@@ -29,7 +29,10 @@ export function sessionDeRecuperation(jeton: string | null | undefined, maintena
 export function sessionParMotDePasse(jeton: string | null | undefined): boolean {
   try {
     const contenu = JSON.parse(Buffer.from((jeton ?? "").split(".")[1] ?? "", "base64url").toString("utf8"));
-    return Array.isArray(contenu?.amr) && contenu.amr.some((m: { method?: unknown }) => m?.method === "password");
+    if (!Array.isArray(contenu?.amr)) return false;
+    const methodes = contenu.amr as { method?: unknown }[];
+    return methodes.some((m) => m?.method === "password")
+      && !methodes.some((m) => ["recovery", "otp", "magiclink", "anonymous"].includes(String(m?.method)));
   } catch {
     return false;
   }

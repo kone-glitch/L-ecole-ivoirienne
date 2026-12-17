@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { sessionDeRecuperation } from "@/lib/session-recente";
@@ -30,6 +31,11 @@ export async function definirNouveauMotDePasse(formData: FormData) {
   if (!sessionDeRecuperation(session?.access_token)) {
     redirect(`/mot-de-passe-oublie?erreur=lien${planId ? `&plan=${planId}` : ""}`);
   }
+
+  // La récupération par courriel ne permet pas de réinitialiser un compte administrateur.
+  const { data: profil, error: erreurProfil } = await createAdminClient()
+    .from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (erreurProfil || !profil || profil.role === "admin") versErreur("mise-a-jour", planId);
 
   const { error } = await supabase.auth.updateUser({ password: motDePasse });
   if (error) versErreur("mise-a-jour", planId);

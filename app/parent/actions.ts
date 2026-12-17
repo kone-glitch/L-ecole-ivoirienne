@@ -1,5 +1,6 @@
 ﻿"use server";
 
+import { codeFamilleValide } from "@/lib/code-famille";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -76,10 +77,15 @@ export async function ajouterEnfant(formData: FormData) {
     p_username: identifiant,
     p_level: niveau,
   });
-  if (erreurProfil || statut !== "ok") {
+  if (erreurProfil || typeof statut !== "string") {
+    // Une réponse réseau perdue peut suivre une insertion déjà validée.
+    // Ne pas supprimer automatiquement le compte Auth dans ce cas.
+    console.error("[famille] Résultat de création à vérifier", cree.user!.id, erreurProfil?.code);
+    retour(AJOUT_INDISPONIBLE);
+  }
+  if (statut !== "ok") {
     const { error: erreurNettoyage } = await admin.auth.admin.deleteUser(cree.user!.id);
     if (erreurNettoyage) console.error("[famille] Compte sans profil à supprimer:", cree.user!.id);
-    if (erreurProfil) console.error("[famille] Création du profil refusée:", erreurProfil.code);
     retour(statut === "capacite" ? CAPACITE_ATTEINTE : "Erreur lors de la création du compte de l'enfant.");
   }
 
@@ -98,7 +104,7 @@ export async function lierEnfant(formData: FormData) {
 
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role !== "parent") retour("Action réservée aux parents.");
-  if (!/^[A-Z0-9]{6}$/.test(code)) retour("Code invalide : il contient 6 caractères.");
+  if (!codeFamilleValide(code)) retour("Code invalide : il contient 12 caractères. Demandez à l’élève de renouveler son code si nécessaire.");
 
   // Capacité, limite d'essais, liaison et enregistrement de l'essai : une seule opération en base,
   // pour que des demandes simultanées ne contournent aucune limite.

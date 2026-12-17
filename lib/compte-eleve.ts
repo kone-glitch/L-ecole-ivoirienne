@@ -1,16 +1,11 @@
 import "server-only";
+import { nouveauCodeFamille } from "@/lib/code-famille";
 
 import { adresseVisiteur, essaiAutorise } from "@/lib/limites";
 import { conditionsAcceptees, REFUS_CONDITIONS } from "@/lib/legal";
 import { parrainDeLInscription } from "@/lib/parrainage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normaliserTelephone } from "@/lib/telephone";
-
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-function codeFamille(): string {
-  const octets = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(octets, (o) => ALPHABET[o % ALPHABET.length]).join("");
-}
 
 /** Vérifie les champs communs aux inscriptions élève et candidat. */
 export function lireIdentite(formData: FormData) {
@@ -62,7 +57,7 @@ export async function creerCompteEleve(
       level_id: niveau,
       parent_id: null,
       self_registered: true,
-      family_code: codeFamille(),
+      family_code: nouveauCodeFamille(),
       referred_by: parrainage.id,
     });
     if (!erreurProfil) return { ok: true, id: cree.user.id, email };

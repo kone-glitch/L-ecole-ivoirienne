@@ -30,7 +30,7 @@ export default function CodeFamille({ code, erreur }: { code: string | null; err
           « Lier un enfant déjà inscrit ».
         </p>
 
-        {code ? (
+        {code && /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{12}$/.test(code) ? (
           <div className="student-family-code-row">
             <output className="student-family-code" aria-label={`Code famille ${code}`}>{code}</output>
             <button type="button" onClick={copierCode} className="student-family-copy-button">
@@ -41,7 +41,7 @@ export default function CodeFamille({ code, erreur }: { code: string | null; err
         ) : (
           <form action={genererCodeFamille}>
             <button type="submit" className="student-family-copy-button">
-              <Link2 size={16} aria-hidden="true" /> Créer mon code famille
+              <Link2 size={16} aria-hidden="true" /> {code ? "Renouveler mon code famille" : "Créer mon code famille"}
             </button>
           </form>
         )}

@@ -1,14 +1,11 @@
-import { enDollars } from "@/lib/dollars";
-import { tauxDuJour } from "@/lib/taux-dollar";
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { specialDesEleves } from "@/lib/special-suivi";
 import BoutonConfirme from "../../BoutonConfirme";
-import { activerManuellement, retirerAbonnement } from "./actions";
+import { retirerAbonnement } from "./actions";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
-const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const ROLES: Record<string, string> = { parent: "Parent", student: "Élève", admin: "Admin" };
 const RANG: Record<string, number> = { gratuit: 0, standard: 1, premium: 2 };
 const date = (d: string) =>
@@ -21,8 +18,6 @@ export default async function Page({
 }) {
   const { q, erreur, ok } = await searchParams;
   const access = await requireAdminPermission("users:read");
-  const taux = access.isPrincipal ? await tauxDuJour() : null;
-  const prix = (n: number) => enDollars(n, taux);
   const supabase = createAdminClient();
   const peutGerer = access.isPrincipal || access.permissions.includes("users:manage");
 
@@ -79,11 +74,7 @@ export default async function Page({
         .gt("ends_at", new Date().toISOString())
     : { data: [] };
   const { data: niveaux } = await supabase.from("levels").select("id, name");
-  const { data: plans } = await supabase
-    .from("plans")
-    .select("id, tier, period, price_xof, duration_days")
-    .eq("active", true)
-    .order("duration_days");
+
 
   const specialDe = await specialDesEleves(liste.filter((c) => c.role === "student").map((c) => c.id));
 
@@ -168,41 +159,9 @@ export default async function Page({
                   <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
                     Gérer l'abonnement
                   </summary>
-                  {!access.isPrincipal ? (
-                    <p className="mt-3 text-sm text-slate-600">
-                      L'activation d'un paiement reçu hors du site est réservée à l'administrateur principal.
-                    </p>
-                  ) : (
-                  <form action={activerManuellement} className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <input type="hidden" name="user_id" value={c.id} />
-                    <select name="plan_id" required defaultValue="" className="rounded border p-2">
-                      <option value="" disabled>Offre et durée</option>
-                      {plans?.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {NOMS[p.tier]} · {PERIODES[p.period] ?? p.period} — {prix(p.price_xof)}
-                        </option>
-                      ))}
-                    </select>
-                    <select name="moyen" required defaultValue="" className="rounded border p-2">
-                      <option value="" disabled>Moyen de paiement reçu</option>
-                      <option value="wave">Wave</option>
-                      <option value="orange">Orange Money</option>
-                      <option value="mtn">MTN Money</option>
-                      <option value="moov">Moov Money</option>
-                      <option value="especes">Espèces</option>
-                      <option value="autre">Autre</option>
-                    </select>
-                    <input
-                      name="reference"
-                      required
-                      placeholder="Référence de la transaction reçue"
-                      className="rounded border p-2 sm:col-span-2"
-                    />
-                    <button className="rounded-lg bg-emerald-600 p-2 font-semibold text-white hover:bg-emerald-700 sm:col-span-2">
-                      Activer l'abonnement
-                    </button>
-                  </form>
-                  )}
+                  <p className="mt-3 text-sm text-slate-600">
+                    Les abonnements payants sont activés après confirmation du paiement.
+                  </p>
                   {o.offre !== "gratuit" && (
                     <form action={retirerAbonnement} className="mt-2">
                       <input type="hidden" name="user_id" value={c.id} />

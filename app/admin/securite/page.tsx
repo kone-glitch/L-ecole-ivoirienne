@@ -14,10 +14,9 @@ export default async function Page({
   await requirePrincipalAdmin();
   const { ok, erreur } = await searchParams;
   const admin = createAdminClient();
-  const [{ data: profils }, { data: membres }, { data: controle }] = await Promise.all([
+  const [{ data: profils }, { data: membres }] = await Promise.all([
     admin.from("profiles").select("id, full_name, role, phone").order("full_name").limit(1000),
     admin.from("admin_members").select("user_id, permissions, active").order("created_at"),
-    admin.from("platform_admin_control").select("primary_admin_id").eq("singleton", true).single(),
   ]);
 
   const comptes = (profils ?? []) as Profil[];
@@ -37,7 +36,7 @@ export default async function Page({
       <section className="site-settings-panel">
         <div className="security-principal-banner">
           <span>Administrateur principal</span>
-          <code>{controle?.primary_admin_id}</code>
+          <code>Identifiant interne masqué</code>
         </div>
         <h2>Ajouter ou mettre à jour un administrateur secondaire</h2>
         <p className="site-settings-muted">Le compte doit déjà exister. Son rôle précédent sera conservé et restauré si ses accès sont retirés.</p>
@@ -48,7 +47,7 @@ export default async function Page({
               <option value="" disabled>Choisir un compte parent ou élève</option>
               {candidats.map((profil) => (
                 <option key={profil.id} value={profil.id}>
-                  {(profil.full_name || "Sans nom") + " · " + (profil.role === "student" ? "Élève" : "Parent") + " · " + profil.id}
+                  {(profil.full_name || "Sans nom") + " · " + (profil.role === "student" ? "Élève" : "Parent")}
                 </option>
               ))}
             </select>
@@ -76,7 +75,7 @@ export default async function Page({
                 <li key={membre.user_id}>
                   <div>
                     <strong>{profil?.full_name || "Compte sans nom"}</strong>
-                    <p>{membre.user_id} · {membre.active ? "Actif" : "Désactivé"}</p>
+                    <p>{membre.active ? "Actif" : "Désactivé"}</p>
                   </div>
                   <div className="security-member-actions">
                     <form action={enregistrerAccesAdmin} className="security-member-permissions">

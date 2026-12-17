@@ -1,7 +1,6 @@
-﻿const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+﻿
 
 type Tour = { role: string; content: string };
-type Message = { role: "user" | "model"; parts: { text: string }[] };
 
 export const REGLES_FORMAT = [
   "Format de réponse : un texte clair et aéré, agréable à lire sur un téléphone.",
@@ -35,22 +34,6 @@ export const REGLES_MEMOIRE = [
   "Ne recommence jamais la leçon depuis le début quand l'élève pose une question de suite.",
 ].join("\n");
 
-// Transforme l'historique en vrais tours de conversation
-function construireTours(historique: Tour[]): Message[] {
-  const tours: Message[] = [];
-  for (const m of historique) {
-    const role = m.role === "assistant" ? "model" : "user";
-    const dernier = tours[tours.length - 1];
-    if (dernier && dernier.role === role) {
-      dernier.parts[0].text += "\n\n" + m.content;
-    } else {
-      tours.push({ role, parts: [{ text: m.content }] });
-    }
-  }
-  while (tours.length > 0 && tours[0].role !== "user") tours.shift();
-  return tours;
-}
-
 // Garde les formules intactes, nettoie seulement le texte autour
 function nettoyerTexte(texte: string): string {
   let t = texte;
@@ -82,61 +65,10 @@ export function nettoyer(texte: string): string {
 }
 
 export async function demanderIA(
-  consigne: string,
+  _consigne: string,
   question: string,
   historique: Tour[] = []
 ): Promise<string> {
-  const cle = process.env.GEMINI_API_KEY;
-  if (!cle) throw new Error("CLE_ABSENTE");
-  const modele = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
-
-  const tours = construireTours(historique);
-  const dernierTour = tours[tours.length - 1];
-  if (dernierTour && dernierTour.role === "user") {
-    dernierTour.parts[0].text += "\n\n" + question;
-  } else {
-    tours.push({ role: "user", parts: [{ text: question }] });
-  }
-
-  let dernierStatut = 0;
-  const limite = AbortSignal.timeout(150_000);
-  for (let essai = 0; essai < 3; essai++) {
-    if (essai > 0) await pause(1500 * essai);
-
-    const reponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modele}:generateContent`,
-      {
-        method: "POST",
-        signal: limite,
-        headers: { "Content-Type": "application/json", "x-goog-api-key": cle },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [
-              {
-                text:
-                  consigne + "\n" + REGLES_FORMAT + "\n" + REGLES_PEDAGOGIE + "\n" + REGLES_MEMOIRE,
-              },
-            ],
-          },
-          contents: tours,
-          generationConfig: { temperature: 0.4, maxOutputTokens: 4000 },
-        }),
-      }
-    );
-
-    dernierStatut = reponse.status;
-    if (reponse.status === 429) throw new Error("TROP_DE_DEMANDES");
-    if (reponse.status === 500 || reponse.status === 503) continue;
-    if (!reponse.ok) throw new Error("ERREUR_IA_" + reponse.status);
-
-    const donnees = await reponse.json();
-    const texte = (donnees.candidates?.[0]?.content?.parts ?? [])
-      .map((p: { text?: string }) => p.text ?? "")
-      .join("")
-      .trim();
-    if (!texte) throw new Error("REPONSE_VIDE");
-    return nettoyer(texte);
-  }
-
-  throw new Error(dernierStatut === 503 ? "SURCHARGE" : "ERREUR_IA_" + dernierStatut);
+  const { demanderIADepensee } = await import("./gemini-serveur");
+  return nettoyer(await demanderIADepensee(question, historique));
 }

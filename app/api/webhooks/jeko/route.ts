@@ -99,6 +99,7 @@ export async function POST(request: Request) {
       console.error("[jeko-webhook] Traitement impossible", error.code);
       return reponse(500, { error: "Service indisponible." });
     }
+    if (resultat === "retry") return reponse(503, { error: "Confirmation en cours. Réessaie plus tard." });
     if (resultat === "processed" || resultat === "already_processed" || resultat === "ignored") {
       return reponse(200, { received: true, result: resultat });
     }

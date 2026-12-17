@@ -1,15 +1,9 @@
 "use server";
 
-import { randomInt } from "node:crypto";
+import { nouveauCodeFamille, codeFamilleValide } from "@/lib/code-famille";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function nouveauCodeFamille() {
-  return Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
-}
 
 export async function genererCodeFamille() {
   const supabase = await createClient();
@@ -25,7 +19,7 @@ export async function genererCodeFamille() {
     .eq("id", user.id)
     .maybeSingle();
   if (profil?.role !== "student") redirect("/parent");
-  if (profil.parent_id || profil.family_code) redirect("/eleve");
+  if (profil.parent_id || codeFamilleValide(profil.family_code)) redirect("/eleve");
 
   for (let essai = 0; essai < 8; essai++) {
     const code = nouveauCodeFamille();
@@ -36,15 +30,17 @@ export async function genererCodeFamille() {
       .maybeSingle();
     if (dejaUtilise) continue;
 
-    const { data: miseAJour, error } = await admin
+    let miseAJourQuery = admin
       .from("profiles")
       .update({ family_code: code })
       .eq("id", user.id)
       .eq("role", "student")
       .is("parent_id", null)
-      .is("family_code", null)
-      .select("id")
-      .maybeSingle();
+;
+    miseAJourQuery = profil.family_code
+      ? miseAJourQuery.eq("family_code", profil.family_code)
+      : miseAJourQuery.is("family_code", null);
+    const { data: miseAJour, error } = await miseAJourQuery.select("id").maybeSingle();
     if (!error && miseAJour) redirect("/eleve");
   }
 

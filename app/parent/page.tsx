@@ -277,8 +277,8 @@ export default async function Page({
             <input
               name="code"
               required
-              maxLength={6}
-              placeholder="Code (6 caractères)"
+              maxLength={12}
+              placeholder="Code (12 caractères)"
               className="parent-code-input w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 uppercase"
             />
             <button type="submit" className="parent-button parent-button-primary shrink-0">
