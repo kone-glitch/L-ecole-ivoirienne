@@ -64,3 +64,102 @@ export function groupesMatieres<T>(liste: T[], nom: (x: T) => string): [string, 
   const langues = liste.filter((x) => LANGUES.has(nom(x)));
   return ([["Langues", langues], ["Autres matières", liste.filter((x) => !langues.includes(x))]] as [string, T[]][]).filter(([, l]) => l.length);
 }
+
+export type ProgrammeLecon = { numero: number; titre: string };
+
+/**
+ * Les ressources issues des fiches LEI portent un identifiant stable qui
+ * contient le vrai numéro de la leçon. Il est prioritaire sur un ancien
+ * `lecon_no` éventuellement mal renseigné (par exemple un sujet BAC placé en
+ * leçon 17).
+ */
+const CLE_LEI_NUMERO = /^lei-.+-(\d+)-(?:gratuit|standard|premium)$/i;
+export function numeroLeconCanonique(
+  numero: number | null | undefined,
+  titre: string | null | undefined,
+  cleLecon: string | null | undefined,
+  programme: ProgrammeLecon[] = [],
+): number | null {
+  const depuisCle = cleLecon?.match(CLE_LEI_NUMERO)?.[1];
+  const candidat = depuisCle ? Number(depuisCle) : numeroLecon(numero, titre);
+  if (!candidat) return null;
+  // Quand le registre du programme est disponible, aucune autre valeur ne
+  // peut être affichée comme une leçon.
+  return programme.length && !programme.some((p) => p.numero === candidat) ? null : candidat;
+}
+
+const SUJET_TYPE_BAC = /(?:sujet|évaluation|evaluation)\s+type\s+(?:bac|bepc)|type\s+(?:bac|bepc)/i;
+const SUJET_BAC_GENERAL = /(?:sujet|annale|devoir\s+blanc|examen\s+blanc|épreuve|epreuve|bac\s+général|bac\s+general|giga\s+examen)/i;
+
+/** Un exercice d'évaluation attaché à une leçon, et non un cours. */
+export function estSujetTypeBac(type: string, titre: string): boolean {
+  return type === "exercice" && SUJET_TYPE_BAC.test(titre);
+}
+
+/** Un sujet qui couvre plusieurs leçons et ne doit pas recevoir de numéro. */
+export function estSujetBacGeneral(type: string, titre: string): boolean {
+  return type !== "cours" && SUJET_BAC_GENERAL.test(titre) && !estSujetTypeBac(type, titre);
+}
+
+export type ClassementRessources<T> = {
+  lecons: { numero: number; titre: string | null; ressources: T[] }[];
+  sujetsTypeBac: { numero: number; titre: string | null; ressources: T[] }[];
+  bacGeneral: T[];
+  complements: T[];
+};
+
+/**
+ * Classe les ressources sans inventer de leçon : les numéros qui ne sont pas
+ * dans le programme (ou qui identifient un sujet transversal) sortent des
+ * groupes de leçons.
+ */
+export function classerRessources<T>(
+  liste: T[],
+  options: {
+    programme?: ProgrammeLecon[];
+    numero: (x: T) => number | null | undefined;
+    titre: (x: T) => string;
+    type: (x: T) => string;
+    cleLecon?: (x: T) => string | null | undefined;
+  },
+): ClassementRessources<T> {
+  const programme = options.programme ?? [];
+  const groupes = new Map<number, { titre: string | null; ressources: T[] }>();
+  const sujets = new Map<number, { titre: string | null; ressources: T[] }>();
+  const bacGeneral: T[] = [];
+  const complements: T[] = [];
+
+  for (const x of liste) {
+    const titre = options.titre(x);
+    const type = options.type(x);
+    const numero = numeroLeconCanonique(options.numero(x), titre, options.cleLecon?.(x), programme);
+    const programmeLecon = numero ? programme.find((p) => p.numero === numero) : null;
+    const rattache = numero !== null && (
+      programme.length > 0 ||
+      Boolean(options.cleLecon?.(x)) ||
+      type === "cours" ||
+      DEJA_NUMEROTE.test(titre)
+    );
+
+    if (estSujetTypeBac(type, titre) && rattache && numero !== null) {
+      const groupe = sujets.get(numero) ?? { titre: programmeLecon?.titre ?? null, ressources: [] };
+      groupe.ressources.push(x);
+      if (!groupe.titre && type === "exercice") groupe.titre = titre.replace(/\s*[·:-]\s*(?:évaluation|evaluation)\s+type\s+(?:bac|bepc).*$/i, "").trim();
+      sujets.set(numero, groupe);
+    } else if (rattache && numero !== null && !estSujetBacGeneral(type, titre)) {
+      const groupe = groupes.get(numero) ?? { titre: programmeLecon?.titre ?? null, ressources: [] };
+      groupe.ressources.push(x);
+      if (!groupe.titre && type === "cours") groupe.titre = titre;
+      groupes.set(numero, groupe);
+    } else if (estSujetBacGeneral(type, titre)) {
+      bacGeneral.push(x);
+    } else {
+      complements.push(x);
+    }
+  }
+
+  const versListe = (m: Map<number, { titre: string | null; ressources: T[] }>) => [...m]
+    .sort(([a], [b]) => a - b)
+    .map(([numero, groupe]) => ({ numero, ...groupe }));
+  return { lecons: versListe(groupes), sujetsTypeBac: versListe(sujets), bacGeneral, complements };
+}

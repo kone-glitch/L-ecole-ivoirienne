@@ -6,6 +6,8 @@ import OngletsBibliotheque from "../OngletsBibliotheque";
 import QuizEtSujets from "./QuizEtSujets";
 import { matieresSpeciales, offresAvec } from "@/lib/classe-examens";
 import { matieresDeClasse } from "@/lib/matieres-classe";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { ProgrammeLecon } from "@/lib/lecons";
 import { ArrowLeft, Search } from "lucide-react";
 
 const TYPES: [string, string][] = [
@@ -90,7 +92,7 @@ export default async function Page({
 
   let requete = supabase
     .from("resources")
-    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id, lecon_no, access_tier, subjects(name)")
+    .select("id, title, type, exam_year, has_body, file_path, level_id, subject_id, lecon_no, cle_lecon, access_tier, subjects(name)")
     .eq("published", true)
     // Sa classe seulement. La base applique la même règle.
     .eq("level_id", moi.level_id)
@@ -111,10 +113,18 @@ export default async function Page({
     { data: niveaux, error: erreurNiveaux },
     matieres,
     { data: contenus, error: erreurContenus },
+    { data: programmeLus, error: erreurProgramme },
   ] = await Promise.all([
     supabase.from("levels").select("id, name").eq("id", moi.level_id),
     matieresDeClasse(moi.level_id).then((m) => (general ? m : m.filter((x) => speciales.includes(x.id)))),
     requete,
+    createAdminClient()
+      .from("chapters")
+      .select("subject_id, position, title")
+      .eq("level_id", moi.level_id)
+      .not("validated_at", "is", null)
+      .order("position")
+      .limit(1000),
   ]);
 
   if (erreurContenus) {
@@ -123,13 +133,28 @@ export default async function Page({
   if (erreurNiveaux) {
     console.error("[eleve-bibliotheque] Chargement des niveaux impossible", erreurNiveaux.code);
   }
+  if (erreurProgramme) {
+    // Les anciens environnements peuvent ne pas avoir encore le registre
+    // validé. Les ressources correctement rattachées restent visibles.
+    console.error("[eleve-bibliotheque] Programme validé indisponible", erreurProgramme.code);
+  }
+
+  const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
+  for (const chapitre of programmeLus ?? []) {
+    const liste = programmeParMatiere.get(chapitre.subject_id) ?? [];
+    if (!liste.some((p) => p.numero === chapitre.position)) {
+      liste.push({ numero: chapitre.position, titre: chapitre.title });
+    }
+    programmeParMatiere.set(chapitre.subject_id, liste);
+  }
 
   const classes = (niveaux ?? []).map((niveau) => ({
     ...niveau,
     ressources: (contenus ?? []).filter((contenu) => contenu.level_id === niveau.id).map(({ subjects, ...contenu }) => ({
-      ...contenu,
-      matiere: ([subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres",
-    })),
+        ...contenu,
+        matiere: ([subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres",
+      })),
+    programmes: Object.fromEntries(programmeParMatiere),
   }));
 
   return (
