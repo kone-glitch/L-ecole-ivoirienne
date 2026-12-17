@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">Avatar filleul</title>
+  <desc id="desc">Illustration neutre d’un jeune élève avec un pull orange</desc>
+  <circle cx="48" cy="48" r="46" fill="#FFF1E4"/>
+  <path d="M24 82c3-15 11-23 24-23s21 8 24 23" fill="#F77F00"/>
+  <circle cx="48" cy="40" r="17" fill="#8D573F"/>
+  <path d="M31 38c1-13 8-21 19-21 10 0 16 7 16 18-5-4-11-6-17-6-6 0-12 3-18 9Z" fill="#452B23"/>
+  <circle cx="42" cy="41" r="2" fill="#2D2723"/><circle cx="54" cy="41" r="2" fill="#2D2723"/>
+  <path d="M43 50c3 2 7 2 10 0" fill="none" stroke="#4E2D27" stroke-linecap="round" stroke-width="2"/>
+  <path d="M36 66c7 4 17 4 24 0" fill="none" stroke="#0B7A4B" stroke-linecap="round" stroke-width="3"/>
+</svg>
+

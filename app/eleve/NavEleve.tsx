@@ -228,7 +228,8 @@ export default function NavEleve({
 
         <div className="student-sidebar-footer">
           <div className="student-user-mark" role="img" aria-label={`Avatar de ${nom || "l’élève"}`}>
-            {avatarInitiales || "É"}
+            <Image src="/avatars/eleve.svg" alt="" width={96} height={96} className="student-user-avatar-image" />
+            <span className="sr-only">{avatarInitiales || "É"}</span>
           </div>
           <div className="student-user-name">
             <span>Connecté comme</span>

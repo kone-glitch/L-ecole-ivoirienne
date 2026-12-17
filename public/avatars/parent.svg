@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title desc">
+  <title id="title">Avatar parent</title>
+  <desc id="desc">Illustration neutre d’un parent avec un vêtement orange et vert</desc>
+  <circle cx="48" cy="48" r="46" fill="#EAF5F0"/>
+  <path d="M22 82c3-16 12-24 26-24s23 8 26 24" fill="#0B7A4B"/>
+  <circle cx="48" cy="38" r="18" fill="#9B6549"/>
+  <path d="M29 38c0-14 8-24 20-24 10 0 18 8 18 20-4-3-9-5-17-5-8 0-15 3-21 9Z" fill="#30241F"/>
+  <path d="M37 42c2 2 4 2 6 0m10 0c2 2 4 2 6 0" fill="none" stroke="#2E2724" stroke-linecap="round" stroke-width="2"/>
+  <path d="M42 51c4 2 8 2 12 0" fill="none" stroke="#4A2A25" stroke-linecap="round" stroke-width="2"/>
+  <path d="M39 64h18" stroke="#F77F00" stroke-linecap="round" stroke-width="4"/>
+</svg>
+

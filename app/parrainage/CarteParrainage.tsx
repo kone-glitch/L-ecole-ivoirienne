@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Clock3, Gift, Wallet } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codeDuParrain } from "@/lib/parrainage";
@@ -39,7 +40,7 @@ export default async function CarteParrainage({ userId, nom, href }: { userId: s
       <div className="parrainage-accueil-entete"><div className="parrainage-accueil-titre"><span className="parrainage-accueil-icone" aria-hidden="true"><Gift size={18} /></span><div><p className="parrainage-accueil-surtitre">PARRAINAGE</p><h2 id="parrainage-accueil-titre">Invite et gagne</h2></div></div><Link href={href} className="parrainage-accueil-lien">Gérer mon parrainage <ArrowRight size={16} aria-hidden="true" /></Link></div>
       <div className="parrainage-accueil-resume"><div><p>Partage ton code à un proche. Sa commission apparaîtra après la confirmation de son paiement.</p>{code ? <p className="parrainage-accueil-code"><span>Ton code</span><code>{code}</code></p> : <p className="parrainage-accueil-note">Ton code sera créé dans l’espace parrainage.</p>}</div><div className="parrainage-accueil-solde"><Wallet size={17} aria-hidden="true" /><span>Voir le solde et les retraits</span></div></div>
       <div className="parrainage-accueil-liste-entete"><h3>Mes filleuls</h3><span>{count ?? profils.length}</span></div>
-      {profils.length === 0 ? <p className="parrainage-accueil-vide">Aucun filleul pour le moment. Partage ton lien pour commencer.</p> : <ul className="parrainage-accueil-liste">{profils.map((filleul) => { const etat = etatFilleul(commissionParFilleul.get(filleul.id), maintenant); return <li key={filleul.id}><span className="parrainage-accueil-avatar" aria-hidden="true">{initiales(filleul.full_name)}</span><div><strong>{filleul.full_name || "Filleul"}</strong><small>Inscrit le {new Date(filleul.created_at).toLocaleDateString("fr-FR")}</small></div><span className={`parrainage-accueil-etat ${etat.classe}`}>{etat.classe === "is-attente" ? <Clock3 size={13} aria-hidden="true" /> : null}{etat.libelle}</span></li>; })}</ul>}
+      {profils.length === 0 ? <p className="parrainage-accueil-vide">Aucun filleul pour le moment. Partage ton lien pour commencer.</p> : <ul className="parrainage-accueil-liste">{profils.map((filleul) => { const etat = etatFilleul(commissionParFilleul.get(filleul.id), maintenant); return <li key={filleul.id}><span className="parrainage-accueil-avatar" aria-hidden="true"><Image src="/avatars/filleul.svg" alt="" width={96} height={96} /><span className="sr-only">{initiales(filleul.full_name)}</span></span><div><strong>{filleul.full_name || "Filleul"}</strong><small>Inscrit le {new Date(filleul.created_at).toLocaleDateString("fr-FR")}</small></div><span className={`parrainage-accueil-etat ${etat.classe}`}>{etat.classe === "is-attente" ? <Clock3 size={13} aria-hidden="true" /> : null}{etat.libelle}</span></li>; })}</ul>}
     </section>
   );
 }
