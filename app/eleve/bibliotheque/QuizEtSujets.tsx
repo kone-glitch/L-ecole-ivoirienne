@@ -3,6 +3,7 @@ import { ArrowRight, ListChecks, Timer } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { note } from "@/lib/suivi-quiz";
 import { nomLecon, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
+import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "../quiz/acces";
 
 const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
@@ -10,7 +11,7 @@ const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.
 /** Quiz et sujets de l'élève : déjà faits et corrigés, ou à faire. L'explication vient après la réflexion. */
 export default async function QuizEtSujets() {
   const { supabase, userId, niveauId, peut } = await accesQuiz();
-  const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }] = await Promise.all([
+  const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }, { data: niveau }] = await Promise.all([
     // La base ne rend une copie d'examen qu'après la fermeture.
     supabase
       .from("quiz_attempts")
@@ -30,6 +31,7 @@ export default async function QuizEtSujets() {
       .not("validated_at", "is", null)
       .order("position")
       .limit(1000),
+    createAdminClient().from("levels").select("name").eq("id", niveauId ?? 0).maybeSingle(),
   ]);
   if (error || sansQuiz) return <p className="student-empty-state" role="alert">Les quiz et les sujets n’ont pas pu être chargés. Recharge la page.</p>;
   // Dernier essai de chaque quiz ; chaque examen passé reste.
@@ -98,7 +100,10 @@ export default async function QuizEtSujets() {
       <section className="student-library-group">
         <h3>Déjà faits</h3>
         {faits.length ? (
-          parMatiere(faits, (e) => nomDe(e.subjects), (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait).map(([matiere, liste]) => {
+          (estTerminaleD(niveau?.name)
+            ? trierGroupesTerminaleD(parMatiere(faits, (e) => nomDe(e.subjects), (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait))
+            : parMatiere(faits, (e) => nomDe(e.subjects), (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait)
+          ).map(([matiere, liste]) => {
             const numerotes = liste.filter((e) => e.examen || numeroDuQuiz(e.quiz_id) !== null);
             const nonRattaches = liste.filter((e) => !e.examen && numeroDuQuiz(e.quiz_id) === null);
             return (
@@ -122,7 +127,10 @@ export default async function QuizEtSujets() {
       {aFaire.length ? (
         <section className="student-library-group">
           <h3>À faire</h3>
-          {parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz).map(([matiere, liste]) => {
+          {(estTerminaleD(niveau?.name)
+            ? trierGroupesTerminaleD(parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz))
+            : parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz)
+          ).map(([matiere, liste]) => {
             const rattaches = liste.filter((q) => numeroDuQuizObjet(q) !== null);
             const nonRattaches = liste.filter((q) => numeroDuQuizObjet(q) === null);
             return (
@@ -145,3 +153,4 @@ export default async function QuizEtSujets() {
     </div>
   );
 }
+
