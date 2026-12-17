@@ -1,4 +1,4 @@
-import { comparerLecons, numeroInterneLecon, type PositionsLecons } from "./ordre-lecons.ts";
+import { comparerLecons, numeroInterneLecon, numerosAffiches, type PositionsLecons } from "./ordre-lecons.ts";
 
 // Classement par matière et par leçon, et groupes de classes. Calcul seul, aucun accès à la base.
 
@@ -24,6 +24,18 @@ export function lireNumeroLecon(valeur: FormDataEntryValue | null): number | nul
 /** « Leçon 1 : Les nombres complexes ». Sans numéro, le titre seul. */
 export const titreLecon = (numero: number | null | undefined, titre: string) =>
   numero && !DEJA_NUMEROTE.test(titre) ? `Leçon ${numero} : ${titre.replace(PREFIXE_LECON, "")}` : titre;
+
+export function sansNumeroLecon(titre: string): string {
+  return titre.replace(DEJA_NUMEROTE, "").replace(/^\s*[:–—.\-]\s*/, "").replace(PREFIXE_LECON, "").trim();
+}
+
+/** Le titre d’origine n’est jamais modifié : seul son préfixe à l’écran change. */
+export function nomLeconClassee(positions: PositionsLecons, no: number | null | undefined, titre: string | null | undefined): string | null {
+  if (!Object.keys(positions).length) return nomLecon(no, titre);
+  const nettoye = titre ? sansNumeroLecon(titre) : null;
+  const affiche = no == null ? undefined : numerosAffiches(positions)[no];
+  return affiche ? (nettoye ? `Leçon ${affiche} : ${nettoye}` : `Leçon ${affiche}`) : nettoye || null;
+}
 
 /** Leçon d'un quiz, ou null s'il n'en a pas. */
 export function nomLecon(numero: number | null | undefined, lecon: string | null | undefined): string | null {

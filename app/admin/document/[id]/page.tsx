@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { titreLecon } from "@/lib/lecons";
+import { nomLeconClassee } from "@/lib/lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { modifierDocument } from "./actions";
 import "../../lecons/lecons.css";
@@ -26,6 +27,8 @@ export default async function Page({ params, searchParams }: {
   if (error) throw new Error("Lecture du document impossible.");
   if (!d) notFound();
   const lecon = d.lecon_no && d.subject_id;
+  const positions = d.lecon_no && d.level_id && d.subject_id
+    ? (await lireOrdreLecons(d.level_id, d.subject_id)).positions[d.subject_id] ?? {} : {};
 
   return (
     <main className="tdb">
@@ -34,7 +37,7 @@ export default async function Page({ params, searchParams }: {
       </Link>
       <header className="tdb-entete">
         <div>
-          <h2>{titreLecon(d.lecon_no, d.title)}</h2>
+          <h2>{nomLeconClassee(positions, d.lecon_no, d.title)}</h2>
           <p>
             {[nom(d.levels), nom(d.subjects), d.type === "exercice" ? "Exercices" : null, `Offre ${OFFRES[d.access_tier as keyof typeof OFFRES] ?? d.access_tier}`, d.published ? "Publié" : "Verrouillé"].filter(Boolean).join(" · ")}
           </p>

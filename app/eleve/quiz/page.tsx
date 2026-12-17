@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomLecon, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
+import { nomLeconClassee, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
 import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { offresAvec } from "@/lib/classe-examens";
@@ -85,10 +85,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     const avecOrdre = Object.keys(positions).length > 0;
     const numero = avecOrdre ? numeroInterneLecon(q.lecon_no)
       : numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
-    const titreLecon = avecOrdre ? q.lecon?.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "") : q.lecon;
-    const numeroAffiche = numero !== null && avecOrdre ? positions[numero] ?? null : numero;
     matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
-      id: q.id, titre: q.title, lecon: numero === null ? null : numeroAffiche === null ? titreLecon ?? null : nomLecon(numeroAffiche, titreLecon),
+      id: q.id, titre: q.title, lecon: numero === null ? null : nomLeconClassee(positions, numero, q.lecon),
       numero: numero === null ? null : rangLecon(positions, numero), questions,
       ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
     }]);

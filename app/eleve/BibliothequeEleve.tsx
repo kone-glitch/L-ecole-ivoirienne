@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
-import { classerRessources, numeroLeconCanonique, parMatiere, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
-import type { PositionsMatieres } from "@/lib/ordre-lecons";
+import { classerRessources, numeroLeconCanonique, parMatiere, sansNumeroLecon, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
+import { numerosAffiches, type PositionsMatieres } from "@/lib/ordre-lecons";
 import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 
 const TYPES: Record<string, string> = {
@@ -140,6 +140,8 @@ export default function BibliothequeEleve({
             const programme = classe.programmes?.[Number(ressources[0]?.subject_id)] ?? [];
             const positions = classe.positions?.[Number(ressources[0]?.subject_id)] ?? {};
             const avecOrdre = Object.keys(positions).length > 0;
+            const affiches = numerosAffiches(positions);
+            const etiquette = (no: number) => avecOrdre ? (affiches[no] ? `Leçon ${affiches[no]}` : "Complément") : `Leçon ${no}`;
             const classement = classerRessources(ressources, {
               programme, positions,
               numero: (r) => r.lecon_no,
@@ -154,8 +156,8 @@ export default function BibliothequeEleve({
                   const exercices = lecon.ressources.filter((r) => r.type === "exercice");
                   const autres = lecon.ressources.filter((r) => r.type !== "exercice");
                   return (
-                    <section key={`lecon-${lecon.numero}`} className="student-library-subgroup" aria-label={`Leçon ${lecon.numero} en ${matiere}`}>
-                      <h5 className="font-semibold">{avecOrdre ? (positions[lecon.numero] ? `Leçon ${positions[lecon.numero]}` : "Complément") : `Leçon ${lecon.numero}`}{lecon.titre ? ` — ${lecon.titre.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "")}` : ""}</h5>
+                    <section key={`lecon-${lecon.numero}`} className="student-library-subgroup" aria-label={`${etiquette(lecon.numero)} en ${matiere}`}>
+                      <h5 className="font-semibold">{etiquette(lecon.numero)}{lecon.titre ? ` — ${sansNumeroLecon(lecon.titre)}` : ""}</h5>
                       {autres.length ? <ListeRessources ressources={autres} ressourceId={ressourceId} programme={programme} sansNumero={avecOrdre} /> : null}
                       {exercices.length ? (
                         <div className="mt-2">
@@ -172,7 +174,7 @@ export default function BibliothequeEleve({
                     <p className="text-sm text-slate-600">Un sujet par leçon, dans l’ordre du programme.</p>
                     {classement.sujetsTypeBac.map((sujet) => (
                       <div key={`bac-${sujet.numero}`} className="mt-2">
-                        <h6 className="text-sm font-semibold text-slate-700">{avecOrdre ? (positions[sujet.numero] ? `Leçon ${positions[sujet.numero]}` : "Complément") : `Leçon ${sujet.numero}`}{sujet.titre ? ` — ${sujet.titre}` : ""}</h6>
+                        <h6 className="text-sm font-semibold text-slate-700">{etiquette(sujet.numero)}{sujet.titre ? ` — ${sansNumeroLecon(sujet.titre)}` : ""}</h6>
                         <ListeRessources ressources={sujet.ressources} ressourceId={ressourceId} programme={programme} sansNumero={avecOrdre} etiquette="Sujet type BAC" />
                       </div>
                     ))}

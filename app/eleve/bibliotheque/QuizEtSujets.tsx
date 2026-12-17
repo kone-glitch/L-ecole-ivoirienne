@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ListChecks, Timer } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { note } from "@/lib/suivi-quiz";
-import { nomLecon, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
+import { nomLeconClassee, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
 import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "../quiz/acces";
 import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
@@ -65,9 +65,7 @@ export default async function QuizEtSujets() {
   };
   const nomDeLaLecon = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) => {
     const no = numeroDuQuizObjet(q);
-    if (!positionsActives(q.subject_id)) return nomLecon(no, q.lecon);
-    const titre = q.lecon?.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "");
-    return no !== null && rangs(q.subject_id)[no] ? nomLecon(rangs(q.subject_id)[no], titre) : titre;
+    return nomLeconClassee(rangs(q.subject_id), no, q.lecon);
   };
   const leconDe = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
