@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { comparerLecons, lirePositions, numeroInterneLecon } from "../lib/ordre-lecons.ts";
-import { classerRessources } from "../lib/lecons.ts";
+import { comparerLecons, lirePositions, numeroInterneLecon, numerosAffiches } from "../lib/ordre-lecons.ts";
+import { classerRessources, nomLeconClassee } from "../lib/lecons.ts";
 
 test("le rang d’affichage trie sans changer le numéro qui relie la leçon", () => {
   const ordre = { 1: 8, 3: 1, 4: 3 };
@@ -20,6 +20,17 @@ test("le rang d’affichage trie sans changer le numéro qui relie la leçon", (
     numero: (x) => x.no, titre: (x) => x.titre, cleLecon: (x) => x.cle, type: () => "cours",
   });
   assert.deepEqual(resultat.lecons.map((x) => [x.numero, x.titre]), [[3, "Limites et continuité"], [1, "Nombres complexes"]]);
+});
+
+test("les numéros affichés se suivent sans écraser les rangs ou les titres enregistrés", () => {
+  const positions = { 3: 1, 12: 2, 4: 4, 1: 8 };
+  assert.deepEqual(numerosAffiches(positions), { 3: 1, 12: 2, 4: 3, 1: 4 });
+  assert.equal(nomLeconClassee(positions, 3, "Leçon 3 : Limites et continuité"), "Leçon 1 : Limites et continuité");
+  assert.equal(nomLeconClassee(positions, 12, "Leçon n°12 — Probabilité"), "Leçon 2 : Probabilité");
+  assert.equal(nomLeconClassee(positions, 4, "Leçon 4 : Dérivabilité"), "Leçon 3 : Dérivabilité");
+  assert.equal(nomLeconClassee(positions, 2, "Leçon 2 : Complément"), "Complément");
+  assert.equal(nomLeconClassee({}, 3, "Leçon 3 : Limites"), "Leçon 3 : Limites");
+  assert.equal(positions[4], 4);
 });
 
 test("ordre du formulaire : rangs espacés, validation des doublons et refus des valeurs non entières", () => {

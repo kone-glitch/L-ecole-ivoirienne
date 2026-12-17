@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock, LockOpen, Pencil } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { titreLecon } from "@/lib/lecons";
+import { nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import "../lecons.css";
 
@@ -22,17 +23,19 @@ export default async function Page({ searchParams }: {
   if (!classe || !matiere || !no) notFound();
   const offre = OFFRES.find(([v]) => v === p.offre)?.[0] ?? "gratuit";
   const admin = createAdminClient();
-  const [{ data: textes, error }, { data: quiz }, { data: noms }] = await Promise.all([
+  const [{ data: textes, error }, { data: quiz }, { data: noms }, ordre] = await Promise.all([
     admin.from("resources").select("id, title, type, access_tier, published, body")
       .eq("level_id", classe).eq("subject_id", matiere).eq("lecon_no", no).order("created_at"),
     admin.from("quiz").select("id, title, published, quiz_questions(question, choices, correct_index, explanation, position)")
       .eq("level_id", classe).eq("subject_id", matiere).eq("lecon_no", no).limit(1).maybeSingle(),
     admin.from("levels").select("name, subjects:level_subjects(subjects(id, name))").eq("id", classe).maybeSingle(),
+    lireOrdreLecons(classe, matiere),
   ]);
   if (error) throw new Error("Lecture de la leçon impossible.");
   if (!textes?.length) notFound();
   const nomMatiere = ([noms?.subjects].flat() as { subjects?: { id: number; name: string } | { id: number; name: string }[] }[])
     .flatMap((x) => [x?.subjects].flat()).find((m) => m?.id === matiere)?.name;
+  const positions = ordre.positions[matiere] ?? {};
   const choisis = textes.filter((t) => t.access_tier === offre);
   const questions = ((quiz?.quiz_questions ?? []) as Question[]).sort((a, b) => a.position - b.position);
   const publiee = textes.every((t) => t.published);
@@ -45,7 +48,7 @@ export default async function Page({ searchParams }: {
       </Link>
       <header className="tdb-entete">
         <div>
-          <h2>{titreLecon(no, textes[0].title)}</h2>
+          <h2>{nomLeconClassee(positions, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title)}</h2>
           <p>{[noms?.name, nomMatiere].filter(Boolean).join(" · ")}</p>
         </div>
         <span className={`lecon-etat ${publiee ? "is-publiee" : ""}`}>
@@ -65,7 +68,7 @@ export default async function Page({ searchParams }: {
       {choisis.length ? choisis.map((t) => (
         <article key={t.id} className="tdb-panneau">
           <div className="lecon-tete">
-            <h3>{t.type === "exercice" ? "Exercices" : "Cours"} · {t.title}</h3>
+            <h3>{t.type === "exercice" ? "Exercices" : "Cours"} · {Object.keys(positions).length ? sansNumeroLecon(t.title) : t.title}</h3>
             <Link href={`/admin/document/${t.id}#modifier`} className="lecons-bouton is-discret">
               <Pencil size={16} aria-hidden="true" /> Modifier
             </Link>

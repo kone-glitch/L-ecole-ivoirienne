@@ -6,7 +6,8 @@ import { adminUserHasPermission } from "@/lib/admin-access";
 import BoutonPdf from "./BoutonPdf";
 import BoutonCopie from "../telechargements/BoutonCopie";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
-import { titreLecon } from "@/lib/lecons";
+import { nomLeconClassee } from "@/lib/lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 
 export default async function Page({
   searchParams,
@@ -35,7 +36,7 @@ export default async function Page({
   const dateDuJour = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Abidjan" }).format(new Date());
 
   // Un élève ouvre seulement les documents de sa classe. La base applique la même règle.
-  const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, subject_id, subjects(name)").eq("id", id ?? "");
+  const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, level_id, subject_id, subjects(name)").eq("id", id ?? "");
   const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
 
   if (!contenu) {
@@ -49,6 +50,9 @@ export default async function Page({
     );
   }
 
+  const positions = contenu.lecon_no && contenu.level_id && contenu.subject_id
+    ? (await lireOrdreLecons(contenu.level_id, contenu.subject_id)).positions[contenu.subject_id] ?? {} : {};
+  const titre = nomLeconClassee(positions, contenu.lecon_no, contenu.title) ?? contenu.title;
   const peutTelecharger = (moi?.role === "admin"
     && await adminUserHasPermission(user.id, "content:manage"))
     || await droitTelecharger(user.id, contenu.subject_id);
@@ -63,7 +67,7 @@ export default async function Page({
           <span>Apprendre aujourd’hui, bâtir demain · {siteHote}</span>
         </div>
       </header>
-      <h1 className="mb-1 mt-4 text-2xl font-bold">{titreLecon(contenu.lecon_no, contenu.title)}</h1>
+      <h1 className="mb-1 mt-4 text-2xl font-bold">{titre}</h1>
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 
       <div className="student-course-actions mb-6 flex flex-wrap gap-3 print:hidden">
@@ -75,7 +79,7 @@ export default async function Page({
         {peutTelecharger ? (
           <>
             {contenu.body && moi?.role === "student" && id && user.id ? (
-              <BoutonCopie id={id} eleve={user.id} genre="ressource" titre={titreLecon(contenu.lecon_no, contenu.title)}
+              <BoutonCopie id={id} eleve={user.id} genre="ressource" titre={titre}
                 matiere={([contenu.subjects].flat()[0] as { name?: string } | undefined)?.name}
                 numero={contenu.lecon_no} libelle="Garder dans mes téléchargements" />
             ) : null}

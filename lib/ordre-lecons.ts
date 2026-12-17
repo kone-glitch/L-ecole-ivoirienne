@@ -15,6 +15,15 @@ export function comparerLecons(positions: PositionsLecons, a: number, b: number)
   return rangLecon(positions, a) - rangLecon(positions, b) || a - b;
 }
 
+/** Numéros continus pour l’écran, indépendants des rangs et des identifiants. */
+export function numerosAffiches(positions: PositionsLecons): PositionsLecons {
+  return Object.fromEntries(
+    Object.keys(positions).map(Number)
+      .sort((a, b) => comparerLecons(positions, a, b))
+      .map((no, index) => [no, index + 1]),
+  );
+}
+
 export function lirePositions(form: FormData): { lecon_no: number; position: number }[] | null {
   const lignes: { lecon_no: number; position: number }[] = [];
   const numeros = new Set<number>();

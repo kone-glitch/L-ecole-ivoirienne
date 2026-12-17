@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, CalendarClock, FileUp, Lock, LockOpen } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { estSujetBacGeneral, titreLecon } from "@/lib/lecons";
-import { comparerLecons, numeroInterneLecon } from "@/lib/ordre-lecons";
+import { estSujetBacGeneral, nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
+import { comparerLecons, numeroInterneLecon, numerosAffiches } from "@/lib/ordre-lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { DELAIS, dateHeure, RYTHMES } from "@/lib/publication-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,6 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     const texte = { ...t, lecon_no: no };
     lecons.set(no, [...(lecons.get(no) ?? []), texte]);
   }
+  const affiches = numerosAffiches(positions);
   const leconsTriees = [...lecons].sort(([a], [b]) => comparerLecons(positions, a, b));
   const verrouillees = [...lecons.values()].filter((textes) => textes.some((t) => !t.published)).length;
   const enErreur = erreurNiveaux || erreurMatieres || erreurEtats || lecture?.error;
@@ -151,7 +152,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                   <label key={no} className="flex items-center gap-3">
                     <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={200} step={1}
                       name={`rang-${no}`} defaultValue={positions[no] ?? ""} />
-                    <span>{textes.find((t) => t.type === "cours")?.title ?? textes[0].title}</span>
+                    <span>{sansNumeroLecon(textes.find((t) => t.type === "cours")?.title ?? textes[0].title)}</span>
                   </label>
                 ))}
                 <button className="lecons-bouton">Enregistrer l’ordre</button>
@@ -161,6 +162,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <ol className="lecons-liste">
             {leconsTriees.map(([no, recus]) => {
               const textes = [...recus].sort((a, b) => RANG.indexOf(a.access_tier) - RANG.indexOf(b.access_tier));
+              const numeroVisible = Object.keys(positions).length ? affiches[no] : no;
+              const nomVisible = numeroVisible ? `la leçon ${numeroVisible}` : "ce complément";
+              const titreVisible = nomLeconClassee(positions, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title);
               const publiee = textes.every((t) => t.published);
               const le = publiee ? null : textes.find((t) => t.publier_le)?.publier_le;
               const champs = (action: string) => (
@@ -174,8 +178,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               return (
                 <li key={no} id={`lecon-${no}`} className="tdb-panneau lecon">
                   <div className="lecon-tete">
-                    <h3><Link href={`/admin/lecons/lecon?classe=${classe.id}&matiere=${matiere.id}&no=${no}`}>{titreLecon(no, textes[0].title)}</Link></h3>
-                    {positions[no] ? <span className="lecons-compte">Position {positions[no]}</span> : null}
+                    <h3><Link href={`/admin/lecons/lecon?classe=${classe.id}&matiere=${matiere.id}&no=${no}`}>{titreVisible}</Link></h3>
+                    {!numeroVisible ? <span className="lecons-compte">Complément</span> : null}
                     <span className={`lecon-etat ${publiee ? "is-publiee" : le ? "is-programmee" : ""}`}>
                       {publiee ? <LockOpen size={14} aria-hidden="true" /> : le ? <CalendarClock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}
                       {publiee ? "Publiée" : le ? `Programmée : ${dateHeure(le)}` : "Verrouillée"}
@@ -184,15 +188,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                   {textes.map((t) => (
                     <div key={t.id} className="lecon-texte">
                       <span>{t.type === "exercice" ? "Exercices" : "Cours"}, offre {OFFRES[t.access_tier] ?? t.access_tier}</span>
-                      <Link href={`/admin/document/${t.id}`}>Lire<span className="sr-only"> : leçon {no}, {t.title}</span></Link>
-                      <Link href={`/admin/document/${t.id}#modifier`}>Modifier<span className="sr-only"> : leçon {no}, {t.title}</span></Link>
+                      <Link href={`/admin/document/${t.id}`}>Lire<span className="sr-only"> : {nomVisible}, {sansNumeroLecon(t.title)}</span></Link>
+                      <Link href={`/admin/document/${t.id}#modifier`}>Modifier<span className="sr-only"> : {nomVisible}, {sansNumeroLecon(t.title)}</span></Link>
                     </div>
                   ))}
                   <div className="lecon-actions">
                     {publiee ? (
                       <form action={gererLecon}>
                         {champs("verrouiller")}
-                        <BoutonConfirme message={`Verrouiller la leçon ${no} ? Les élèves ne la verront plus.`} className="lecons-bouton is-discret">
+                        <BoutonConfirme message={`Verrouiller ${nomVisible} ? Les élèves ne la verront plus.`} className="lecons-bouton is-discret">
                           <Lock size={16} aria-hidden="true" /> Verrouiller
                         </BoutonConfirme>
                       </form>
@@ -200,7 +204,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                       <>
                         <form action={gererLecon}>
                           {champs("publier")}
-                          <BoutonConfirme message={`Publier la leçon ${no} maintenant ?`} className="lecons-bouton">
+                          <BoutonConfirme message={`Publier ${nomVisible} maintenant ?`} className="lecons-bouton">
                             <LockOpen size={16} aria-hidden="true" /> Publier maintenant
                           </BoutonConfirme>
                         </form>
@@ -213,7 +217,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                         <details className="lecon-heure">
                           <summary className="lecons-resume">
                             <CalendarClock size={16} aria-hidden="true" /> {le ? "Changer l’heure" : "Choisir l’heure"}
-                            <span className="sr-only"> de la leçon {no}</span>
+                            <span className="sr-only"> pour {nomVisible}</span>
                           </summary>
                           <form action={gererLecon} className="lecons-formulaire">
                             {champs("delai")}

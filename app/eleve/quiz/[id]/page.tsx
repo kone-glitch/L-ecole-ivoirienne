@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { nomLecon } from "@/lib/lecons";
+import { nomLeconClassee } from "@/lib/lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import Maths from "../../tuteur/Maths";
 import { accesQuiz } from "../acces";
 import { corrigerQuiz } from "../actions";
@@ -29,6 +30,9 @@ export default async function Page({
     .is("duree_minutes", null)
     .maybeSingle();
   if (!quiz || !peut(quiz.subject_id, quiz.offre)) redirect("/eleve/quiz");
+  const positions = niveauId && quiz.subject_id && quiz.lecon_no
+    ? (await lireOrdreLecons(niveauId, quiz.subject_id)).positions[quiz.subject_id] ?? {} : {};
+  const titreLecon = nomLeconClassee(positions, quiz.lecon_no, quiz.lecon);
   // La bonne réponse et l'explication ne sont pas lues ici : elles ne peuvent pas arriver dans la page.
   const { data: questions } = await admin
     .from("quiz_questions")
@@ -42,7 +46,7 @@ export default async function Page({
         <ArrowLeft size={16} aria-hidden="true" /> Tous les quiz
       </Link>
       <h1 className="quiz-titre">{quiz.title}</h1>
-      {nomLecon(quiz.lecon_no, quiz.lecon) ? <p className="break-words font-semibold">{nomLecon(quiz.lecon_no, quiz.lecon)}</p> : null}
+      {titreLecon ? <p className="break-words font-semibold">{titreLecon}</p> : null}
       <p className="quiz-consigne">
         Choisis une réponse par question. Une question laissée vide compte comme fausse.
       </p>
