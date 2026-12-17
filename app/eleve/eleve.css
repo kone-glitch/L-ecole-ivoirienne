@@ -2527,3 +2527,38 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
   .student-typing-indicator .student-tutor-avatar,
   .student-typing-dots { animation: none; }
 }
+
+/* Le logo occupe la marge droite de l’en-tête, jamais la largeur du formulaire. */
+.student-chat-brand-card {
+  display: none;
+}
+
+.student-tutor-brand-heading {
+  margin-bottom: 1.2rem;
+}
+
+@media screen and (min-width: 900px) {
+  .student-chat-brand-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .student-chat-brand-card {
+    display: grid;
+    width: clamp(5.5rem, 9vw, 8.5rem);
+    min-height: 6.25rem;
+    place-items: center;
+    padding: 0.75rem;
+    border: 1px solid var(--student-border);
+    border-radius: var(--theme-radius-card);
+    background: var(--student-surface);
+  }
+
+  .student-chat-brand-card img {
+    display: block;
+    width: min(100%, 5rem);
+    height: auto;
+  }
+}

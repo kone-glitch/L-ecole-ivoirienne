@@ -5,6 +5,7 @@ import QuotaUtilise from "./QuotaUtilise";
 import CodeFamille from "./CodeFamille";
 import { poserQuestion } from "./tuteur/actions";
 import AvatarTuteur from "./tuteur/AvatarTuteur";
+import LogoEcoleChat from "./tuteur/LogoEcoleChat";
 import BoutonEnvoyer from "./tuteur/BoutonEnvoyer";
 import { identiteTuteur } from "@/lib/identite-tuteur";
 import { Link2, Sparkles } from "lucide-react";
@@ -53,11 +54,14 @@ export default async function Page({
   return (
     <main className="student-chat-home">
       <section className="student-chat-stage">
-        <div className="student-chat-welcome">
-          <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
-          <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
-          <h2>Que veux-tu apprendre aujourd’hui ?</h2>
-          <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
+        <div className="student-chat-brand-heading">
+          <div className="student-chat-welcome">
+            <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
+            <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
+            <h2>Que veux-tu apprendre aujourd’hui ?</h2>
+            <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
+          </div>
+          <LogoEcoleChat />
         </div>
 
         <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
