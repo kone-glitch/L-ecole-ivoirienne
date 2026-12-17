@@ -7,6 +7,7 @@ import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
 import BoutonEnvoyer from "./BoutonEnvoyer";
 import AvatarTuteur from "./AvatarTuteur";
+import LogoEcoleChat from "./LogoEcoleChat";
 import { identiteTuteur } from "@/lib/identite-tuteur";
 
 export default async function Page({
@@ -66,32 +67,35 @@ export default async function Page({
 
   return (
     <main className="student-tutor-page mx-auto max-w-3xl">
-      <header className="student-page-header">
-        <div>
-          <span className="student-page-eyebrow">Besoin d’aide ?</span>
-          <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
-          <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
-        </div>
-        <div className="student-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
-          <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
-          <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {c && messages && messages.length > 0 ? (
-            <a
-              href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
-              download
-              className="student-button student-button-secondary"
-              title="Enregistrer cette conversation sur ton appareil"
-            >
-              <Download size={17} aria-hidden="true" /> Télécharger
-            </a>
-          ) : null}
-          <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
-            <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
-          </Link>
-        </div>
-      </header>
+      <div className="student-chat-brand-heading student-tutor-brand-heading">
+        <header className="student-page-header">
+          <div>
+            <span className="student-page-eyebrow">Besoin d’aide ?</span>
+            <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
+            <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
+          </div>
+          <div className="student-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+            <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
+            <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {c && messages && messages.length > 0 ? (
+              <a
+                href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
+                download
+                className="student-button student-button-secondary"
+                title="Enregistrer cette conversation sur ton appareil"
+              >
+                <Download size={17} aria-hidden="true" /> Télécharger
+              </a>
+            ) : null}
+            <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
+              <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+            </Link>
+          </div>
+        </header>
+        <LogoEcoleChat />
+      </div>
 
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
       {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
