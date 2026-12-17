@@ -10,6 +10,7 @@ import BarreRetour from "./BarreRetour";
 import NavApp from "./NavApp";
 import "./messages/messages.css";
 import NavEleve from "./eleve/NavEleve";
+import InstallerApplication from "./InstallerApplication";
 
 export default async function CoqueApp({
   liens,
@@ -69,6 +70,7 @@ export default async function CoqueApp({
               <strong>{special ? "Spécial" : (NOMS_OFFRES[offreEleve] ?? "Gratuit")}</strong>
             </Link>
           </header>
+          <InstallerApplication placement="student" />
           {children}
         </div>
       </div>
@@ -92,6 +94,7 @@ export default async function CoqueApp({
           </div>
         </header>
       ) : null}
+      {user ? <InstallerApplication placement="parent" /> : null}
       <div className="mb-4"><BarreRetour accueil={accueil} /></div>
       {children}
     </div>

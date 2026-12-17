@@ -6,6 +6,7 @@ import { Bricolage_Grotesque, Atkinson_Hyperlegible } from "next/font/google";
 import AvisWidget from "./AvisWidget";
 import BarreRetour from "./BarreRetour";
 import WhatsAppBouton from "./WhatsAppBouton";
+import ServiceWorkerRegistration from "./ServiceWorkerRegistration";
 import { getSiteConfig } from "@/lib/site-config";
 import "./avis.css";
 
@@ -49,6 +50,7 @@ export default async function RootLayout({
       <body className="min-h-screen bg-papier text-encre antialiased">
         <BarreRetour />
         {children}
+        <ServiceWorkerRegistration />
         <div className="aide-bas">
           <WhatsAppBouton />
           <AvisWidget />
