@@ -4,9 +4,9 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { activerAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import { activerAgent, reglerAvatarAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
 import Embleme from "./Embleme";
-import MissionsOffres from "./MissionsOffres";
+import { avatarTuteur, TUTEUR_AVATARS } from "@/lib/tuteurs";
 import "./intelligence.css";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +49,7 @@ type Agent = {
   fallback_model: string | null;
   ready: boolean;
   enabled: boolean;
+  avatar_key: string | null;
 };
 
 const dollars = (n: number) =>
@@ -110,17 +111,27 @@ export default async function Page({
   await requirePrincipalAdmin();
   const { erreur, ok } = await searchParams;
   const admin = createAdminClient();
+  const agentsAvecAvatarPromise = admin
+    .from("ai_agents")
+    .select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled, avatar_key")
+    .order("position");
 
-  const [controle, budgets, agents, modeles, synthese, cle, perimetre, offres] = await Promise.all([
+  const [controle, budgets, agentsAvecAvatar, modeles, synthese, cle, perimetre, offres] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
-    admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position"),
+    agentsAvecAvatarPromise,
     admin.from("ai_models").select("*").order("name"),
     admin.rpc("ai_usage_summary"),
     etatCle(process.env.OPENROUTER_API_KEY),
     admin.rpc("ai_scope_summary"),
     admin.from("ai_tier_models").select("tier, primary_model, fallback_model").order("tier"),
   ]);
+  const agents = agentsAvecAvatar.error?.code === "42703"
+    ? await admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position").then((fallback) => ({
+      ...fallback,
+      data: fallback.data?.map((agent) => ({ ...agent, avatar_key: null })),
+    }))
+    : agentsAvecAvatar;
 
   const entete = (
     <div className="tdb-entete">
@@ -184,6 +195,22 @@ export default async function Page({
       <p className="tdb-carte-aide">
         {a.for_students ? "Modèle selon l’abonnement" : (nomModele(a.primary_model) ?? "Aucun modèle attribué")} · {dollars(Number(s.agents[a.id] ?? 0))}
       </p>
+      {a.for_students && (
+        <form action={reglerAvatarAgent} className="mt-3 flex items-end gap-2">
+          <input type="hidden" name="id" value={a.id} />
+          <label className="min-w-0 flex-1 text-xs">
+            Avatar du tuteur
+            <select name="avatar_key" defaultValue={a.avatar_key ?? ""} className="mt-1 w-full rounded border p-2">
+              <option value="">Initiales</option>
+              {Object.entries(TUTEUR_AVATARS).map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}
+            </select>
+          </label>
+          <button aria-label={`Enregistrer l’avatar de ${a.name}`} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            OK
+          </button>
+          {avatarTuteur(a.avatar_key) ? <img src={avatarTuteur(a.avatar_key)!} alt="" width={36} height={36} className="lei-avatar-preview" /> : <span className="lei-avatar-preview lei-avatar-initials" aria-hidden="true">{a.name.slice(0, 2)}</span>}
+        </form>
+      )}
       {a.ready && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
           {a.enabled && !a.for_students && (
@@ -320,8 +347,6 @@ export default async function Page({
         </form>
       </div>
 
-      <MissionsOffres agents={liste} />
-
       <p className="tdb-section">Agents : {actifs} actif(s) sur {agents.data?.length ?? 0}</p>
       <p className="tdb-vide">
         Une offre donne accès à ses agents et à ceux des offres inférieures. Le nombre de questions par jour est celui
@@ -329,7 +354,6 @@ export default async function Page({
         (protection des mineurs, données personnelles, aucune action sans validation) s’ajoutent toujours.
       </p>
       <p className="tdb-vide">Hiérarchie : propriétaire, puis X9, puis LEADER, puis les agents spécialisés.</p>
-      <Link href="/admin/intelligence/zones" className="self-start font-semibold underline">Qui fait quoi : la zone de chaque agent</Link>
       <div className="lei-direction">{liste.filter((a) => a.department === "direction").map(carteAgent)}</div>
       {DEPARTEMENTS.map((d) => (
         <section key={d.id} className="grid gap-3">
@@ -438,3 +462,4 @@ export default async function Page({
     </div>
   );
 }
+
