@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { matieresSpeciales } from "@/lib/classe-examens";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
+import { questionsParJour } from "@/lib/questions-jour";
 import { seDeconnecter } from "./actions";
 import BarreRetour from "./BarreRetour";
 import NavApp from "./NavApp";
@@ -30,6 +31,8 @@ export default async function CoqueApp({
   let prenom = "";
   let offreEleve = "gratuit";
   let special = false;
+  let quotaUtilise = 0;
+  let quotaLimite: number | null = null;
   let conversationsRecentes: { id: number | string; title: string | null; created_at: string }[] = [];
   let nonLus = 0;
   if (user) {
@@ -51,13 +54,28 @@ export default async function CoqueApp({
         .order("created_at", { ascending: false })
         .limit(12);
       conversationsRecentes = (data ?? []) as typeof conversationsRecentes;
+
+      quotaLimite = await questionsParJour(user.id);
+      const { data: usage } = await supabase
+        .from("usage_daily")
+        .select("ai_questions")
+        .eq("student_id", user.id)
+        .eq("day", new Date().toISOString().slice(0, 10))
+        .maybeSingle();
+      quotaUtilise = Number(usage?.ai_questions) || 0;
     }
   }
 
   if (variant === "eleve") {
     return (
       <div className="student-app">
-        <NavEleve nonLus={nonLus} liens={liens} nom={prenom} conversations={conversationsRecentes} />
+        <NavEleve
+          nonLus={nonLus}
+          liens={liens}
+          nom={prenom}
+          conversations={conversationsRecentes}
+          quota={{ utilisees: quotaUtilise, limite: quotaLimite }}
+        />
         <div className="student-workspace">
           <header className="student-workspace-topbar">
             <div className="student-topbar-leading">

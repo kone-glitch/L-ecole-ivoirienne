@@ -92,6 +92,51 @@
   background: color-mix(in srgb, var(--student-accent) 22%, transparent);
 }
 
+.student-sidebar-quota {
+  margin: 0.85rem 0.1rem 0;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid color-mix(in srgb, #fff 16%, transparent);
+  border-radius: 0.8rem;
+  color: color-mix(in srgb, #fff 78%, transparent);
+  background: color-mix(in srgb, #fff 7%, transparent);
+}
+
+.student-sidebar-quota-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.student-sidebar-quota-heading strong {
+  color: #fff;
+  font-size: 0.74rem;
+}
+
+.student-sidebar-quota-track {
+  height: 0.35rem;
+  margin: 0.55rem 0 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff 15%, transparent);
+}
+
+.student-sidebar-quota-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--student-accent);
+  transition: width 200ms ease;
+}
+
+.student-sidebar-quota small {
+  display: block;
+  color: color-mix(in srgb, #fff 58%, transparent);
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
 .student-sidebar-scroll {
   min-height: 0;
   flex: 1;
