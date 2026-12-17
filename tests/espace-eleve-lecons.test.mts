@@ -26,3 +26,18 @@ test("les intitulés évitent de répéter le mot leçon", () => {
   assert.equal(nomLecon(null, "Leçon : Les suites"), "Leçon : Les suites");
   assert.equal(nomLecon(null, null), null);
 });
+
+test("les contenus d'un même numéro ont un ordre secondaire déterministe", () => {
+  const documents = [
+    { matiere: "Mathématiques", titre: "Exercice", numero: 1, type: "exercice" },
+    { matiere: "Mathématiques", titre: "Cours", numero: 1, type: "cours" },
+    { matiere: "Mathématiques", titre: "Complément", numero: null, type: "cours" },
+  ];
+  const groupes = parMatiere(
+    documents,
+    (d) => d.matiere,
+    (d) => d.numero,
+    (a, b) => a.type.localeCompare(b.type),
+  );
+  assert.deepEqual(groupes[0][1].map((d) => d.titre), ["Cours", "Exercice", "Complément"]);
+});
