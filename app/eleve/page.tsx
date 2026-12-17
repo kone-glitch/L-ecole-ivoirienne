@@ -4,7 +4,10 @@ import { etatAbonnement } from "@/lib/abonnement";
 import QuotaUtilise from "./QuotaUtilise";
 import CodeFamille from "./CodeFamille";
 import { poserQuestion } from "./tuteur/actions";
-import { ArrowUp, Link2, Sparkles } from "lucide-react";
+import AvatarTuteur from "./tuteur/AvatarTuteur";
+import BoutonEnvoyer from "./tuteur/BoutonEnvoyer";
+import { identiteTuteur } from "@/lib/identite-tuteur";
+import { Link2, Sparkles } from "lucide-react";
 
 export default async function Page({
   searchParams,
@@ -30,7 +33,7 @@ export default async function Page({
   const { data: niveau } = await supabase.from("levels").select("name").eq("id", moi.level_id).single();
   const etat = await etatAbonnement(user.id);
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: limites }, { data: usage }] = await Promise.all([
+  const [{ data: limites }, { data: usage }, tuteur] = await Promise.all([
     supabase.from("tier_limits").select("ai_questions_per_day").eq("tier", etat.offre).single(),
     supabase
       .from("usage_daily")
@@ -38,6 +41,7 @@ export default async function Page({
       .eq("student_id", user.id)
       .eq("day", aujourdhui)
       .maybeSingle(),
+    identiteTuteur(),
   ]);
 
   const utilisees = usage?.ai_questions ?? 0;
@@ -54,6 +58,11 @@ export default async function Page({
           <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
           <h2>Que veux-tu apprendre aujourd’hui ?</h2>
           <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
+        </div>
+
+        <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+          <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
+          <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
         </div>
 
         {erreur ? <p className="student-chat-alert" role="alert">{erreur}</p> : null}
@@ -77,10 +86,7 @@ export default async function Page({
           ) : null}
           <div className="student-chat-compose-footer">
             <QuotaUtilise utilisees={utilisees} limite={limite} />
-            <button type="submit" disabled={quotaAtteint} className="student-button student-button-primary student-chat-send" aria-label="Envoyer la question">
-              <ArrowUp size={18} aria-hidden="true" />
-              <span>Envoyer</span>
-            </button>
+            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={quotaAtteint} />
           </div>
         </form>
 

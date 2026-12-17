@@ -78,7 +78,8 @@ export default function NavEleve({
     };
   }, [ouvert]);
 
-  const actif = (href: string) => chemin.startsWith(href);
+  const lienActif = liens.find(({ href }) => chemin === href)
+    ?? liens.filter(({ href }) => chemin.startsWith(`${href}/`)).sort((a, b) => b.href.length - a.href.length)[0];
   const tuteurActif = chemin.startsWith("/eleve/tuteur");
 
   return (
@@ -165,7 +166,7 @@ export default function NavEleve({
           <nav className="student-nav-list" aria-label="Rubriques élève">
             {liens.map((lien) => {
               const Icone = ICONES[lien.href] ?? BookOpen;
-              const selectionne = actif(lien.href);
+              const selectionne = lien.href === lienActif?.href;
               return (
                 <Link
                   key={lien.href}

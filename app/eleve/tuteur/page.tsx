@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
 import QuotaUtilise from "../QuotaUtilise";
@@ -8,7 +7,7 @@ import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
 import BoutonEnvoyer from "./BoutonEnvoyer";
 import AvatarTuteur from "./AvatarTuteur";
-import { avatarTuteur } from "@/lib/tuteurs";
+import { identiteTuteur } from "@/lib/identite-tuteur";
 
 export default async function Page({
   searchParams,
@@ -25,20 +24,7 @@ export default async function Page({
   const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
   if (moi?.role !== "student") redirect("/parent");
 
-  const admin = createAdminClient();
-  const tuteurAvecAvatar = await admin
-    .from("ai_agents")
-    .select("name, role_title, avatar_key")
-    .eq("id", "athena")
-    .maybeSingle();
-  const tuteurLecture = tuteurAvecAvatar.error?.code === "42703"
-    ? await admin.from("ai_agents").select("name, role_title").eq("id", "athena").maybeSingle()
-    : tuteurAvecAvatar;
-  const tuteur = {
-    nom: tuteurLecture.data?.name || "ATHENA",
-    fonction: tuteurLecture.data?.role_title || "Enseignement scolaire général",
-    avatar: avatarTuteur((tuteurLecture.data as { avatar_key?: string | null } | null)?.avatar_key),
-  };
+  const tuteur = await identiteTuteur();
 
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
   const aujourdhui = new Date().toISOString().slice(0, 10);
