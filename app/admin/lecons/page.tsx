@@ -2,10 +2,12 @@ import Link from "next/link";
 import { ArrowLeft, CalendarClock, FileUp, Lock, LockOpen } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { numeroLeconCanonique, titreLecon } from "@/lib/lecons";
+import { estSujetBacGeneral, titreLecon } from "@/lib/lecons";
+import { comparerLecons, numeroInterneLecon } from "@/lib/ordre-lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { DELAIS, dateHeure, RYTHMES } from "@/lib/publication-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ajouterLecons, gererLecon, programmerMatiere } from "./actions";
+import { ajouterLecons, gererLecon, programmerMatiere, reglerOrdreLecons } from "./actions";
 import "./lecons.css";
 
 export const dynamic = "force-dynamic";
@@ -48,15 +50,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     ? await admin.from("resources").select("id, title, type, access_tier, published, publier_le, lecon_no, cle_lecon")
         .eq("level_id", classe.id).eq("subject_id", matiere.id).not("lecon_no", "is", null).order("lecon_no").limit(1000)
     : null;
+  const ordre = classe && matiere ? await lireOrdreLecons(classe.id, matiere.id) : null;
+  const positions = matiere ? ordre?.positions[matiere.id] ?? {} : {};
   const lecons = new Map<number, Texte[]>();
   for (const t of (lecture?.data ?? []) as Texte[]) {
-    const no = numeroLeconCanonique(t.lecon_no, t.title, t.cle_lecon);
+    const no = numeroInterneLecon(t.lecon_no);
     // Un numéro porté par un ancien exercice transversal ne crée plus une
     // fausse leçon dans l'administration.
-    if (no === null || (!t.cle_lecon && t.type !== "cours")) continue;
+    if (no === null || estSujetBacGeneral(t.type, t.title) || (!t.cle_lecon && t.type !== "cours")) continue;
     const texte = { ...t, lecon_no: no };
     lecons.set(no, [...(lecons.get(no) ?? []), texte]);
   }
+  const leconsTriees = [...lecons].sort(([a], [b]) => comparerLecons(positions, a, b));
   const verrouillees = [...lecons.values()].filter((textes) => textes.some((t) => !t.published)).length;
   const enErreur = erreurNiveaux || erreurMatieres || erreurEtats || lecture?.error;
 
@@ -135,8 +140,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               </form>
             </details>
           )}
+          {!ordre?.erreur && leconsTriees.length > 0 ? (
+            <details className="tdb-panneau">
+              <summary className="lecons-resume">Classer les leçons</summary>
+              <form action={reglerOrdreLecons} className="grid gap-3">
+                <input type="hidden" name="classe" value={classe.id} />
+                <input type="hidden" name="matiere" value={matiere.id} />
+                <p>Indique la position dans le programme. Laisse vide pour placer une leçon après les leçons classées.</p>
+                {leconsTriees.map(([no, textes]) => (
+                  <label key={no} className="flex items-center gap-3">
+                    <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={200} step={1}
+                      name={`rang-${no}`} defaultValue={positions[no] ?? ""} />
+                    <span>{textes.find((t) => t.type === "cours")?.title ?? textes[0].title}</span>
+                  </label>
+                ))}
+                <button className="lecons-bouton">Enregistrer l’ordre</button>
+              </form>
+            </details>
+          ) : null}
           <ol className="lecons-liste">
-            {[...lecons].map(([no, recus]) => {
+            {leconsTriees.map(([no, recus]) => {
               const textes = [...recus].sort((a, b) => RANG.indexOf(a.access_tier) - RANG.indexOf(b.access_tier));
               const publiee = textes.every((t) => t.published);
               const le = publiee ? null : textes.find((t) => t.publier_le)?.publier_le;
@@ -152,6 +175,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                 <li key={no} id={`lecon-${no}`} className="tdb-panneau lecon">
                   <div className="lecon-tete">
                     <h3><Link href={`/admin/lecons/lecon?classe=${classe.id}&matiere=${matiere.id}&no=${no}`}>{titreLecon(no, textes[0].title)}</Link></h3>
+                    {positions[no] ? <span className="lecons-compte">Position {positions[no]}</span> : null}
                     <span className={`lecon-etat ${publiee ? "is-publiee" : le ? "is-programmee" : ""}`}>
                       {publiee ? <LockOpen size={14} aria-hidden="true" /> : le ? <CalendarClock size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}
                       {publiee ? "Publiée" : le ? `Programmée : ${dateHeure(le)}` : "Verrouillée"}

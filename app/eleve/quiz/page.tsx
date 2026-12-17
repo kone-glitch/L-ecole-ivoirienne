@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomLecon, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
+import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { offresAvec } from "@/lib/classe-examens";
 import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "./acces";
@@ -44,7 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       </main>
     );
 
-  const [{ data: quiz, error }, { data: essais }, { data: programme }, { data: niveau }] = await Promise.all([
+  const [{ data: quiz, error }, { data: essais }, { data: programme }, { data: niveau }, ordre] = await Promise.all([
     createAdminClient()
       .from("quiz")
       .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
@@ -65,6 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .order("position")
       .limit(1000),
     createAdminClient().from("levels").select("name").eq("id", niveauId ?? 0).maybeSingle(),
+    lireOrdreLecons(niveauId ?? 0),
   ]);
 
   const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
@@ -78,9 +81,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     if (!peut(q.subject_id)) continue;
     const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
     const questions = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
-    const numero = numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
+    const positions = ordre.positions[q.subject_id] ?? {};
+    const avecOrdre = Object.keys(positions).length > 0;
+    const numero = avecOrdre ? numeroInterneLecon(q.lecon_no)
+      : numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
+    const titreLecon = avecOrdre ? q.lecon?.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "") : q.lecon;
+    const numeroAffiche = numero !== null && avecOrdre ? positions[numero] ?? null : numero;
     matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
-      id: q.id, titre: q.title, lecon: numero === null ? null : nomLecon(numero, q.lecon), numero, questions,
+      id: q.id, titre: q.title, lecon: numero === null ? null : numeroAffiche === null ? titreLecon ?? null : nomLecon(numeroAffiche, titreLecon),
+      numero: numero === null ? null : rangLecon(positions, numero), questions,
       ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
     }]);
   }

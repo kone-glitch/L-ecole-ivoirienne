@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
 import { classerRessources, numeroLeconCanonique, parMatiere, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
+import type { PositionsMatieres } from "@/lib/ordre-lecons";
 import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 
 const TYPES: Record<string, string> = {
@@ -33,6 +34,7 @@ type Classe = {
   name: string;
   ressources: Ressource[];
   programmes?: Record<number, ProgrammeLecon[]>;
+  positions?: PositionsMatieres;
 };
 
 const RANG_TYPE: Record<string, number> = {
@@ -58,11 +60,13 @@ function ListeRessources({
   ressourceId,
   programme = [],
   etiquette,
+  sansNumero = false,
 }: {
   ressources: Ressource[];
   ressourceId?: string;
   programme?: ProgrammeLecon[];
   etiquette?: string;
+  sansNumero?: boolean;
 }) {
   return (
     <ul className="student-resource-list">
@@ -77,7 +81,7 @@ function ListeRessources({
           <span className="student-resource-icon"><FileText size={19} aria-hidden="true" /></span>
           <div className="student-resource-copy">
             {etiquette ? <span className="student-resource-kind">{etiquette} {index + 1}</span> : null}
-            <strong>{titreLecon(numero, ressource.title)}</strong>
+            <strong>{sansNumero ? ressource.title.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "") : titreLecon(numero, ressource.title)}</strong>
             {ressourceId === String(ressource.id) ? (
               <span className="student-resource-selected-label">Ressource choisie</span>
             ) : null}
@@ -134,8 +138,10 @@ export default function BibliothequeEleve({
             : parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLeconCanonique(r.lecon_no, r.title, r.cle_lecon, classe.programmes?.[Number(r.subject_id)] ?? []), comparerRessources)
           ).map(([matiere, ressources]) => {
             const programme = classe.programmes?.[Number(ressources[0]?.subject_id)] ?? [];
+            const positions = classe.positions?.[Number(ressources[0]?.subject_id)] ?? {};
+            const avecOrdre = Object.keys(positions).length > 0;
             const classement = classerRessources(ressources, {
-              programme,
+              programme, positions,
               numero: (r) => r.lecon_no,
               titre: (r) => r.title,
               type: (r) => r.type,
@@ -149,12 +155,12 @@ export default function BibliothequeEleve({
                   const autres = lecon.ressources.filter((r) => r.type !== "exercice");
                   return (
                     <section key={`lecon-${lecon.numero}`} className="student-library-subgroup" aria-label={`Leçon ${lecon.numero} en ${matiere}`}>
-                      <h5 className="font-semibold">Leçon {lecon.numero}{lecon.titre ? ` — ${lecon.titre}` : ""}</h5>
-                      {autres.length ? <ListeRessources ressources={autres} ressourceId={ressourceId} programme={programme} /> : null}
+                      <h5 className="font-semibold">{avecOrdre ? (positions[lecon.numero] ? `Leçon ${positions[lecon.numero]}` : "Complément") : `Leçon ${lecon.numero}`}{lecon.titre ? ` — ${lecon.titre.replace(/^le[çc]on\s+\d+\s*[:–—-]?\s*/i, "")}` : ""}</h5>
+                      {autres.length ? <ListeRessources ressources={autres} ressourceId={ressourceId} programme={programme} sansNumero={avecOrdre} /> : null}
                       {exercices.length ? (
                         <div className="mt-2">
                           <h6 className="text-sm font-semibold text-slate-700">Exercices</h6>
-                          <ListeRessources ressources={exercices} ressourceId={ressourceId} programme={programme} etiquette="Exercice" />
+                          <ListeRessources ressources={exercices} ressourceId={ressourceId} programme={programme} sansNumero={avecOrdre} etiquette="Exercice" />
                         </div>
                       ) : null}
                     </section>
@@ -166,8 +172,8 @@ export default function BibliothequeEleve({
                     <p className="text-sm text-slate-600">Un sujet par leçon, dans l’ordre du programme.</p>
                     {classement.sujetsTypeBac.map((sujet) => (
                       <div key={`bac-${sujet.numero}`} className="mt-2">
-                        <h6 className="text-sm font-semibold text-slate-700">Leçon {sujet.numero}{sujet.titre ? ` — ${sujet.titre}` : ""}</h6>
-                        <ListeRessources ressources={sujet.ressources} ressourceId={ressourceId} programme={programme} etiquette="Sujet type BAC" />
+                        <h6 className="text-sm font-semibold text-slate-700">{avecOrdre ? (positions[sujet.numero] ? `Leçon ${positions[sujet.numero]}` : "Complément") : `Leçon ${sujet.numero}`}{sujet.titre ? ` — ${sujet.titre}` : ""}</h6>
+                        <ListeRessources ressources={sujet.ressources} ressourceId={ressourceId} programme={programme} sansNumero={avecOrdre} etiquette="Sujet type BAC" />
                       </div>
                     ))}
                   </section>
