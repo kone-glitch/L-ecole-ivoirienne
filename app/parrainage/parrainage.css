@@ -378,7 +378,8 @@
 .parrainage-accueil-liste-entete > span { min-width: 1.65rem; padding: .18rem .45rem; border-radius: 99px; background: #E7F4EE; color: #075B38; font-size: .78rem; font-weight: 800; text-align: center; }
 .parrainage-accueil-liste { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
 .parrainage-accueil-liste li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: .55rem; padding: .55rem 0; border-top: 1px solid #EAF1ED; }
-.parrainage-accueil-avatar { display: grid; width: 1.85rem; height: 1.85rem; place-items: center; border-radius: 50%; background: #E7F4EE; color: #0B5E3A; }
+.parrainage-accueil-avatar { display: grid; width: 1.85rem; height: 1.85rem; place-items: center; overflow: hidden; border: 1px solid #CBE3D7; border-radius: 50%; background: #E7F4EE; color: #0B5E3A; }
+.parrainage-accueil-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .parrainage-accueil-liste li div { display: flex; min-width: 0; flex-direction: column; }
 .parrainage-accueil-liste li strong { overflow: hidden; color: #123D31; font-size: .86rem; text-overflow: ellipsis; white-space: nowrap; }
 .parrainage-accueil-liste li small { color: #60716B; font-size: .75rem; }
@@ -390,3 +391,4 @@
 .student-dashboard-extra { width: min(100% - 2rem,72rem); margin: 1rem auto 0; }
 .student-dashboard-extra .parrainage-accueil { margin-bottom: 0; }
 @media (max-width:640px) { .parrainage-accueil { margin-inline: .75rem; padding: 1rem; } .parrainage-accueil-entete,.parrainage-accueil-resume { align-items: stretch; flex-direction: column; } .parrainage-accueil-lien { justify-content: center; } .parrainage-accueil-solde { white-space: normal; } .parrainage-accueil-etat { max-width: 9.5rem; font-size: .7rem; } }
+

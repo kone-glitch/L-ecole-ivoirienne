@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { VERSION_ACCORD } from "@/lib/ia/accord";
@@ -155,7 +156,8 @@ export default async function Page({
               <section key={e.id} className="parent-child-card verre p-5">
                 <header className="parent-child-heading">
                   <span className="parent-child-avatar" aria-hidden="true">
-                    {initiales(e.full_name)}
+                    <Image src="/avatars/filleul.svg" alt="" width={96} height={96} className="parent-child-avatar-image" />
+                    <span className="sr-only">{initiales(e.full_name)}</span>
                   </span>
                   <div>
                     <h3 className="font-display text-lg font-bold leading-tight">{e.full_name}</h3>

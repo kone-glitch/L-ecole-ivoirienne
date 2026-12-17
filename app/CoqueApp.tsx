@@ -120,6 +120,9 @@ export default async function CoqueApp({
           </Link>
           <NavApp liens={liens} nonLus={nonLus} />
           <div className="flex items-center gap-3 text-sm">
+            <span className="parent-profile-avatar" role="img" aria-label={`Avatar de ${prenom || "la personne connectée"}`}>
+              <Image src="/avatars/parent.svg" alt="" width={96} height={96} />
+            </span>
             {prenom ? <span className="hidden font-semibold text-slate-700 sm:inline">{prenom}</span> : null}
             <form action={seDeconnecter}>
               <button className="btn btn-verre">Déconnexion</button>
