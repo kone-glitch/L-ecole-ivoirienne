@@ -27,11 +27,13 @@ export default function NavEleve({
   liens,
   nom,
   conversations,
+  quota,
 }: {
   nonLus: number;
   liens: { href: string; nom: string }[];
   nom: string;
   conversations: { id: number | string; title: string | null; created_at: string }[];
+  quota: { utilisees: number; limite: number | null };
 }) {
   const chemin = usePathname();
   const [ouvert, setOuvert] = useState(false);
@@ -153,7 +155,29 @@ export default function NavEleve({
           <MessageCirclePlus size={18} aria-hidden="true" /> Nouvelle conversation
         </Link>
 
-        <div className="student-sidebar-scroll">
+        {quota.limite && quota.limite > 0 ? (
+          <section className="student-sidebar-quota" aria-label="Quota quotidien du tuteur">
+            <div className="student-sidebar-quota-heading">
+              <span>Quota du tuteur</span>
+              <strong>{Math.min(quota.utilisees, quota.limite)}/{quota.limite}</strong>
+            </div>
+            <div
+              className="student-sidebar-quota-track"
+              role="progressbar"
+              aria-label="Échanges utilisés aujourd’hui"
+              aria-valuemin={0}
+              aria-valuemax={quota.limite}
+              aria-valuenow={Math.min(quota.utilisees, quota.limite)}
+            >
+              <span style={{ width: `${Math.min(100, Math.max(0, Math.round((quota.utilisees / quota.limite) * 100)))}%` }} />
+            </div>
+            <small>
+              {Math.max(0, quota.limite - quota.utilisees)} échange{quota.limite - quota.utilisees === 1 ? "" : "s"} restant{quota.limite - quota.utilisees === 1 ? "" : "s"} aujourd’hui
+            </small>
+          </section>
+        ) : null}
+
+        <div className="student-sidebar-scroll>
           <p className="student-nav-heading">RÉCENT</p>
           {conversations.length > 0 ? (
             <nav className="student-recent-conversations" aria-label="Conversations récentes">
