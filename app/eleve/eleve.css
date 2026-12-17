@@ -860,6 +860,30 @@
   font-weight: 850;
 }
 
+.student-library-subgroup {
+  margin-top: 0.85rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--student-border) 78%, var(--student-primary));
+  border-radius: calc(var(--theme-radius-card) * 0.7);
+  background: color-mix(in srgb, var(--student-surface) 92%, var(--theme-accent-soft));
+}
+
+.student-library-subgroup > h5 {
+  margin: 0 0 0.55rem;
+  color: var(--student-text);
+  font-size: 0.9rem;
+}
+
+.student-resource-kind {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--student-primary);
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
 .student-resource-row {
   display: flex;
   min-width: 0;

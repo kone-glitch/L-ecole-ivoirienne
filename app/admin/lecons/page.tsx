@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, CalendarClock, FileUp, Lock, LockOpen } from "lucide-react";
 import BoutonConfirme from "../../BoutonConfirme";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { titreLecon } from "@/lib/lecons";
+import { numeroLeconCanonique, titreLecon } from "@/lib/lecons";
 import { DELAIS, dateHeure, RYTHMES } from "@/lib/publication-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ajouterLecons, gererLecon, programmerMatiere } from "./actions";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 type Etat = { level_id: number; subject_id: number; total: number; publiees: number; programmees: number };
 type Texte = {
-  id: string; title: string; type: string; access_tier: string; published: boolean; publier_le: string | null; lecon_no: number;
+  id: string; title: string; type: string; access_tier: string; published: boolean; publier_le: string | null; lecon_no: number; cle_lecon: string | null;
 };
 
 const OFFRES: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -45,11 +45,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const matiere = classe ? matieres?.find((m) => m.id === numero(params.matiere) && deClasse.some((e) => e.subject_id === m.id)) : undefined;
 
   const lecture = classe && matiere
-    ? await admin.from("resources").select("id, title, type, access_tier, published, publier_le, lecon_no")
+    ? await admin.from("resources").select("id, title, type, access_tier, published, publier_le, lecon_no, cle_lecon")
         .eq("level_id", classe.id).eq("subject_id", matiere.id).not("lecon_no", "is", null).order("lecon_no").limit(1000)
     : null;
   const lecons = new Map<number, Texte[]>();
-  for (const t of (lecture?.data ?? []) as Texte[]) lecons.set(t.lecon_no, [...(lecons.get(t.lecon_no) ?? []), t]);
+  for (const t of (lecture?.data ?? []) as Texte[]) {
+    const no = numeroLeconCanonique(t.lecon_no, t.title, t.cle_lecon);
+    // Un numéro porté par un ancien exercice transversal ne crée plus une
+    // fausse leçon dans l'administration.
+    if (no === null || (!t.cle_lecon && t.type !== "cours")) continue;
+    const texte = { ...t, lecon_no: no };
+    lecons.set(no, [...(lecons.get(no) ?? []), texte]);
+  }
   const verrouillees = [...lecons.values()].filter((textes) => textes.some((t) => !t.published)).length;
   const enErreur = erreurNiveaux || erreurMatieres || erreurEtats || lecture?.error;
 

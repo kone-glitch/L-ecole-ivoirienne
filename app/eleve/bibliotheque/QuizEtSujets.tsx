@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, ListChecks, Timer } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { note } from "@/lib/suivi-quiz";
-import { nomLecon, numeroLecon, parMatiere } from "@/lib/lecons";
+import { nomLecon, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
 import { accesQuiz } from "../quiz/acces";
 
 const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
@@ -10,7 +10,7 @@ const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.
 /** Quiz et sujets de l'élève : déjà faits et corrigés, ou à faire. L'explication vient après la réflexion. */
 export default async function QuizEtSujets() {
   const { supabase, userId, niveauId, peut } = await accesQuiz();
-  const [{ data: essais, error }, { data: quiz, error: sansQuiz }] = await Promise.all([
+  const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }] = await Promise.all([
     // La base ne rend une copie d'examen qu'après la fermeture.
     supabase
       .from("quiz_attempts")
@@ -23,6 +23,13 @@ export default async function QuizEtSujets() {
       .select("id, title, lecon, lecon_no, subject_id, offre, published, duree_minutes, subjects(name)")
       .eq("level_id", niveauId ?? 0)
       .order("title"),
+    createAdminClient()
+      .from("chapters")
+      .select("subject_id, position, title")
+      .eq("level_id", niveauId ?? 0)
+      .not("validated_at", "is", null)
+      .order("position")
+      .limit(1000),
   ]);
   if (error || sansQuiz) return <p className="student-empty-state" role="alert">Les quiz et les sujets n’ont pas pu être chargés. Recharge la page.</p>;
   // Dernier essai de chaque quiz ; chaque examen passé reste.
@@ -35,14 +42,24 @@ export default async function QuizEtSujets() {
     return !vus.has(cle) && vus.add(cle);
   });
   const quizParId = new Map((quiz ?? []).map((q) => [q.id, q]));
+  const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
+  for (const chapitre of programme ?? []) {
+    const liste = programmeParMatiere.get(chapitre.subject_id) ?? [];
+    if (!liste.some((p) => p.numero === chapitre.position)) liste.push({ numero: chapitre.position, titre: chapitre.title });
+    programmeParMatiere.set(chapitre.subject_id, liste);
+  }
+  const programmeDe = (subjectId: number | null | undefined) => programmeParMatiere.get(Number(subjectId)) ?? [];
   const leconDe = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
-    return q && !q.duree_minutes ? nomLecon(q.lecon_no, q.lecon) : null;
+    const numero = q && !q.duree_minutes ? numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) : null;
+    return q && !q.duree_minutes && numero !== null ? nomLecon(numero, q.lecon) : null;
   };
   const numeroDuQuiz = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
-    return q && !q.duree_minutes ? numeroLecon(q.lecon_no, q.lecon) : null;
+    return q && !q.duree_minutes ? numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) : null;
   };
+  const numeroDuQuizObjet = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) =>
+    numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id));
   const aFaire = (quiz ?? []).filter((q) => q.published && !q.duree_minutes && peut(q.subject_id, q.offre) && !vus.has(q.id));
   const triTitreFait = (a: { quiz_title: string }, b: { quiz_title: string }) => a.quiz_title.localeCompare(b.quiz_title, "fr");
   const triTitreQuiz = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, "fr");
@@ -67,7 +84,7 @@ export default async function QuizEtSujets() {
       <span className="student-resource-icon"><ListChecks size={19} aria-hidden="true" /></span>
       <div className="student-resource-copy">
         <strong>{q.title}</strong>
-        {nomLecon(q.lecon_no, q.lecon) ? <span className="student-resource-meta [overflow-wrap:anywhere]">{nomLecon(q.lecon_no, q.lecon)}</span> : null}
+        {numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)) !== null ? <span className="student-resource-meta [overflow-wrap:anywhere]">{nomLecon(numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeDe(q.subject_id)), q.lecon)}</span> : null}
         <span className="student-resource-meta"><span>{nomDe(q.subjects)} · Quiz</span></span>
       </div>
       <Link href={`/eleve/quiz/${q.id}`} className="student-resource-open" aria-label={`Commencer : ${q.title}`}>
@@ -105,9 +122,9 @@ export default async function QuizEtSujets() {
       {aFaire.length ? (
         <section className="student-library-group">
           <h3>À faire</h3>
-          {parMatiere(aFaire, (q) => nomDe(q.subjects), (q) => numeroLecon(q.lecon_no, q.lecon), triTitreQuiz).map(([matiere, liste]) => {
-            const rattaches = liste.filter((q) => numeroLecon(q.lecon_no, q.lecon) !== null);
-            const nonRattaches = liste.filter((q) => numeroLecon(q.lecon_no, q.lecon) === null);
+          {parMatiere(aFaire, (q) => nomDe(q.subjects), numeroDuQuizObjet, triTitreQuiz).map(([matiere, liste]) => {
+            const rattaches = liste.filter((q) => numeroDuQuizObjet(q) !== null);
+            const nonRattaches = liste.filter((q) => numeroDuQuizObjet(q) === null);
             return (
               <div key={matiere} className="mt-3">
                 <h4 className="font-semibold">{matiere}</h4>

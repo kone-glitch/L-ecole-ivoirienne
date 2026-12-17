@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, FileText } from "lucide-react";
-import { numeroLecon, parMatiere, titreLecon } from "@/lib/lecons";
+import { classerRessources, numeroLeconCanonique, parMatiere, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
 
 const TYPES: Record<string, string> = {
   cours: "Cours",
@@ -23,6 +23,7 @@ type Ressource = {
   subject_id?: number | null;
   matiere: string;
   lecon_no: number | null;
+  cle_lecon: string | null;
   access_tier: string;
 };
 
@@ -30,6 +31,7 @@ type Classe = {
   id: number;
   name: string;
   ressources: Ressource[];
+  programmes?: Record<number, ProgrammeLecon[]>;
 };
 
 const RANG_TYPE: Record<string, number> = {
@@ -50,10 +52,22 @@ const comparerRessources = (a: Ressource, b: Ressource) =>
   || a.title.localeCompare(b.title, "fr")
   || a.id.localeCompare(b.id);
 
-function ListeRessources({ ressources, ressourceId }: { ressources: Ressource[]; ressourceId?: string }) {
+function ListeRessources({
+  ressources,
+  ressourceId,
+  programme = [],
+  etiquette,
+}: {
+  ressources: Ressource[];
+  ressourceId?: string;
+  programme?: ProgrammeLecon[];
+  etiquette?: string;
+}) {
   return (
     <ul className="student-resource-list">
-      {ressources.map((ressource) => (
+      {ressources.map((ressource, index) => {
+        const numero = numeroLeconCanonique(ressource.lecon_no, ressource.title, ressource.cle_lecon, programme);
+        return (
         <li
           key={ressource.id}
           id={`ressource-${ressource.id}`}
@@ -61,7 +75,8 @@ function ListeRessources({ ressources, ressourceId }: { ressources: Ressource[];
         >
           <span className="student-resource-icon"><FileText size={19} aria-hidden="true" /></span>
           <div className="student-resource-copy">
-            <strong>{titreLecon(ressource.lecon_no, ressource.title)}</strong>
+            {etiquette ? <span className="student-resource-kind">{etiquette} {index + 1}</span> : null}
+            <strong>{titreLecon(numero, ressource.title)}</strong>
             {ressourceId === String(ressource.id) ? (
               <span className="student-resource-selected-label">Ressource choisie</span>
             ) : null}
@@ -81,7 +96,8 @@ function ListeRessources({ ressources, ressourceId }: { ressources: Ressource[];
             <span className="student-usage-label">Bientôt</span>
           )}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -112,18 +128,58 @@ export default function BibliothequeEleve({
       {classesAvecDocuments.map((classe) => (
         <section key={classe.id} className="student-library-group" aria-labelledby={`niveau-${classe.id}`}>
           <h3 id={`niveau-${classe.id}`}>{classe.name}</h3>
-          {parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLecon(r.lecon_no, r.title), comparerRessources).map(([matiere, ressources]) => {
-            const numerotees = ressources.filter((r) => numeroLecon(r.lecon_no, r.title) !== null);
-            const complements = ressources.filter((r) => numeroLecon(r.lecon_no, r.title) === null);
+          {parMatiere(classe.ressources, (r) => r.matiere, (r) => numeroLeconCanonique(r.lecon_no, r.title, r.cle_lecon, classe.programmes?.[Number(r.subject_id)] ?? []), comparerRessources).map(([matiere, ressources]) => {
+            const programme = classe.programmes?.[Number(ressources[0]?.subject_id)] ?? [];
+            const classement = classerRessources(ressources, {
+              programme,
+              numero: (r) => r.lecon_no,
+              titre: (r) => r.title,
+              type: (r) => r.type,
+              cleLecon: (r) => r.cle_lecon,
+            });
             return (
               <div key={matiere} className="mt-3">
                 <h4 className="font-semibold">{matiere}</h4>
-                {numerotees.length ? <ListeRessources ressources={numerotees} ressourceId={ressourceId} /> : null}
-                {complements.length ? (
+                {classement.lecons.map((lecon) => {
+                  const exercices = lecon.ressources.filter((r) => r.type === "exercice");
+                  const autres = lecon.ressources.filter((r) => r.type !== "exercice");
+                  return (
+                    <section key={`lecon-${lecon.numero}`} className="student-library-subgroup" aria-label={`Leçon ${lecon.numero} en ${matiere}`}>
+                      <h5 className="font-semibold">Leçon {lecon.numero}{lecon.titre ? ` — ${lecon.titre}` : ""}</h5>
+                      {autres.length ? <ListeRessources ressources={autres} ressourceId={ressourceId} programme={programme} /> : null}
+                      {exercices.length ? (
+                        <div className="mt-2">
+                          <h6 className="text-sm font-semibold text-slate-700">Exercices</h6>
+                          <ListeRessources ressources={exercices} ressourceId={ressourceId} programme={programme} etiquette="Exercice" />
+                        </div>
+                      ) : null}
+                    </section>
+                  );
+                })}
+                {classement.sujetsTypeBac.length ? (
+                  <section className="student-library-subgroup" aria-label={`Sujets type BAC en ${matiere}`}>
+                    <h5 className="font-semibold text-slate-800">Sujets type BAC</h5>
+                    <p className="text-sm text-slate-600">Un sujet par leçon, dans l’ordre du programme.</p>
+                    {classement.sujetsTypeBac.map((sujet) => (
+                      <div key={`bac-${sujet.numero}`} className="mt-2">
+                        <h6 className="text-sm font-semibold text-slate-700">Leçon {sujet.numero}{sujet.titre ? ` — ${sujet.titre}` : ""}</h6>
+                        <ListeRessources ressources={sujet.ressources} ressourceId={ressourceId} programme={programme} etiquette="Sujet type BAC" />
+                      </div>
+                    ))}
+                  </section>
+                ) : null}
+                {classement.bacGeneral.length ? (
+                  <section className="student-library-subgroup" aria-label={`BAC général en ${matiere}`}>
+                    <h5 className="font-semibold text-slate-800">BAC général</h5>
+                    <p className="text-sm text-slate-600">Sujets transversaux couvrant plusieurs leçons.</p>
+                    <ListeRessources ressources={classement.bacGeneral} ressourceId={ressourceId} programme={programme} etiquette="Sujet BAC" />
+                  </section>
+                ) : null}
+                {classement.complements.length ? (
                   <section className="mt-3" aria-label={`Compléments non numérotés en ${matiere}`}>
                     <h5 className="font-semibold text-slate-700">Compléments non numérotés</h5>
                     <p className="text-sm text-slate-600">Ces documents ne sont pas encore rattachés à une leçon du programme.</p>
-                    <ListeRessources ressources={complements} ressourceId={ressourceId} />
+                    <ListeRessources ressources={classement.complements} ressourceId={ressourceId} programme={programme} />
                   </section>
                 ) : null}
               </div>
