@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { TUTEUR_AVATAR_KEYS } from "@/lib/tuteurs";
 
 function retour(message: string, ok = false): never {
   revalidatePath("/admin/intelligence");
@@ -118,6 +119,31 @@ export async function reglerOffreAgent(formData: FormData) {
   retour(`${data.name} : offre enregistrée.`, true);
 }
 
+export async function reglerAvatarAgent(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  const avatar = String(formData.get("avatar_key") ?? "");
+  if (!TUTEUR_AVATAR_KEYS.includes(avatar as (typeof TUTEUR_AVATAR_KEYS)[number])) retour("Avatar invalide.");
+
+  const { data, error } = await createAdminClient()
+    .from("ai_agents")
+    .update({ avatar_key: avatar })
+    .eq("id", id)
+    .eq("for_students", true)
+    .select("id, name")
+    .maybeSingle();
+  if (error || !data) retour("L’avatar de ce tuteur n’a pas pu être enregistré.");
+
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.agent.avatar.updated",
+    resourceType: "ai_agents",
+    resourceId: id,
+    details: { avatar_key: avatar },
+  });
+  retour(`${data.name} : avatar enregistré.`, true);
+}
+
 export async function reglerModelesOffre(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const offre = String(formData.get("tier") ?? "");
@@ -125,6 +151,17 @@ export async function reglerModelesOffre(formData: FormData) {
   const secours = String(formData.get("fallback_model") ?? "") || null;
   if (!["gratuit", "standard", "premium"].includes(offre) || !principal) retour("Choisis un modèle principal.");
   if (secours === principal) retour("Le modèle de secours doit être différent du modèle principal.");
+
+  // Ces modèles répondent aux élèves : ils doivent être autorisés et
+  // vérifiés pour un public mineur avant d'être enregistrés pour une offre.
+  const ids = [principal, ...(secours ? [secours] : [])];
+  const { data: modeles, error: erreurModeles } = await createAdminClient()
+    .from("ai_models")
+    .select("id, enabled, minors_verified")
+    .in("id", ids);
+  if (erreurModeles || modeles?.length !== ids.length) retour("Le modèle choisi est introuvable.");
+  const modeleBloque = (modeles ?? []).find((m) => !m.enabled || !m.minors_verified);
+  if (modeleBloque) retour("Chaque modèle d'une offre élève doit être autorisé et vérifié pour un public mineur.");
 
   const { data, error } = await createAdminClient()
     .from("ai_tier_models")
@@ -226,22 +263,3 @@ export async function reglerModele(formData: FormData) {
   retour("Modèle enregistré.", true);
 }
 
-export async function reglerMissionOffre(formData: FormData) {
-  const acces = await requirePrincipalAdmin();
-  const offre = String(formData.get("offre"));
-  const agent = String(formData.get("agent") ?? "");
-  const mission = String(formData.get("mission") ?? "").replace(/\r\n?/g, "\n").trim();
-  if (!["gratuit", "standard", "premium", "special"].includes(offre)) retour("Abonnement inconnu.");
-  if (mission.length < 10 || mission.length > 1000) retour("La tâche doit contenir entre 10 et 1 000 caractères.");
-  const admin = createAdminClient();
-  const { data: choisi } = await admin.from("ai_agents").select("id, name, min_tier, ready, for_students, department").eq("id", agent).maybeSingle();
-  if (!choisi?.for_students || !choisi.ready || choisi.department !== "pedagogie") retour("Cet agent ne peut pas s'occuper des élèves.");
-  // La base refuse un agent réservé à une offre supérieure : mieux vaut le dire ici.
-  const rang = ["gratuit", "standard", "premium"];
-  if (rang.indexOf(choisi.min_tier) > rang.indexOf(offre === "special" ? "gratuit" : offre))
-    retour(`${choisi.name} est réservé à partir d'une offre plus haute. Changez d'abord ce réglage sur sa fiche.`);
-  const { error } = await admin.from("ai_missions_offres").update({ agent_id: agent, mission, updated_at: new Date().toISOString() }).eq("offre", offre);
-  if (error) retour("La tâche n'a pas pu être enregistrée.");
-  await logAdminAction({ actorId: acces.userId, action: "ai.mission.updated", resourceType: "ai_missions_offres", resourceId: offre, details: { agent } });
-  retour("Agent et tâche enregistrés.", true);
-}
