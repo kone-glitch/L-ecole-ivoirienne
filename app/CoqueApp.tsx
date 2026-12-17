@@ -1,4 +1,4 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -113,4 +113,3 @@ export default async function CoqueApp({
     </div>
   );
 }
-

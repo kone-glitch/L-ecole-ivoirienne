@@ -1530,6 +1530,7 @@
     height: 2.1rem;
   }
 
+
   .student-sidebar.is-open {
     transform: translateX(0);
   }
@@ -2529,4 +2530,3 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
 .cours-actions .copie-etat { order: 1; }
 .cours-fini { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; }
 .cours-carte > p a { font-weight: 700; text-decoration: underline; }
-

@@ -1,4 +1,4 @@
-import { questionsParJour } from "@/lib/questions-jour";
+﻿import { questionsParJour } from "@/lib/questions-jour";
 import { redirect } from "next/navigation";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { createClient } from "@/lib/supabase/server";
@@ -258,4 +258,3 @@ export default async function Page({
     </main>
   );
 }
-
