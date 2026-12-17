@@ -8,7 +8,7 @@ import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
 
 function retour(c: string | null, message: string): never {
-  const base = c ? `/eleve/tuteur?c=${c}&` : "/eleve/tuteur?";
+  const base = c ? `/eleve/tuteur?c=${encodeURIComponent(c)}&` : "/eleve/tuteur?";
   redirect(`${base}erreur=${encodeURIComponent(message)}`);
 }
 
@@ -46,13 +46,20 @@ export async function poserQuestion(formData: FormData) {
   if (moi?.role !== "student" || !moi.level_id) redirect("/parent");
 
   if (conversationId) {
-    const { data: conversation } = await supabase
+    if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(conversationId)) {
+      retour(null, "Cette conversation n’est plus disponible. Ouvre une nouvelle conversation pour poser ta question.");
+    }
+    const { data: conversation, error: erreurConversation } = await supabase
       .from("conversations")
       .select("id")
       .eq("id", conversationId)
       .eq("student_id", user.id)
       .maybeSingle();
-    if (!conversation) retour(null, "Conversation introuvable.");
+    if (erreurConversation) {
+      console.error("[tuteur] Lecture de la conversation impossible :", erreurConversation.code);
+      retour(null, "Impossible d’ouvrir la conversation pour le moment. Réessaie dans un instant.");
+    }
+    if (!conversation) retour(null, "Cette conversation n’est plus disponible. Ouvre une nouvelle conversation pour poser ta question.");
   }
 
   // Salutations : accueil sans appeler l'IA et sans décompter de question
@@ -92,13 +99,15 @@ export async function poserQuestion(formData: FormData) {
 
 
 
-  // Conversation
+  // Les écritures directes de l’élève sont révoquées en base. Le serveur écrit
+  // seulement après vérification du compte, de la propriété et du quota.
   if (!conversationId) {
-    const { data: nouvelle } = await supabase
+    const { data: nouvelle, error: erreurCreation } = await admin
       .from("conversations")
       .insert({ student_id: user.id, title: question.slice(0, 60) })
       .select("id")
       .single();
+    if (erreurCreation) console.error("[tuteur] Création de la conversation impossible :", erreurCreation.code);
     conversationId = nouvelle?.id ?? null;
   }
   if (!conversationId) {
@@ -106,13 +115,14 @@ export async function poserQuestion(formData: FormData) {
     retour(null, "Impossible de démarrer la conversation.");
   }
 
-  const { error: erreurMessage } = await supabase
+  const { error: erreurMessage } = await admin
     .from("messages")
     .insert({ conversation_id: conversationId, role: "user", content: question });
   if (erreurMessage) {
     await rembourser();
     if (gratuit) await admin.rpc("liberer_petit_mot", { p_student: user.id });
-    retour(null, "Conversation introuvable.");
+    console.error("[tuteur] Enregistrement de la question impossible :", erreurMessage.code);
+    retour(conversationId, "Ta question n’a pas été enregistrée. Réessaie dans un instant.");
   }
 
   // Mémoire : les derniers messages de cette conversation, avant la question actuelle
@@ -237,14 +247,20 @@ export async function poserQuestion(formData: FormData) {
 
   const sources = Array.from(new Set(passages.map((p) => p.title)));
   // La réponse du tuteur est écrite par le serveur : un élève ne peut pas en fabriquer.
-  // La conversation appartient bien à l'élève (sa question vient d'y être enregistrée sous RLS).
-  await admin.from("messages").insert({
+  // Le propriétaire de la conversation a été vérifié avant toute écriture.
+  const { error: erreurReponse } = await admin.from("messages").insert({
     conversation_id: conversationId,
     role: "assistant",
     content: sources.length ? `${reponse}\n\nSources : ${sources.join(", ")}` : reponse,
     source_ids: [...connaissances.map((f) => f.id), ...passages.map((p) => p.id)],
   });
 
-  redirect(`/eleve/tuteur?c=${conversationId}`);
+  if (erreurReponse) {
+    console.error("[tuteur] Enregistrement de la réponse impossible :", erreurReponse.code);
+    await rembourser();
+    retour(conversationId, "La réponse n’a pas pu être enregistrée. Réessaie dans un instant.");
+  }
+
+  redirect(`/eleve/tuteur?c=${encodeURIComponent(conversationId)}`);
 }
 
