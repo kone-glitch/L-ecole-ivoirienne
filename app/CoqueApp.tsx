@@ -60,7 +60,20 @@ export default async function CoqueApp({
         <NavEleve nonLus={nonLus} liens={liens} nom={prenom} conversations={conversationsRecentes} />
         <div className="student-workspace">
           <header className="student-workspace-topbar">
-            <BarreRetour accueil={accueil} />
+            <div className="student-topbar-leading">
+              <Link href={accueil} className="student-workspace-brand" aria-label="Accueil L’École Ivoirienne">
+                <Image
+                  src="/logo-ecole.png"
+                  alt="L’École Ivoirienne"
+                  width={245}
+                  height={256}
+                  priority
+                  className="student-workspace-brand-logo"
+                />
+                <span className="student-workspace-brand-name">L’École Ivoirienne</span>
+              </Link>
+              <BarreRetour accueil={accueil} />
+            </div>
             <Link
               href={special ? "/eleve/special" : "/eleve/offres"}
               className="student-plan-pill"
