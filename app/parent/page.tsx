@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -20,6 +20,7 @@ const heure = (d: string) =>
   new Date(d).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 font-normal";
+const initiales = (nom: string | null) => (nom || "Élève").trim().split(/\s+/).filter(Boolean).slice(0, 2).map((mot) => mot.charAt(0).toLocaleUpperCase("fr-FR")).join("") || "É";
 
 export default async function Page({
   searchParams,
@@ -154,7 +155,7 @@ export default async function Page({
               <section key={e.id} className="parent-child-card verre p-5">
                 <header className="parent-child-heading">
                   <span className="parent-child-avatar" aria-hidden="true">
-                    {(e.full_name || "É").slice(0, 1).toLocaleUpperCase("fr-FR")}
+                    {initiales(e.full_name)}
                   </span>
                   <div>
                     <h3 className="font-display text-lg font-bold leading-tight">{e.full_name}</h3>
@@ -277,8 +278,8 @@ export default async function Page({
             <input
               name="code"
               required
-              maxLength={12}
-              placeholder="Code (12 caractères)"
+              maxLength={6}
+              placeholder="Code (6 caractères)"
               className="parent-code-input w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 uppercase"
             />
             <button type="submit" className="parent-button parent-button-primary shrink-0">
@@ -290,3 +291,4 @@ export default async function Page({
     </main>
   );
 }
+
