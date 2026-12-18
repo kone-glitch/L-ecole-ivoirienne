@@ -505,7 +505,7 @@ export default async function Page({
               pour un public mineur
             </label>
             <label className="text-sm">
-              Preuve de la vérification (lien et date)
+              Justificatif et date (lien facultatif)
               <input name="terms_note" maxLength={500} defaultValue={m.terms_note ?? ""} className="mt-1 w-full rounded border p-2" />
             </label>
             <button className="self-start rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">

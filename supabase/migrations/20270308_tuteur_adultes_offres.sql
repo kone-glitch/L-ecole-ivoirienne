@@ -50,7 +50,7 @@ revoke all on function public.ai_admin_set_student_adult(uuid,boolean) from publ
 grant execute on function public.ai_admin_set_student_adult(uuid,boolean) to service_role;
 
 create function public.ai_school_model_route(p_user uuid, p_school_chapter integer)
-returns table(primary_model text,fallback_model text, minimum_tier public.access_tier,adult_allowed boolean)
+returns table(primary_model text,fallback_model text, minimum_tier public.access_tier,adult_allowed boolean,verified_adult boolean)
 language plpgsql stable security definer set search_path=''
 as $$
 declare
@@ -67,7 +67,7 @@ begin
     into v_level,v_adult
     from public.profiles p where p.id=p_user and p.role::text='student';
   if not found or v_level is null then
-    return query select null::text,null::text,'gratuit'::public.access_tier,false; return;
+    return query select null::text,null::text,'gratuit'::public.access_tier,false,false; return;
   end if;
 
   v_tier := public.current_tier(p_user);
@@ -92,7 +92,7 @@ begin
       left join public.ai_models s on s.id=r.fallback_model and s.enabled
       where r.scope=v_scope;
     if v_primary is not null or v_fallback is not null then
-      return query select v_primary,v_fallback,coalesce(v_special::public.access_tier,v_tier),true; return;
+      return query select v_primary,v_fallback,coalesce(v_special::public.access_tier,v_tier),true,true; return;
     end if;
   end if;
 
@@ -103,7 +103,7 @@ begin
     left join public.ai_models p on p.id=r.primary_model and p.enabled and p.minors_verified
     left join public.ai_models s on s.id=r.fallback_model and s.enabled and s.minors_verified
     where r.tier=v_tier;
-  return query select v_primary,v_fallback,coalesce(v_tier,'gratuit'::public.access_tier),false;
+  return query select v_primary,v_fallback,coalesce(v_tier,'gratuit'::public.access_tier),false,v_adult;
 end;
 $$;
 revoke all on function public.ai_school_model_route(uuid,integer) from public,anon,authenticated;
@@ -132,6 +132,7 @@ declare
   v_school boolean;
   v_school_minimum public.access_tier;
   v_school_adult boolean := false;
+  v_verified_adult boolean := false;
 begin
   select * into c from public.ai_budget_control where singleton for update;
   if not found or not c.paid_enabled then return query select 'arret', null::uuid; return; end if;
@@ -146,8 +147,8 @@ begin
   if a.for_students then
     v_tier := public.current_tier(p_user);
     if v_school then
-      select r.primary_model,r.fallback_model,r.minimum_tier,r.adult_allowed
-        into a.primary_model,a.fallback_model,v_school_minimum,v_school_adult
+      select r.primary_model,r.fallback_model,r.minimum_tier,r.adult_allowed,r.verified_adult
+        into a.primary_model,a.fallback_model,v_school_minimum,v_school_adult,v_verified_adult
         from public.ai_school_model_route(p_user,p_school_chapter) r;
     else
       select t.primary_model, t.fallback_model into a.primary_model, a.fallback_model
@@ -164,7 +165,8 @@ begin
     and not (case when v_school then coalesce(v_school_adult,false) else public.profile_is_adult(p_user) end) then
     return query select 'modele_mineurs', null::uuid; return;
   end if;
-  if a.for_students and c.parental_consent_required and not public.ai_has_parental_consent(p_user) then
+  if a.for_students and c.parental_consent_required and (not v_school or not coalesce(v_verified_adult,false))
+    and not public.ai_has_parental_consent(p_user) then
     return query select 'accord_parental', null::uuid; return;
   end if;
   if a.for_students then

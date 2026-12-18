@@ -296,7 +296,7 @@ export async function reglerModele(formData: FormData) {
   const mineurs = formData.get("minors_verified") === "on";
   const note = String(formData.get("terms_note") ?? "").trim().slice(0, 500);
   if (mineurs && note.length < 10)
-    retour("Indique où tu as vérifié que les conditions acceptent un public mineur (lien et date).");
+    retour("Indique le justificatif et la date confirmant que les conditions acceptent les mineurs. Le lien est facultatif.");
 
   const { data, error } = await createAdminClient()
     .from("ai_models")
