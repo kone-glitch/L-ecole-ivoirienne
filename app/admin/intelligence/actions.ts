@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lireTauxSyllabes } from "@/lib/tokens-tuteur";
+import { lireEquivalencesTokens } from "@/lib/tokens-tuteur";
 import { TUTEUR_AVATAR_KEYS } from "@/lib/tuteurs";
 
 function retour(message: string, ok = false): never {
@@ -15,20 +15,26 @@ function retour(message: string, ok = false): never {
 
 export async function reglerConversionTokens(formData: FormData) {
   const acces = await requirePrincipalAdmin();
-  const taux = lireTauxSyllabes(formData.get("syllables_per_token"));
-  if (!taux.ok) retour("Saisis un taux entre 0,0001 et 100, ou laisse vide.");
+  const conversion = lireEquivalencesTokens(formData.get("conversion_tokens"), formData.get("conversion_syllables"), formData.get("conversion_words"));
+  if (!conversion) retour("Saisis un nombre entier de tokens (de 1 à 1 000 000). Les syllabes et les mots sont facultatifs et acceptent jusqu’à quatre décimales.");
+  const reglage = {
+    conversion_tokens: conversion.tokens,
+    conversion_syllables: conversion.syllabes,
+    conversion_words: conversion.mots,
+  };
   const { data, error } = await createAdminClient().from("ai_display_settings")
-    .update({ syllables_per_token: taux.valeur })
+    .update(reglage)
     .eq("singleton", true).select("singleton").maybeSingle();
   if (error || !data) retour("La conversion n’a pas pu être enregistrée.");
   await logAdminAction({
     actorId: acces.userId,
     action: "ai.token_display.updated",
     resourceType: "ai_display_settings",
-    details: { syllables_per_token: taux.valeur },
+    details: reglage,
   });
   revalidatePath("/eleve/tuteur");
-  retour(taux.valeur === null ? "Estimation des syllabes désactivée." : "Taux de conversion enregistré.", true);
+  revalidatePath("/eleve");
+  retour(conversion.syllabes === null && conversion.mots === null ? "Équivalences désactivées." : "Équivalences enregistrées.", true);
 }
 
 export async function reglerPaiements(formData: FormData) {

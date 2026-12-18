@@ -125,7 +125,7 @@ export default async function Page({
     etatCle(process.env.OPENROUTER_API_KEY),
     admin.rpc("ai_scope_summary"),
     admin.from("ai_tier_models").select("tier, primary_model, fallback_model").order("tier"),
-    admin.from("ai_display_settings").select("syllables_per_token").eq("singleton", true).maybeSingle(),
+    admin.from("ai_display_settings").select("*").eq("singleton", true).maybeSingle(),
   ]);
   const agents = agentsAvecAvatar.error?.code === "42703"
     ? await admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position").then((fallback) => ({
@@ -334,19 +334,29 @@ export default async function Page({
           </p>
         </div>
         <div className="tdb-panneau">
-          <h3>Affichage du compteur de tokens</h3>
-          {affichage.error || !affichage.data ? (
+          <h3>Conversion d’affichage des tokens</h3>
+          {affichage.error || !affichage.data || !("conversion_tokens" in affichage.data) ? (
             <p>Le réglage de conversion est indisponible.</p>
           ) : (
             <form action={reglerConversionTokens} className="mb-6">
-              <label className="block">
-                Syllabes estimées par token
-                <input name="syllables_per_token" type="text" inputMode="decimal" maxLength={10}
-                  defaultValue={affichage.data.syllables_per_token ?? ""}
-                  aria-describedby="aide-conversion-tokens"
-                  className="mt-1 block rounded border p-2" />
-              </label>
-              <p id="aide-conversion-tokens" className="my-2 text-sm">Facultatif. Laisse vide pour n’afficher que les tokens. Ce taux ne modifie pas le total réel, le quota ou la facturation.</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="block">Nombre de tokens de référence
+                  <input name="conversion_tokens" type="number" min={1} max={1000000} step={1} required
+                    defaultValue={affichage.data.conversion_tokens}
+                    aria-describedby="aide-conversion-tokens" className="mt-1 block w-full rounded border p-2" />
+                </label>
+                <label className="block">= Syllabes estimées
+                  <input name="conversion_syllables" type="text" inputMode="decimal" maxLength={12}
+                    defaultValue={affichage.data.conversion_syllables ?? ""}
+                    aria-describedby="aide-conversion-tokens" className="mt-1 block w-full rounded border p-2" />
+                </label>
+                <label className="block">= Mots estimés
+                  <input name="conversion_words" type="text" inputMode="decimal" maxLength={12}
+                    defaultValue={affichage.data.conversion_words ?? ""}
+                    aria-describedby="aide-conversion-tokens" className="mt-1 block w-full rounded border p-2" />
+                </label>
+              </div>
+              <p id="aide-conversion-tokens" className="my-2 text-sm">Renseigne les syllabes, les mots ou les deux. Laisse un champ vide pour masquer cette équivalence. Le portefeuille reste décompté en tokens réels.</p>
               <button type="submit" className="rounded bg-emerald-700 px-3 py-2 font-semibold text-white">Enregistrer la conversion</button>
             </form>
           )}

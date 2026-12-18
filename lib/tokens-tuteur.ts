@@ -33,3 +33,50 @@ export function estimerSyllabes(tokens: number | null, taux: number | null): num
   const estimation = Math.round(tokens * taux);
   return Number.isSafeInteger(estimation) ? estimation : null;
 }
+
+export type EquivalencesTokens = { tokens: number; syllabes: number | null; mots: number | null };
+
+export function lireEquivalencesTokens(tokens: unknown, syllabes: unknown, mots: unknown): EquivalencesTokens | null {
+  if (typeof tokens !== "string" || !/^\d{1,7}$/.test(tokens.trim())) return null;
+  const base = Number(tokens);
+  if (base < 1 || base > 1000000) return null;
+  function lire(valeur: unknown): number | null {
+    if (typeof valeur !== "string") return NaN;
+    const texte = valeur.trim().replace(",", ".");
+    if (!texte) return null;
+    if (!/^\d{1,7}(\.\d{1,4})?$/.test(texte)) return NaN;
+    const n = Number(texte);
+    return n >= 0.0001 && n <= 1000000 ? n : NaN;
+  }
+  const y = lire(syllabes);
+  const z = lire(mots);
+  return Number.isNaN(y) || Number.isNaN(z) ? null : { tokens: base, syllabes: y, mots: z };
+}
+
+export function conversionAffichage(ligne?: Record<string, unknown> | null): EquivalencesTokens {
+  if (!ligne) return { tokens: 1, syllabes: null, mots: null };
+  if (!("conversion_tokens" in ligne))
+    return { tokens: 1, syllabes: lireAncienTaux(ligne.syllables_per_token), mots: null };
+  return lireEquivalencesTokens(
+    String(ligne.conversion_tokens ?? ""),
+    String(ligne.conversion_syllables ?? ""),
+    String(ligne.conversion_words ?? ""),
+  ) ?? { tokens: 1, syllabes: null, mots: null };
+}
+
+function lireAncienTaux(valeur: unknown): number | null {
+  const taux = lireTauxSyllabes(String(valeur ?? ""));
+  return taux.ok ? taux.valeur : null;
+}
+
+export function texteEquivalences(tokens: number | null, conversion: EquivalencesTokens): string | null {
+  if (tokens === null || !Number.isSafeInteger(tokens) || tokens < 0 || !Number.isSafeInteger(conversion.tokens) || conversion.tokens < 1) return null;
+  const nombre = new Intl.NumberFormat("fr-CI");
+  const texte = (quantite: number | null, unite: string) => {
+    if (quantite === null || !Number.isFinite(quantite) || quantite <= 0) return null;
+    const estimation = Math.round(tokens * quantite / conversion.tokens);
+    return Number.isSafeInteger(estimation) ? `${nombre.format(estimation)} ${unite}` : null;
+  };
+  const resultats = [texte(conversion.syllabes, "syllabes"), texte(conversion.mots, "mots")].filter(Boolean);
+  return resultats.length ? `≈ ${resultats.join(" ou ")} (estimation)` : null;
+}
