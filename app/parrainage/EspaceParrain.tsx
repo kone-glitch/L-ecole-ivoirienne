@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Gift, Share2, Wallet } from "lucide-react";
+import { ArrowDownToLine, CreditCard, Gift, History, Share2, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codeDuParrain, OPERATEURS, peutRecevoirArgent, soldeDuParrain } from "@/lib/parrainage";
@@ -84,7 +84,7 @@ export default async function EspaceParrain({
         : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
       admin
         .from("referral_withdrawals")
-        .select("amount_xof, net_xof, operator")
+        .select("amount_xof, net_xof, operator, created_at")
         .eq("referrer_id", profil.id)
         .eq("status", "requested")
         .maybeSingle(),
@@ -147,7 +147,7 @@ export default async function EspaceParrain({
       barre: Boolean(v.annule_le),
     })),
     ...(retraitEnCours
-      ? [{ cle: "rq", date: new Date().toISOString(), libelle: "Retrait demandé", detail: "En cours de traitement, montant réservé", montant: -retraitEnCours.amount_xof }]
+      ? [{ cle: "rq", date: retraitEnCours.created_at, libelle: "Retrait demandé", detail: "En cours de traitement, montant réservé", montant: -retraitEnCours.amount_xof }]
       : []),
     ...(retraitsRefuses ?? []).map((w) => ({
       cle: `w${w.id}`,
@@ -166,8 +166,8 @@ export default async function EspaceParrain({
     <main className="parrain">
       <header className="parrain-entete">
         <p className="parrain-surtitre"><Gift size={16} aria-hidden="true" /> PARRAINAGE</p>
-        <h1>Inviter et gagner</h1>
-        <p>Partage le lien adapté à ton proche. Son inscription sera associée à ton compte et les récompenses suivent les règles affichées ici.</p>
+        <h1>Mon portefeuille de parrainage</h1>
+        <p>Suis tes gains, partage ton lien et retrouve tes demandes de retrait.</p>
       </header>
 
       {ok && <p className="parrain-ok" role="status">{ok}</p>}
@@ -176,59 +176,27 @@ export default async function EspaceParrain({
         <p className="parrain-erreur" role="alert">Ton parrainage est suspendu. Contacte L’École Ivoirienne.</p>
       )}
 
-      <section className="parrain-carte parrain-lien">
-        <h2><Share2 size={18} aria-hidden="true" /> 1. Choisis et partage ton lien</h2>
-        <p className="parrain-lien-aide">Utilise le lien correspondant au compte que ton proche veut créer.</p>
-        <p className="parrain-code">Code : <strong>{code}</strong></p>
-        <div className="parrain-destinations">
-          <CopierLien
-            lien={lienEleve}
-            libelle="Inviter un élève"
-            description="Il créera directement son compte élève."
-            message={messageEleve}
-          />
-          <CopierLien
-            lien={lienParent}
-            libelle="Inviter un parent"
-            description="Il créera un compte parent pour suivre son enfant."
-            message={messageParent}
-          />
-          <CopierLien
-            lien={lienCandidat}
-            libelle="Inviter un candidat"
-            description="Il choisira son concours et créera son espace de préparation."
-            message={"Prépare ton concours avec L’École Ivoirienne." + mentionReduction}
-          />
-        </div>
-        <ul className="parrain-taux">
-          {(reglages ?? []).map((r) => (
-            <li key={r.tier}>
-              <span>{OFFRES[r.tier] ?? r.tier}</span>
-              <strong>{gain(r, perso)}</strong>
-              <small>par paiement</small>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="parrain-carte parrain-parcours" aria-labelledby="parrain-comment-title">
-        <h2 id="parrain-comment-title">2. Comment ça marche ?</h2>
-        <ol className="parrain-etapes">
-          <li><span>1</span><div><strong>Ton proche ouvre le lien</strong><p>Le code est conservé pendant 30 jours sur son appareil.</p></div></li>
-          <li><span>2</span><div><strong>Il crée son compte</strong><p>Son inscription est alors rattachée à ton invitation.</p></div></li>
-          <li><span>3</span><div><strong>Il règle un abonnement</strong><p>Après confirmation du paiement, la commission apparaît dans ton solde. Elle devient disponible après {config.hold_days} jour{config.hold_days > 1 ? "s" : ""}.</p></div></li>
-        </ol>
-      </section>
-
       <section className="parrain-carte parrain-compte" aria-labelledby="parrain-compte-titre">
-        <h2 id="parrain-compte-titre"><Wallet size={18} aria-hidden="true" /> Mon compte de commissions</h2>
-        <p className="parrain-compte-aide">Chaque commission s’ajoute ici automatiquement après un paiement confirmé.</p>
+        <h2 id="parrain-compte-titre"><Wallet size={18} aria-hidden="true" /> Mon solde</h2>
+        <p className="parrain-compte-aide">Seul le solde disponible peut servir à payer un abonnement. Les gains en attente ne sont pas encore utilisables.</p>
         <div className="parrain-compte-solde">
           <span>Solde disponible</span>
           <strong>{fcfa(Math.max(0, solde.solde))}</strong>
           {retraitEnCours && <small>{fcfa(retraitEnCours.amount_xof)} réservés pour ton retrait en cours</small>}
           {enReserve > 0 && <small>{fcfa(enReserve)} réservés pour un paiement en cours</small>}
         </div>
+        <nav className="parrain-raccourcis" aria-label="Actions du portefeuille">
+          <a href="#parrain-retrait" className="parrain-bouton parrain-raccourci-principal">
+            <ArrowDownToLine size={17} aria-hidden="true" />
+            {retraitEnCours ? "Suivre mon retrait" : compteComplet && config.retraits_ouverts && argentPossible ? "Demander un retrait" : "Voir les retraits"}
+          </a>
+          <a href="#parrain-abonnement" className="parrain-bouton parrain-bouton-clair">
+            <CreditCard size={17} aria-hidden="true" /> Payer un abonnement
+          </a>
+          <a href="#parrain-historique" className="parrain-bouton parrain-bouton-clair">
+            <History size={17} aria-hidden="true" /> Historique des gains
+          </a>
+        </nav>
         {enReserve > 0 && (
           <form action={rendreSoldeReserve} className="parrain-form">
             {champEspace}
@@ -237,14 +205,14 @@ export default async function EspaceParrain({
         )}
         <div className="parrain-grille">
           <div className="parrain-chiffre"><span>Total gagné</span><strong>{fcfa(totalGagne)}</strong></div>
-          <div className="parrain-chiffre"><span>En attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
+          <div className="parrain-chiffre"><span>Gains en attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
           <div className="parrain-chiffre"><span>Déjà utilisé</span><strong>{fcfa(solde.verse)}</strong></div>
           <div className="parrain-chiffre"><span>Amis inscrits</span><strong>{invites ?? 0}</strong></div>
         </div>
       </section>
 
-      <section className="parrain-carte">
-        <h2><Wallet size={18} aria-hidden="true" /> Retirer en argent</h2>
+      <section id="parrain-retrait" className="parrain-carte parrain-ancre" aria-labelledby="parrain-retrait-titre">
+        <h2 id="parrain-retrait-titre"><ArrowDownToLine size={18} aria-hidden="true" /> Retraits</h2>
         {!config.retraits_ouverts ? (
           <p className="parrain-note">
             Les retraits en argent ne sont pas ouverts pour le moment. Ton solde reste utilisable pour payer un abonnement.
@@ -317,8 +285,8 @@ export default async function EspaceParrain({
         )}
       </section>
 
-      <section className="parrain-carte">
-        <h2>Utiliser mes récompenses</h2>
+      <section id="parrain-abonnement" className="parrain-carte parrain-ancre" aria-labelledby="parrain-abonnement-titre">
+        <h2 id="parrain-abonnement-titre"><CreditCard size={18} aria-hidden="true" /> Payer un abonnement avec mon solde</h2>
         {candidat || role === "student" ? (
           <p className="parrain-note">
             Ton solde peut payer ou compléter un abonnement ouvert à la vente. <Link href={candidat ? "/candidat/abonnements" : "/eleve/special"}>Voir mes abonnements</Link>
@@ -357,15 +325,15 @@ export default async function EspaceParrain({
         )}
       </section>
 
-      <section className="parrain-carte">
-        <h2>Relevé du compte</h2>
+      <section id="parrain-historique" className="parrain-carte parrain-ancre" aria-labelledby="parrain-historique-titre">
+        <h2 id="parrain-historique-titre"><History size={18} aria-hidden="true" /> Historique des gains et retraits</h2>
         {releve.length === 0 ? (
           <p className="parrain-note">Aucun mouvement pour l’instant. Partage ton lien pour gagner ta première commission.</p>
         ) : (
           <ul className="parrain-liste parrain-releve">
             {releve.map((m) => (
               <li key={m.cle}>
-                <span>{new Date(m.date).toLocaleDateString("fr-FR")}</span>
+                <time dateTime={m.date}>{new Date(m.date).toLocaleDateString("fr-FR")}</time>
                 <div>
                   <b>{m.libelle}</b>
                   <em>{m.detail}</em>
@@ -383,6 +351,50 @@ export default async function EspaceParrain({
           {conversionScolaire && <Link href={role === "student" ? "/eleve/offres" : "/parent/offres"}>Voir les offres</Link>}
         </p>
       </section>
+      <section className="parrain-carte parrain-lien">
+        <h2><Share2 size={18} aria-hidden="true" /> Partager mon lien</h2>
+        <p className="parrain-lien-aide">Utilise le lien correspondant au compte que ton proche veut créer.</p>
+        <p className="parrain-code">Code : <strong>{code}</strong></p>
+        <div className="parrain-destinations">
+          <CopierLien
+            lien={lienEleve}
+            libelle="Inviter un élève"
+            description="Il créera directement son compte élève."
+            message={messageEleve}
+          />
+          <CopierLien
+            lien={lienParent}
+            libelle="Inviter un parent"
+            description="Il créera un compte parent pour suivre son enfant."
+            message={messageParent}
+          />
+          <CopierLien
+            lien={lienCandidat}
+            libelle="Inviter un candidat"
+            description="Il choisira son concours et créera son espace de préparation."
+            message={"Prépare ton concours avec L’École Ivoirienne." + mentionReduction}
+          />
+        </div>
+        <ul className="parrain-taux">
+          {(reglages ?? []).map((r) => (
+            <li key={r.tier}>
+              <span>{OFFRES[r.tier] ?? r.tier}</span>
+              <strong>{gain(r, perso)}</strong>
+              <small>par paiement</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="parrain-carte parrain-parcours" aria-labelledby="parrain-comment-title">
+        <h2 id="parrain-comment-title">Comment ça marche ?</h2>
+        <ol className="parrain-etapes">
+          <li><span>1</span><div><strong>Ton proche ouvre le lien</strong><p>Le code est conservé pendant 30 jours sur son appareil.</p></div></li>
+          <li><span>2</span><div><strong>Il crée son compte</strong><p>Son inscription est alors rattachée à ton invitation.</p></div></li>
+          <li><span>3</span><div><strong>Il règle un abonnement</strong><p>Après confirmation du paiement, la commission apparaît dans ton solde. Elle devient disponible après {config.hold_days} jour{config.hold_days > 1 ? "s" : ""}.</p></div></li>
+        </ol>
+      </section>
+
     </main>
   );
 }
