@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { estimerSyllabes, totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
+import PortefeuilleTokens from "./PortefeuilleTokens";
+import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import QuotaUtilise from "../QuotaUtilise";
 import { poserQuestion } from "./actions";
 import Contenu from "./Contenu";
@@ -35,7 +37,7 @@ export default async function Page({
   const debutJour = `${aujourdhui}T00:00:00.000Z`;
   const finJour = new Date(Date.parse(debutJour) + 86_400_000).toISOString();
   const admin = createAdminClient();
-  const [{ data: lim }, { data: usage }, tokens, affichage] = await Promise.all([
+  const [{ data: lim }, { data: usage }, tokens, affichage, portefeuille] = await Promise.all([
     supabase
       .from("tier_limits")
       .select("can_download, ai_questions_per_day")
@@ -56,16 +58,19 @@ export default async function Page({
       .lt("created_at", finJour)
       .limit(1000),
     admin.from("ai_display_settings").select("syllables_per_token").eq("singleton", true).maybeSingle(),
+    lirePortefeuilleTuteur(user.id),
   ]);
   const totalTokens = tokens.error ? null : totalTokensMesures(tokens.data, tokens.count);
   const nombre = new Intl.NumberFormat("fr-CI");
   const nombreTokens = totalTokens === null ? null : nombre.format(totalTokens);
   const taux = affichage.error ? null : affichage.data?.syllables_per_token ?? null;
   const syllabes = estimerSyllabes(totalTokens, taux === null ? null : Number(taux));
+  const syllabesPortefeuille = portefeuille.statut === "actif" ? estimerSyllabes(portefeuille.consommes, taux === null ? null : Number(taux)) : null;
   const peutTelecharger = Boolean(lim?.can_download);
   const limite = lim?.ai_questions_per_day ?? null;
   const utilisees = usage?.ai_questions ?? 0;
-  const quotaAtteint = quota === "atteint" || (limite !== null && utilisees >= limite);
+  const quotaAtteint = portefeuille.statut === "actif" ? portefeuille.solde === 0
+    : portefeuille.statut === "ancien" && (quota === "atteint" || (limite !== null && utilisees >= limite));
 
   let messages: { id: string | number; role: string; content: string }[] | null = null;
   if (c) {
@@ -98,13 +103,16 @@ export default async function Page({
             <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
             <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
           </div>
-          <p className="inline-flex w-fit flex-wrap items-baseline gap-x-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+          {portefeuille.statut !== "ancien" ? (
+            <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null}
+              detail={portefeuille.statut === "actif" ? `Renouvelé à minuit, heure d’Abidjan${syllabesPortefeuille === null ? "" : ` · ≈ ${nombre.format(syllabesPortefeuille)} syllabes consommées`}` : undefined} />
+          ) : <p className="inline-flex w-fit flex-wrap items-baseline gap-x-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
             aria-live="polite">
             <span>Tokens mesurés aujourd’hui</span>
             <strong className="tabular-nums text-emerald-900">{nombreTokens ?? "Indisponible"}</strong>
             {syllabes !== null ? <span>≈ {nombre.format(syllabes)} syllabes (estimation)</span> : null}
             <span className="text-xs text-slate-600">Sans effet sur ton quota de questions</span>
-          </p>
+          </p>}
           <div className="flex flex-wrap gap-2">
             {c && messages && messages.length > 0 ? (
               <a
@@ -172,7 +180,7 @@ export default async function Page({
       {quotaAtteint ? (
         <section className="verre-fort flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
           <div>
-            <p className="font-bold">Tu as atteint ton quota quotidien du tuteur.</p>
+            <p className="font-bold">{portefeuille.statut === "actif" ? "Tu n’as plus de tokens aujourd’hui. Ton solde se renouvelle à minuit, heure d’Abidjan." : "Tu as atteint ton quota quotidien du tuteur."}</p>
             <p className="text-sm text-slate-600">Consulte les abonnements pour voir les formules disponibles.</p>
           </div>
           <Link href="/eleve/offres?quota=atteint" className="student-button student-button-primary shrink-0">
@@ -196,12 +204,12 @@ export default async function Page({
           />
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <QuotaUtilise utilisees={utilisees} limite={limite} />
+              {portefeuille.statut === "ancien" ? <QuotaUtilise utilisees={utilisees} limite={limite} /> : null}
               <p className="mt-2 text-xs text-slate-600">
                 Le tuteur IA prépare une explication adaptée à ta question pour t’aider à comprendre.
               </p>
             </div>
-            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} />
+            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={portefeuille.statut === "indisponible"} />
           </div>
         </form>
       )}

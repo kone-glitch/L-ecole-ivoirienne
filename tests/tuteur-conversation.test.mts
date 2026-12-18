@@ -10,7 +10,7 @@ const code = ts.transpileModule(readFileSync(new URL("../app/eleve/tuteur/action
 }).outputText;
 class Redirection extends Error {}
 
-function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = false, echecModele = false, echecReponse = false } = {}) {
+function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = false, echecModele = false, echecReponse = false, tokens = null as number | null } = {}) {
   const appels: string[] = [];
   const champs: Record<string, unknown>[] = [];
   const session = {
@@ -43,6 +43,7 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
     },
     async rpc(nom: string) {
       appels.push(nom);
+      if (nom === "consume_school_wallet_exchange") return { data: "ok" };
       if (nom === "consume_ai_question") return { data: "ok" };
       if (nom === "current_tier") return { data: offre };
       return { data: [] };
@@ -52,6 +53,7 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
     "next/navigation": { redirect: (url: string) => { throw new Redirection(url); } },
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
+    "@/lib/portefeuille-tuteur": { lirePortefeuilleTuteur: async () => tokens === null ? { statut: "ancien" } : { statut: "actif", solde: tokens } },
     "@/lib/gemini": { demanderIA: async () => {
       appels.push("tuteur");
       if (echecModele) throw Error("IA_INDISPONIBLE");
@@ -101,4 +103,17 @@ test("l’échec d’écriture, de réponse ou du modèle ne laisse pas la quest
     await assert.rejects(p.envoyer(), e => e instanceof Redirection && e.message.includes("erreur="));
     assert.ok(p.appels.includes("refund_ai_question"));
   }
+});
+
+test("le portefeuille remplace le quota individuel mais vérifie le plafond commun", async () => {
+  const p = parcours({ tokens: 20000 });
+  await assert.rejects(p.envoyer(), /\/eleve\/tuteur\?c=/);
+  assert.ok(p.appels.includes("consume_school_wallet_exchange"));
+  assert.ok(!p.appels.includes("consume_ai_question"));
+});
+
+test("un portefeuille épuisé ne crée pas de conversation ni de demande IA", async () => {
+  const p = parcours({ tokens: 0 });
+  await assert.rejects(p.envoyer(), /minuit/);
+  assert.deepEqual(p.appels, []);
 });

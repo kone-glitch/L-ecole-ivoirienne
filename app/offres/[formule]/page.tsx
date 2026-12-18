@@ -36,7 +36,7 @@ export default async function Page({
     supabase.auth.getUser(),
     supabase
       .from("tier_limits")
-      .select("tier, ai_questions_per_day, quizzes_per_day, max_children, can_download, detailed_ai, full_dashboard")
+      .select("*")
       .eq("tier", formule)
       .maybeSingle(),
     supabase

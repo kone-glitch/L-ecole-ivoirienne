@@ -4,7 +4,7 @@ import ChampMontant from "@/app/admin/ChampMontant";
 import Link from "next/link";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enregistrerLimites, enregistrerPrix, enregistrerPrixParcours, enregistrerPlafond } from "./actions";
+import { enregistrerTokensTuteur, enregistrerLimites, enregistrerPrix, enregistrerPrixParcours, enregistrerPlafond } from "./actions";
 import QuotaMessagesField from "./QuotaMessagesField";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -13,6 +13,7 @@ const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine",
 type Limites = {
   tier: string;
   ai_questions_per_day: number;
+  school_tokens_per_day?: number | null;
   quizzes_per_day: number | null;
   max_children: number;
   can_download: boolean;
@@ -59,6 +60,20 @@ export default async function Page({
         Les pages publiques affichent uniquement les forfaits actifs configurés ici. Un changement de prix ne modifie ni les abonnements déjà payés ni les paiements en cours.
       </p>
 
+      <section className="mb-10 rounded-lg border bg-white p-4">
+        <h2 className="mb-2 text-lg font-semibold">Portefeuille Tokens du tuteur scolaire</h2>
+        <p className="mb-3 text-sm text-slate-700">Le crédit est individuel et renouvelé à minuit, heure d’Abidjan, sans report. Laisse un champ vide pour conserver le quota de questions de cette offre. Ce réglage ne change pas les budgets, les paiements ni les concours.</p>
+        {parOffre.filter((l) => "school_tokens_per_day" in l).map((l) => (
+          <form key={l.tier} action={enregistrerTokensTuteur} className="mb-3 flex flex-wrap items-end gap-2">
+            <input type="hidden" name="tier" value={l.tier} />
+            <label className="text-sm">{NOMS[l.tier]} : tokens par élève et par jour
+              <input name="school_tokens_per_day" type="number" min={1} max={100000000} defaultValue={l.school_tokens_per_day ?? ""} className="mt-1 block rounded border p-2" />
+            </label>
+            <button className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Enregistrer</button>
+          </form>
+        ))}
+        {!parOffre.some((l) => "school_tokens_per_day" in l) ? <p className="text-sm">La mise à jour de la base n’est pas encore installée.</p> : null}
+      </section>
       <h2 className="mb-3 text-lg font-semibold">Limites par offre</h2>
       <div className="mb-10 flex flex-col gap-4">
         {["gratuit", "standard", "premium"].map((tier) => {
