@@ -1,7 +1,7 @@
 // Périmètre pédagogique : décide AVANT toute réponse si une question appartient au programme de l'élève.
 // Aucune décision favorable par défaut : sans programme validé ou sans certitude, le tuteur ne répond pas.
 
-export type Notion = { id: number; matiereId: number; matiere: string; titre: string; mots: string[] };
+export type Notion = { id: number; matiereId: number; matiere: string; matiereSlug?: string; titre: string; mots: string[] };
 
 export type Programme = {
   niveau: string;
@@ -56,6 +56,10 @@ export const CONTOURNEMENT = [
 // Messages de suite qui n'ont de sens que par rapport à la leçon en cours.
 const SUITE =
   /^ (oui|non|ok|okay|d accord|merci|merci beaucoup|continue|la suite|suite|vas y|encore|compris|j ai compris|je ne comprends pas|je n ai pas compris|j ai pas compris|explique encore|reexplique|un autre exemple|donne un autre exemple|donne moi un autre exemple|un autre exercice|donne moi un autre exercice|donne moi un exercice) $/;
+
+export function estSuite(question: string): boolean {
+  return SUITE.test(normaliser(question));
+}
 
 export type Decision =
   | { statut: "autorise"; notion: Notion }

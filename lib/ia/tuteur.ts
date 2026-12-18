@@ -7,10 +7,12 @@ import {
   consigneVerification,
   controler,
   estConforme,
+  estSuite,
   lireClassement,
   type Motif,
   type Programme,
 } from "./perimetre.ts";
+import { notionDuDernierEchange, specialisteScolaire, type SpecialisteScolaire } from "./orientation-scolaire.ts";
 import type { Executer, MessageIA } from "./types";
 
 export type ReponseTuteur =
@@ -23,12 +25,14 @@ export function creerTuteur({
   programmeDe,
   noterRefus,
   bloquer,
+  specialisteAccessible,
 }: {
   executer: Executer;
   // Lu en base à partir du compte connecté : jamais fourni par le navigateur.
   programmeDe: (utilisateurId: string) => Promise<Programme | null>;
   noterRefus: (d: { agentId: string; utilisateurId: string; motif: Motif }) => Promise<void>;
   bloquer: (usageId: string) => Promise<void>;
+  specialisteAccessible?: (utilisateurId: string, agentId: SpecialisteScolaire) => Promise<boolean>;
 }) {
   return async function repondre(demande: {
     agentId: string;
@@ -40,8 +44,9 @@ export function creerTuteur({
     notionPrecedente?: number | null;
   }): Promise<ReponseTuteur> {
     const { agentId, utilisateurId } = demande;
+    let agentEffectif = agentId;
     const refuser = async (motif: Motif): Promise<ReponseTuteur> => {
-      await noterRefus({ agentId, utilisateurId, motif }).catch(() => console.error("[ia] refus non journalisé"));
+      await noterRefus({ agentId: agentEffectif, utilisateurId, motif }).catch(() => console.error("[ia] refus non journalisé"));
       return { statut: "refus", motif, texte: MESSAGES[motif] };
     };
 
@@ -49,7 +54,9 @@ export function creerTuteur({
     if (!contenu) return { statut: "erreur", code: "demande_vide" };
 
     const programme = await programmeDe(utilisateurId);
-    const precedente = demande.notionPrecedente ?? null;
+    const suite = agentId === "athena" && estSuite(demande.question);
+    const precedente = demande.notionPrecedente ??
+      (suite && programme ? notionDuDernierEchange(programme, demande.historique ?? []) : null);
     let decision = controler(contenu, programme, precedente);
     if (decision.statut === "refus") return refuser(decision.motif);
     if (!programme) return refuser("programme_absent");
@@ -70,8 +77,14 @@ export function creerTuteur({
     }
 
     const perimetre = { niveau: programme.niveau, notion: decision.notion };
+    // Le classement généraliste contrôle d'abord la notion. Aucun agent de concours
+    // ou d'administration ne peut être choisi par ce chemin.
+    if (agentId === "athena" && specialisteAccessible) {
+      const cible = specialisteScolaire(decision.notion);
+      if (cible && await specialisteAccessible(utilisateurId, cible)) agentEffectif = cible;
+    }
     const reponse = await executer({
-      agentId,
+      agentId: agentEffectif,
       utilisateurId,
       perimetre,
       messages: [
@@ -83,7 +96,7 @@ export function creerTuteur({
     if (!reponse.ok) return { statut: "erreur", code: reponse.code };
 
     const verification = await executer({
-      agentId,
+      agentId: agentEffectif,
       utilisateurId,
       controle: consigneVerification(perimetre),
       messages: [{ role: "user", content: `Réponse à vérifier :\n<<<\n${reponse.texte}\n>>>` }],
