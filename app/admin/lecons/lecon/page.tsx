@@ -37,6 +37,10 @@ export default async function Page({ searchParams }: {
     .flatMap((x) => [x?.subjects].flat()).find((m) => m?.id === matiere)?.name;
   const positions = ordre.positions[matiere] ?? {};
   const choisis = textes.filter((t) => t.access_tier === offre);
+  const sections = [
+    { id: "cours", nom: "Cours", textes: choisis.filter((t) => t.type !== "exercice") },
+    { id: "exercices", nom: "Exercices", textes: choisis.filter((t) => t.type === "exercice") },
+  ] as const;
   const questions = ((quiz?.quiz_questions ?? []) as Question[]).sort((a, b) => a.position - b.position);
   const publiee = textes.every((t) => t.published);
   const lien = (o: string) => `/admin/lecons/lecon?classe=${classe}&matiere=${matiere}&no=${no}&offre=${o}`;
@@ -65,20 +69,30 @@ export default async function Page({ searchParams }: {
         ))}
       </nav>
 
-      {choisis.length ? choisis.map((t) => (
-        <article key={t.id} className="tdb-panneau">
-          <div className="lecon-tete">
-            <h3>{t.type === "exercice" ? "Exercices" : "Cours"} · {Object.keys(positions).length ? sansNumeroLecon(t.title) : t.title}</h3>
-            <Link href={`/admin/document/${t.id}#modifier`} className="lecons-bouton is-discret">
-              <Pencil size={16} aria-hidden="true" /> Modifier
-            </Link>
-          </div>
-          {t.body ? <p className="lecon-corps">{t.body}</p> : <p>Ce texte est vide.</p>}
-        </article>
-      )) : <p className="tdb-vide">Cette leçon n’a pas encore de texte pour cette offre.</p>}
+      <nav className="lecon-onglets flex-wrap" aria-label="Contenu de la leçon">
+        {sections.map(({ id, nom }) => <a key={id} href={`#${id}`}>{nom}</a>)}
+        <a href="#quiz">Quiz</a>
+      </nav>
 
-      <section className="tdb-panneau">
-        <h3>Quiz de la leçon</h3>
+      {sections.map(({ id, nom, textes: documents }) => (
+        <section key={id} id={id} aria-labelledby={`titre-${id}`} className="tdb-panneau scroll-mt-24">
+          <h3 id={`titre-${id}`}>{nom}</h3>
+          {documents.length ? documents.map((t) => (
+            <article key={t.id}>
+              <div className="lecon-tete">
+                <h4>{Object.keys(positions).length ? sansNumeroLecon(t.title) : t.title}</h4>
+                <Link href={`/admin/document/${t.id}#modifier`} className="lecons-bouton is-discret">
+                  <Pencil size={16} aria-hidden="true" /> Modifier
+                </Link>
+              </div>
+              {t.body ? <p className="lecon-corps">{t.body}</p> : <p>Ce texte est vide.</p>}
+            </article>
+          )) : <p>{id === "cours" ? "Aucun cours pour cette offre." : "Aucun exercice pour cette offre."}</p>}
+        </section>
+      ))}
+
+      <section id="quiz" aria-labelledby="titre-quiz" className="tdb-panneau scroll-mt-24">
+        <h3 id="titre-quiz">Quiz de la leçon</h3>
         {quiz ? (
           <>
             <p className="lecons-compte">
@@ -96,7 +110,7 @@ export default async function Page({ searchParams }: {
             </ol>
             <Link href={`/admin/quiz?id=${quiz.id}`} className="lecons-bouton is-discret"><Pencil size={16} aria-hidden="true" /> Modifier le quiz</Link>
           </>
-        ) : <p>Aucun quiz pour cette leçon.</p>}
+        ) : <p>Quiz non encore préparé pour cette leçon.</p>}
       </section>
     </main>
   );
