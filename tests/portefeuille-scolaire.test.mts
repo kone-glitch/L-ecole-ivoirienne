@@ -92,3 +92,45 @@ test("portefeuille quotidien : bascule, réservations, débits, remboursements e
     await db.close();
   }
 });
+
+test("salutations locales : débit isolé, limite partagée, renouvellement et absence de coût", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(fixture);
+    await db.exec(migration);
+    await db.exec(readFileSync(new URL("../supabase/migrations/20270223_school_courtesy_tokens.sql", import.meta.url), "utf8"));
+    const wallet = async (u = eleve) => (await db.query<{ plafond: number | null; solde: number | null; consommes: number }>(
+      "select plafond::int, solde::int, consommes::int from public.ai_school_wallet($1)", [u])).rows[0];
+    const payer = async (jetons: number | null, u = eleve) => (await db.query<{ statut: string }>(
+      "select public.consume_school_courtesy_tokens($1,$2) as statut", [u,jetons])).rows[0].statut;
+    assert.equal(await payer(12), "legacy");
+    await db.exec("update public.tier_limits set school_tokens_per_day=25; update public.ai_budget_control set paid_enabled=false");
+    assert.equal(await payer(null), "invalid");
+    assert.equal(await payer(-1), "invalid");
+    assert.equal(await payer(257), "invalid");
+    assert.deepEqual((await Promise.all([payer(14),payer(14)])).sort(), ["limit","ok"]);
+    assert.deepEqual(await wallet(), { plafond: 25, solde: 11, consommes: 14 });
+    assert.deepEqual(await wallet(autre), { plafond: 25, solde: 25, consommes: 0 });
+    assert.equal((await db.query<{ n: number }>("select count(*)::int as n from public.ai_usage")).rows[0].n, 0);
+    await db.exec("update public.ai_budget_control set paid_enabled=true");
+    const reserve = async () => (await db.query<{ status: string; usage_id: string }>(
+      "select * from public.ai_reserve_budget('athena','test',$1,6,6,'reponse')", [eleve])).rows[0];
+    assert.equal((await reserve()).status, "quota_portefeuille");
+    await db.exec("update public.ai_school_courtesy_usage set jour=jour-1");
+    assert.deepEqual(await wallet(), { plafond: 25, solde: 25, consommes: 0 });
+    const r = await reserve();
+    assert.equal(r.status, "ok");
+    assert.equal(await payer(14), "limit");
+    await db.query("update public.ai_usage set status='settled', input_tokens=5, output_tokens=4 where id=$1", [r.usage_id]);
+    assert.equal(await payer(14), "ok");
+    assert.deepEqual(await wallet(), { plafond: 25, solde: 2, consommes: 23 });
+    await db.exec("set role authenticated");
+    await assert.rejects(payer(1), /permission denied/);
+    await assert.rejects(db.exec("select * from public.ai_school_courtesy_usage"), /permission denied/);
+    await db.exec("reset role; set role service_role");
+    assert.equal(await payer(2), "ok");
+    assert.equal(await payer(1), "limit");
+  } finally {
+    await db.close();
+  }
+});
