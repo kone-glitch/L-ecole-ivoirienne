@@ -3,7 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
-import { Download, MessageCirclePlus } from "lucide-react";
+import { ArrowLeft, Download, MessageCirclePlus } from "lucide-react";
+import PhotoExerciceBientot from "./PhotoExerciceBientot";
+import "./tuteur-mobile.css";
 import PortefeuilleTokens from "./PortefeuilleTokens";
 import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import QuotaUtilise from "../QuotaUtilise";
@@ -91,130 +93,111 @@ export default async function Page({
   const conversationCommencee = Boolean(messages?.length);
 
   return (
-    <main className={`student-tutor-page mx-auto max-w-3xl${conversationCommencee ? " student-chat-in-progress" : ""}`}>
-      <div className="student-chat-brand-heading student-tutor-brand-heading">
-        <div>
-          {portefeuille.statut !== "ancien" ? (
-            <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null}
-              consommes={portefeuille.statut === "actif" ? portefeuille.consommes : null} />
-          ) : <p className="inline-flex w-fit flex-wrap items-baseline gap-x-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-            aria-live="polite">
-            <span>Tokens mesurés aujourd’hui</span>
-            <strong className="tabular-nums text-emerald-900">{nombreTokens ?? "Indisponible"}</strong>
-            <span className="text-xs text-slate-600">Sans effet sur ton quota de questions</span>
-          </p>}
+    <main className="lei-tutor" data-conversation={conversationCommencee}>
+      <header className="lei-tutor-header">
+        <Link href="/eleve" className="lei-tutor-back" aria-label="Revenir à l’accueil élève">
+          <ArrowLeft size={20} aria-hidden="true" />
+        </Link>
+        <div className="lei-tutor-header-copy">
+          <h1>Tuteur IA</h1>
+          <p>L’École Ivoirienne</p>
         </div>
         <LogoEcoleChat />
-      </div>
-      <div className="mb-4 flex flex-wrap gap-2">
-        {c && messages && messages.length > 0 ? (
-          <a
-            href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
-            download
-            className="student-button student-button-secondary"
-            title="Enregistrer cette conversation sur ton appareil"
-          >
-            <Download size={17} aria-hidden="true" /> Télécharger
-          </a>
-        ) : null}
-        <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
-          <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
-        </Link>
+      </header>
+
+      <div className="lei-tutor-tools">
+        {portefeuille.statut !== "ancien" ? (
+          <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null}
+            plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null}
+            consommes={portefeuille.statut === "actif" ? portefeuille.consommes : null} />
+        ) : (
+          <p className="lei-tutor-legacy" aria-live="polite">
+            Tokens mesurés aujourd’hui : <strong>{nombreTokens ?? "Indisponible"}</strong>
+            <small>Sans effet sur ton quota de questions</small>
+          </p>
+        )}
+        <div className="lei-tutor-actions">
+          {c && conversationCommencee ? (
+            <a href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`} download className="lei-tutor-tool"
+              title="Enregistrer cette conversation sur ton appareil">
+              <Download size={17} aria-hidden="true" /> Télécharger le fil
+            </a>
+          ) : null}
+          <Link href="/eleve/tuteur" className="lei-tutor-tool">
+            <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+          </Link>
+        </div>
       </div>
 
-      {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
-
-      {conversationCommencee || quotaAtteint ? <h1 className="sr-only">Ton tuteur</h1> : null}
+      {!quotaAtteint && erreur ? <p role="alert" className="lei-tutor-alert">{erreur}</p> : null}
 
       {conversationCommencee && messages ? (
-        <div className="mb-6 flex flex-col gap-4" aria-label="Conversation avec le tuteur">
-          {messages.map((m) =>
-            m.role === "user" ? (
-              <div
-                key={m.id}
-                className="student-message-user ml-auto max-w-[88%] rounded-2xl rounded-br-md border border-vert-ci/25 bg-vert-ci/10 p-4 leading-relaxed"
-              >
-                <p className="student-message-label student-message-label-user">Toi</p>
-                <Contenu texte={m.content} />
-              </div>
-            ) : (
-              <div key={m.id} className="student-message-assistant-row">
-                <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} className="student-message-avatar" />
-                <div className="student-message-assistant mr-auto w-full max-w-[96%] rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4 leading-relaxed">
-                  <p className="student-message-label student-message-label-assistant">{tuteur.nom}</p>
-                  <Contenu texte={m.content} />
-                  <div className="mt-3 border-t border-slate-200 pt-2 text-xs">
-                    {peutTelecharger ? (
-                      <Link href={`/eleve/tuteur/reponse?m=${m.id}`} target="_blank" className="student-answer-download">
-                        Télécharger cette réponse (PDF)
-                      </Link>
-                    ) : (
-                      <span className="text-slate-600">Téléchargement : offre Standard ou Premium</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          )}
-        </div>
+        <ol className="lei-tutor-thread" aria-label="Conversation avec le tuteur">
+          {messages.map((m) => m.role === "user" ? (
+            <li key={m.id} className="lei-tutor-question">
+              <p className="lei-tutor-message-label">Toi</p>
+              <Contenu texte={m.content} />
+            </li>
+          ) : (
+            <li key={m.id} className="lei-tutor-answer-row">
+              <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} className="lei-tutor-thread-avatar" />
+              <article className="lei-tutor-answer">
+                <p className="lei-tutor-message-label">{tuteur.nom}</p>
+                <Contenu texte={mettreEnValeurLesEtapes(m.content)} />
+                {peutTelecharger ? (
+                  <Link href={`/eleve/tuteur/reponse?m=${m.id}`} target="_blank" className="lei-tutor-answer-download">
+                    Télécharger cette réponse (PDF)
+                  </Link>
+                ) : (
+                  <p className="lei-tutor-answer-note">Téléchargement : offre Standard ou Premium</p>
+                )}
+              </article>
+            </li>
+          ))}
+        </ol>
       ) : null}
 
       {estReponseCourtoise(info) ? (
-        <div className="student-message-assistant-row mb-4" role="status" aria-live="polite">
-          <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} className="student-message-avatar" />
-          <div className="student-message-assistant mr-auto rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4">
-            <p className="student-message-label student-message-label-assistant">{tuteur.nom}</p>
+        <div className="lei-tutor-answer-row" role="status" aria-live="polite">
+          <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} className="lei-tutor-thread-avatar" />
+          <article className="lei-tutor-answer">
+            <p className="lei-tutor-message-label">{tuteur.nom}</p>
             <p>{info}</p>
-          </div>
+          </article>
         </div>
       ) : null}
 
       {quotaAtteint ? (
-        <section className="verre-fort flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
+        <section className="lei-tutor-quota" role="status">
           <div>
-            <p className="font-bold">{portefeuille.statut === "actif" ? "Tu n’as plus de tokens aujourd’hui. Ton solde se renouvelle à minuit, heure d’Abidjan." : "Tu as atteint ton quota quotidien du tuteur."}</p>
-            <p className="text-sm text-slate-600">Consulte les abonnements pour voir les formules disponibles.</p>
+            <h2>{portefeuille.statut === "actif" ? "Tu n’as plus de tokens aujourd’hui" : "Tu as atteint ton quota quotidien"}</h2>
+            <p>{portefeuille.statut === "actif" ? "Ton solde se renouvelle à minuit, heure d’Abidjan." : "Consulte les abonnements pour voir les formules disponibles."}</p>
           </div>
-          <Link href="/eleve/offres?quota=atteint" className="student-button student-button-primary shrink-0">
-            Voir les abonnements
-          </Link>
+          <Link href="/eleve/offres?quota=atteint" className="lei-tutor-tool">Voir les abonnements</Link>
         </section>
       ) : (
-        <form action={poserQuestion} className="student-composer verre-fort sticky bottom-3 flex flex-col gap-3 p-3">
+        <form action={poserQuestion} className="lei-tutor-composer">
           {!conversationCommencee ? (
-            <div className="student-chat-intro student-composer-welcome">
-              <div className="student-chat-welcome">
-                {niveau?.data?.name ? <span className="student-chat-level">{niveau.data.name}</span> : null}
-                <h1 className="font-display text-3xl font-extrabold leading-tight">Je suis ton tuteur.</h1>
-                <p className="student-tutor-welcome-copy">Pose-moi une question sur ton cours ou recopie un exercice. Je t’explique à ton niveau.</p>
-              </div>
-              <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+            <div className="lei-tutor-welcome">
+              {niveau?.data?.name ? <span className="lei-tutor-level">Niveau : {niveau.data.name}</span> : null}
+              <h2>Je suis ton tuteur.</h2>
+              <p>Pose-moi une question sur ton cours ou recopie un exercice. Je t’explique à ton niveau.</p>
+              <div className="lei-tutor-identity">
                 <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
                 <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
               </div>
             </div>
           ) : null}
           <input type="hidden" name="c" value={c ?? ""} />
-          <label htmlFor="student-question" className="sr-only">
-            Ta question ou ta réponse à l’exercice
-          </label>
-          <textarea
-            id="student-question"
-            name="question"
-            rows={2}
-            maxLength={600}
-            required
-            placeholder="Écris ta question ou ta réponse à l'exercice..."
-            className="student-composer-input w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3"
-          />
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              {portefeuille.statut === "ancien" ? <QuotaUtilise utilisees={utilisees} limite={limite} /> : null}
-              <p className="mt-2 text-xs text-slate-600">
-                Le tuteur IA prépare une explication adaptée à ta question pour t’aider à comprendre.
-              </p>
+          <div className="lei-tutor-dock">
+            <label htmlFor="student-question" className="sr-only">Ta question ou ta réponse à l’exercice</label>
+            <div className="lei-tutor-input-row">
+              <textarea id="student-question" name="question" rows={2} maxLength={600} required
+                placeholder="Écris ta question…" className="lei-tutor-input" />
+              <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={portefeuille.statut === "indisponible"} />
             </div>
-            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={portefeuille.statut === "indisponible"} />
+            {portefeuille.statut === "ancien" ? <QuotaUtilise utilisees={utilisees} limite={limite} /> : null}
+            <PhotoExerciceBientot />
           </div>
         </form>
       )}
@@ -222,3 +205,10 @@ export default async function Page({
   );
 }
 
+// Valorise uniquement des intitulés déjà écrits par le tuteur, sans inventer d’étape
+// et sans toucher aux blocs de formule multilignes ni aux schémas.
+function mettreEnValeurLesEtapes(texte: string) {
+  return texte.split(/(\$\$[\s\S]*?\$\$|\[SCHEMA\][\s\S]*?\[\/SCHEMA\])/g)
+    .map((partie, i) => i % 2 ? partie : partie.replace(/^(\s*\*\*)?((?:[ÉE]tape\s+\d+|R[ée]sultat)(?:\s*[:–-]\s*[^\r\n*]+)?)(?:\*\*)?$/gim, "## $2"))
+    .join("");
+}
