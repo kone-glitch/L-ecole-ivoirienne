@@ -18,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/eleve/quiz");
   const { data: essai } = await supabase
     .from("quiz_attempts")
-    .select("quiz_id, quiz_title, score, total, detail, bilan, examen, duree_secondes, created_at, visible_le")
+    .select("quiz_id, quiz_title, score, total, detail, bilan, examen, quiz_chrono_session_id, duree_secondes, created_at, visible_le")
     .eq("id", id)
     .eq("student_id", userId)
     .maybeSingle();
@@ -89,7 +89,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </p>
       ) : null}
       <div className="quiz-actions">
-        {essai.quiz_id && !essai.examen ? (
+        {essai.quiz_id && !essai.examen && !essai.quiz_chrono_session_id ? (
           <Link href={`/eleve/quiz/${essai.quiz_id}`} className="student-button student-button-primary">
             Recommencer
           </Link>

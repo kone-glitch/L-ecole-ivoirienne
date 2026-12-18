@@ -51,6 +51,11 @@ export async function enregistrerQuiz(
   if (!Number.isSafeInteger(niveau) || niveau < 1) erreurs.unshift("Choisissez une classe.");
   if (!erreurs.length && !(await matiereDeLaClasse(niveau, matiere))) erreurs.push("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (erreurs.length) return { erreurs: erreurs.slice(0, 12) };
+  if (UUID.test(id)) {
+    const {data:existant,error:erreurLecture}=await createAdminClient().from("quiz").select("chrono_secondes").eq("id",id).maybeSingle();
+    if (erreurLecture) return { erreurs:["Le quiz n’a pas pu être vérifié. Réessayez."] };
+    if (existant?.chrono_secondes) return { erreurs:["Le quiz est programmé. Utilisez le formulaire de programmation ou créez un nouveau quiz pour modifier ses questions."] };
+  }
 
   const { data, error } = await createAdminClient().rpc("quiz_enregistrer", {
     p_id: UUID.test(id) ? id : null,
@@ -241,4 +246,32 @@ export async function publierClassement(formData: FormData) {
   await logAdminAction({ actorId: acces.userId, action: "examen.ranking.updated", resourceType: "quiz", resourceId: id, details: { publier } });
   revalidatePath("/eleve", "layout");
   revalidatePath(`/admin/quiz/${id}`);
+}
+
+// Réglage du quiz ordinaire, distinct du formulaire des examens et de sa publication.
+export async function reglerChronoQuiz(formData: FormData) {
+  const acces = await requireAdminPermission("content:manage");
+  const id = String(formData.get("id") ?? "");
+  const ouvre = dateSaisie(formData.get("ouvre")), ferme = dateSaisie(formData.get("ferme"));
+  const minutes = Number(formData.get("duree"));
+  const gratuit = formData.get("gratuit") === "oui";
+  if (!UUID.test(id) || !Number.isInteger(minutes) || minutes < 1 || minutes > 120 || !ouvre || !ferme
+    || ouvre.slice(0,16) !== formData.get("ouvre") || ferme.slice(0,16) !== formData.get("ferme"))
+    retour("Renseignez une durée de 1 à 120 minutes et les horaires d’ouverture et de fermeture.");
+  const { data, error } = await createAdminClient().rpc("quiz_chrono_regler", {
+    p_quiz:id, p_secondes:minutes*60, p_ouvre:ouvre, p_ferme:ferme, p_gratuit:gratuit,
+  });
+  const refus: Record<string,string> = {
+    introuvable:"Ce réglage est réservé aux quiz de leçon, pas aux examens.",
+    lecon:"Choisissez un numéro de leçon dans une matière de cette classe.",
+    dates:"La fermeture doit être à venir et laisser toute la durée du quiz après son ouverture.",
+    commence:"Un élève a déjà commencé ce quiz. Créez un nouveau quiz pour changer sa programmation.",
+    questions:"Ajoutez au moins une question publiée.",
+    double:"Un quiz gratuit est déjà publié pour cette leçon.",
+    cloture:"La correction automatique à l’heure de fermeture n’est pas encore disponible.",
+  };
+  if (error || data !== "ok") retour(refus[String(data)] ?? "Impossible d’enregistrer la programmation du quiz.");
+  await logAdminAction({actorId:acces.userId,action:"quiz.chrono_configured",resourceType:"quiz",resourceId:id,
+    details:{minutes,ouvre,ferme,gratuit}});
+  retour("Programmation enregistrée. Vérifiez si le quiz est publié.", true);
 }
