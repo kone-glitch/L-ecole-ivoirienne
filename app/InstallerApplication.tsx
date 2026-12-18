@@ -34,7 +34,7 @@ export default function InstallerApplication({ placement = "home" }: { placement
 
   const installer = async () => {
     if (!invite) {
-      setMessage("Dans Chrome, ouvre le menu ⋮ puis choisis « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+      setMessage("Dans Chrome, ouvre le menu ⋮ et choisis « Installer l’application » si l’option est proposée. Ensuite, ouvre L’École Ivoirienne depuis son icône. Un simple raccourci peut garder la barre du navigateur.");
       return;
     }
     await invite.prompt();

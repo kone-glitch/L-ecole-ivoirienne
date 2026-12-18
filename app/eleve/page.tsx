@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { matieresDeClasse } from "@/lib/matieres-classe";
+import { parcoursDeClasse } from "@/lib/parcours-scolaire";
 import CodeFamille from "./CodeFamille";
 import AccueilEleve from "./AccueilEleve";
 
@@ -25,7 +26,7 @@ export default async function Page({ searchParams }: {
   if (!moi.level_id) redirect("/candidat");
 
   const [{ data: niveau }, matieres, { data: revision }] = await Promise.all([
-    supabase.from("levels").select("name").eq("id", moi.level_id).maybeSingle(),
+    supabase.from("levels").select("name, code, exam").eq("id", moi.level_id).maybeSingle(),
     matieresDeClasse(moi.level_id),
     supabase.from("conversations").select("id, title").eq("student_id", user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: {
   const afficherCode = outil === "code-famille" && !moi.parent_id;
   return (
     <main className="lei-accueil-page">
-      <AccueilEleve niveau={niveau?.name} prenom={moi.full_name?.trim().split(/\s+/)[0]} matieres={courtes} revision={revision} />
+      <AccueilEleve niveau={niveau?.name} parcours={parcoursDeClasse(niveau)} prenom={moi.full_name?.trim().split(/\s+/)[0]} matieres={courtes} revision={revision} />
       {erreur && erreur !== "code-famille" ? <p role="alert" className="lei-home-note">{erreur}</p> : null}
       {quota === "atteint" ? <p role="status" className="lei-home-note">Ton crédit du jour est épuisé. Tu peux continuer à réviser dans la bibliothèque.</p> : null}
       {afficherCode ? (
