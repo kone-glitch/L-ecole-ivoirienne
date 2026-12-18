@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
+import { matiereDeLaClasse, matieresDeClasse } from "@/lib/matieres-classe";
 import BoutonPdf from "./BoutonPdf";
 import BoutonCopie from "../telechargements/BoutonCopie";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
@@ -38,14 +39,15 @@ export default async function Page({
 
   // Un élève ouvre seulement les documents de sa classe. La base applique la même règle.
   const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, level_id, subject_id, subjects(name)").eq("id", id ?? "");
-  const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
+  const { data: lu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
+  const contenu = moi?.role === "student" && lu?.subject_id != null && !await matiereDeLaClasse(moi.level_id ?? 0, lu.subject_id) ? null : lu;
 
   if (!contenu && moi?.role === "student" && moi.level_id && id
     && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
     const { data: lecon } = await supabase.rpc("bibliotheque_decouverte", { p_ressource: id }).maybeSingle<{
       titre: string; matiere: string; body: string | null;
     }>();
-    if (lecon?.body) {
+    if (lecon?.body && (await matieresDeClasse(moi.level_id)).some((m) => m.name === lecon.matiere)) {
       return (
         <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
           <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</Link>
