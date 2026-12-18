@@ -392,3 +392,50 @@
 .student-dashboard-extra .parrainage-accueil { margin-bottom: 0; }
 @media (max-width:640px) { .parrainage-accueil { margin-inline: .75rem; padding: 1rem; } .parrainage-accueil-entete,.parrainage-accueil-resume { align-items: stretch; flex-direction: column; } .parrainage-accueil-lien { justify-content: center; } .parrainage-accueil-solde { white-space: normal; } .parrainage-accueil-etat { max-width: 9.5rem; font-size: .7rem; } }
 
+
+/* Portefeuille de parrainage : montant prioritaire, puis actions et relevé. */
+.parrain-compte-solde {
+  gap: .4rem;
+  padding: clamp(1rem, 4vw, 1.65rem);
+  border: 0;
+  border-top: 3px solid #C8A24A;
+  background: #0B4F3A;
+}
+.parrain-compte-solde span,
+.parrain-compte-solde small { color: #E0F1E8; }
+.parrain-compte-solde strong {
+  color: #fff;
+  font-size: clamp(1.85rem, 7vw, 2.85rem);
+  font-variant-numeric: tabular-nums;
+}
+.parrain-raccourcis { display: flex; flex-wrap: wrap; gap: .5rem; }
+.parrain-raccourcis a {
+  display: inline-flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .5rem .7rem;
+  text-align: center;
+  text-decoration: none;
+}
+.parrain-raccourci-principal { background: #0B4F3A; color: #fff; }
+.parrain-raccourcis a:focus-visible,
+.parrainage-accueil-solde:focus-visible { outline: 3px solid #B35600; outline-offset: 2px; }
+.parrain-ancre { scroll-margin-top: 6rem; }
+.parrain-releve time { color: #52655C; font-size: .78rem; }
+.parrainage-accueil-solde {
+  min-height: 44px;
+  padding: .45rem .7rem;
+  border-radius: .65rem;
+  background: #E7F4EE;
+  color: #0B4F3A;
+  text-decoration: none;
+}
+.parrainage-accueil-solde span { display: flex; flex-direction: column; }
+.parrainage-accueil-solde strong { font-size: 1rem; }
+@media (max-width: 440px) {
+  .parrain-liste.parrain-releve li { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .65rem; }
+  .parrain-releve time { grid-column: 1 / -1; }
+  .parrain-releve strong { max-width: 9rem; white-space: normal; text-align: right; }
+}

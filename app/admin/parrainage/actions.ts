@@ -63,6 +63,19 @@ export async function enregistrerReglagesGeneraux(formData: FormData) {
   retour("Réglages du parrainage enregistrés.", true);
 }
 
+export async function enregistrerMoyensRetrait(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const choix = [...new Set(formData.getAll("withdrawal_operator").map(String))];
+  if (choix.some((code) => !Object.hasOwn(OPERATEURS, code))) retour("Moyen de retrait invalide.");
+  const { data, error } = await createAdminClient().rpc("admin_referral_withdrawal_operators", {
+    p_actor: acces.userId,
+    p_operators: choix,
+  });
+  if (error || data !== "ok") retour("Les moyens de retrait n’ont pas pu être enregistrés.");
+  fini();
+  retour("Moyens de retrait enregistrés.", true);
+}
+
 export async function enregistrerTauxOffre(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const tier = String(formData.get("tier") ?? "");
