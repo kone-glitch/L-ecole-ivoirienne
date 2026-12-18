@@ -390,7 +390,8 @@ export default async function Page({
 
       <p className="tdb-section">Modèles des tuteurs selon l’abonnement</p>
       <p className="tdb-vide">
-        Le tuteur utilise les modèles de l’offre de l’élève. Le modèle de secours répond si le principal est indisponible.
+        Le tuteur utilise les modèles de l’offre de l’élève. Un modèle non vérifié pour les mineurs est réservé aux élèves majeurs
+        de Terminale ; le modèle de secours doit rester vérifié pour les autres élèves.
       </p>
       <div className="tdb-grille">
         {(offres.data ?? []).map((o) => (
@@ -406,9 +407,12 @@ export default async function Page({
                     {champ === "fallback_model" && <option value="">Aucun</option>}
                     {(modeles.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
-                  {choisi && !(choisi.enabled && choisi.minors_verified) && (
+                  {choisi && !choisi.enabled && (
+                    <span className="tdb-carte-aide block">Bloqué : modèle non autorisé</span>
+                  )}
+                  {choisi?.enabled && !choisi.minors_verified && (
                     <span className="tdb-carte-aide block">
-                      Bloqué : {!choisi.minors_verified ? "conditions pour un public mineur non vérifiées" : "modèle non autorisé"}
+                      Réservé aux élèves majeurs de Terminale ; les autres utilisent le secours vérifié.
                     </span>
                   )}
                 </label>
@@ -423,8 +427,8 @@ export default async function Page({
 
       <p className="tdb-section">Modèles</p>
       <p className="tdb-vide">
-        Un modèle ne peut répondre à un élève que s’il est autorisé et si ses conditions d’utilisation avec un public
-        mineur ont été vérifiées.
+        Les modèles vérifiés peuvent répondre à tous les élèves. Un modèle non vérifié pour les mineurs est réservé
+        aux élèves majeurs de Terminale dont la date de naissance a été déclarée et vérifiée.
       </p>
       <div className="tdb-deux">
         {(modeles.data ?? []).map((m) => (
