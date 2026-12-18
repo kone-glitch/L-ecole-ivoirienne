@@ -8,6 +8,7 @@ import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
 import { creerTuteurClasse } from "./tuteur-classe";
 import type { Motif, Notion, Programme } from "./perimetre";
+import type { SpecialisteScolaire } from "./orientation-scolaire";
 import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
@@ -87,7 +88,7 @@ async function programmeDe(utilisateurId: string): Promise<Programme | null> {
     .maybeSingle();
   if (!profil?.level_id) return null;
 
-  const colonnes = "id, title, keywords, subject_id, subjects(name)";
+  const colonnes = "id, title, keywords, subject_id, subjects(name, slug)";
   const valides = () => admin.from("chapters").select(colonnes).not("validated_at", "is", null).order("id").limit(1000);
   const [permises, classe, ailleurs] = await Promise.all([
     admin.from("level_subjects").select("subject_id").eq("level_id", profil.level_id),
@@ -97,10 +98,12 @@ async function programmeDe(utilisateurId: string): Promise<Programme | null> {
   if (permises.error || classe.error || ailleurs.error) throw new Error("Programme indisponible.");
 
   const nom = (lien: unknown) => (([lien].flat()[0] as { name?: string } | undefined)?.name ?? "");
+  const slug = (lien: unknown) => ([lien].flat()[0] as { slug?: string } | undefined)?.slug;
   const notion = (c: NonNullable<typeof classe.data>[number]): Notion => ({
     id: c.id,
     matiereId: c.subject_id,
     matiere: nom(c.subjects),
+    matiereSlug: slug(c.subjects),
     titre: c.title,
     mots: c.keywords ?? [],
   });
@@ -125,9 +128,24 @@ async function bloquer(usageId: string) {
   if (error) throw new Error("Blocage non enregistré.");
 }
 
+const niveauxOffre: Record<string, number | undefined> = { gratuit: 0, standard: 1, premium: 2 };
+
+async function specialisteAccessible(utilisateurId: string, agentId: SpecialisteScolaire): Promise<boolean> {
+  const admin = createAdminClient();
+  const [agent, offre] = await Promise.all([
+    admin.from("ai_agents").select("min_tier").eq("id", agentId)
+      .eq("enabled", true).eq("ready", true).eq("for_students", true).maybeSingle(),
+    admin.rpc("current_tier", { p_user: utilisateurId }),
+  ]);
+  if (agent.error || offre.error || !agent.data) return false;
+  const minimum = niveauxOffre[agent.data.min_tier];
+  const niveau = niveauxOffre[offre.data];
+  return minimum !== undefined && niveau !== undefined && niveau >= minimum;
+}
+
 // Réponse limitée aux leçons validées du programme, pour tous les tuteurs spécialisés.
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
-  return creerTuteur({ executer: executerAgent, programmeDe, noterRefus, bloquer })(demande);
+  return creerTuteur({ executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible })(demande);
 }
 
 export type Mission = { agentId: string | null; mission: string | null };
