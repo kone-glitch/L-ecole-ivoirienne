@@ -5,6 +5,7 @@ export type Notion = { id: number; matiereId: number; matiere: string; matiereSl
 
 export type Programme = {
   niveau: string;
+  niveauId?: number;
   matieres: number[]; // matières autorisées pour la classe, la série ou la spécialité
   notions: Notion[]; // leçons validées et autorisées pour cet élève
   autres: Notion[]; // leçons validées d'autres classes ou matières : servent seulement à refuser

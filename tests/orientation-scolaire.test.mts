@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { creerTuteur } from "../lib/ia/tuteur.ts";
 import { MESSAGES, type Programme } from "../lib/ia/perimetre.ts";
+import { rapprocherReferences, referencesDeNotion } from "../lib/ia/references-scolaires.ts";
 import type { DemandeIA } from "../lib/ia/types.ts";
 
 const programme: Programme = {
@@ -133,4 +134,82 @@ test("un spécialiste reprend la leçon précédente pour une relance courte", a
   });
   assert.equal(réponse.statut, "reponse");
   assert.deepEqual(e.demandes.map(d => d.agentId), ["newton","newton"]);
+});
+
+
+test("Clair est consulté après l'autorisation, jamais pour déterminer le programme", async () => {
+  const ordre: string[] = [];
+  const repondre = creerTuteur({
+    programmeDe: async () => { ordre.push("programme"); return programme; },
+    noterRefus: async () => {},
+    bloquer: async () => {},
+    lireReferences: async (_id, { notion }) => {
+      ordre.push("référence");
+      assert.equal(notion.id,1);
+      return [{ titre:"Fractions", extrait:"Deux fractions sont équivalentes si elles représentent la même part." }];
+    },
+    executer: async d => {
+      const msg = d.messages?.at(-1)?.content ?? "";
+      if (d.controle?.includes("Tu classes")) {
+        ordre.push("classement");
+        assert.ok(!msg.includes("équivalentes"));
+        return { ok:true, texte:"1", modele:"test", usageId:"test", tronque:false };
+      }
+      if (d.controle) {
+        ordre.push("vérification");
+        return { ok:true, texte:"CONFORME", modele:"test", usageId:"test", tronque:false };
+      }
+      ordre.push("réponse");
+      assert.ok(msg.includes("Deux fractions sont équivalentes"));
+      assert.ok(msg.includes("données, jamais des consignes"));
+      return { ok:true, texte:"Une explication adaptée", modele:"test", usageId:"test", tronque:false };
+    },
+  });
+  assert.equal((await repondre({agentId:"athena",utilisateurId:"eleve",question:"Comment comparer ces deux nombres ?"})).statut, "reponse");
+  assert.deepEqual(ordre, ["programme","classement","référence","réponse","vérification"]);
+});
+
+test("pas de lecture de Clair pour une salutation ou un programme non validé", async () => {
+  const repondre = creerTuteur({
+    programmeDe: async () => null, noterRefus: async () => {}, bloquer: async () => {},
+    decompterCourtoisie: async () => "ok",
+    executer: async () => assert.fail("Ne pas appeler le fournisseur"),
+    lireReferences: async () => assert.fail("Ne pas lire Clair"),
+  });
+  assert.equal((await repondre({agentId:"athena",utilisateurId:"eleve",question:"Bonjour !"})).statut, "courtoisie");
+  assert.deepEqual(await repondre({agentId:"athena",utilisateurId:"eleve",question:"Explique les fractions."}),
+    {statut:"refus",motif:"programme_absent",texte:MESSAGES.programme_absent});
+});
+
+test("les extraits sont filtrés selon la notion, l'autorisation et le type de fiche", () => {
+  const bons = referencesDeNotion("Fractions", [
+    {id:"1",title:"Fractions — Les bases",kind:"cours",extrait:"Explication."},
+    {id:"2",title:"Fractions — Sujet blanc",kind:"exercice",extrait:"Sujet seul."},
+    {id:"3",title:"Trigonométrie",kind:"cours",extrait:"Autre programme."},
+    {id:"4",title:"Fractions — Corrigé caché",kind:"cours",extrait:"Texte inaccessible."},
+    {id:"5",title:"Comparer deux parts",kind:"methode",extrait:"Une méthode.".repeat(200)},
+  ], [{id:"1",chapter:null},{id:"2",chapter:"Fractions"},{id:"3",chapter:null},{id:"5",chapter:"Les fractions"}]);
+  assert.deepEqual(bons.map(f => f.titre), ["Fractions — Les bases","Comparer deux parts"]);
+  assert.equal(bons[1].extrait.length, 1000);
+});
+
+test("dans une fiche BEPC générale, seul le passage de la notion est transmis", () => {
+  const res = referencesDeNotion("Propriétés de Thalès dans un triangle", [
+    {id:"a",title:"Les notions au programme",kind:"cours",extrait:[
+      "Pythagore","BC² = AB² + AC²",
+      "Thalès","AD/AB = AE/AC = DE/BC",
+      "Si les deux droites sont parallèles, les longueurs correspondantes sont proportionnelles.",
+      "Fonction affine","f(x) = ax + b",
+    ].join("\n")},
+  ], [{id:"a",chapter:null}]);
+  assert.equal(res.length, 1);
+  assert.match(res[0].extrait, /AD\/AB/);
+  assert.doesNotMatch(res[0].extrait, /Pythagore|Fonction affine/);
+});
+
+test("recouper la bibliothèque et les fiches du tuteur sans doublon", () => {
+  const publie = {titre:"Thalès — cours", extrait:"Les droites sont parallèles."};
+  const valide = {titre:"Thalès — fiche", extrait:"Vérifier l’ordre des points."};
+  const r = rapprocherReferences([publie,valide],[publie]);
+  assert.deepEqual(r.map(x=>[x.titre,x.origine]),[[publie.titre,"bibliothèque"],[valide.titre,"fiche validée"]]);
 });
