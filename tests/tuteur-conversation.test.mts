@@ -5,6 +5,8 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { estReponseCourtoise, reponseCourtoise, tokensCourtoisieEstimes } from "../lib/ia/courtoisie.ts";
 
+import { demandePlanningScolaire, formulerPlanningScolaire } from "../lib/ia/planning-scolaire.ts";
+
 const id = "12345678-1234-1234-1234-123456789012";
 const code = ts.transpileModule(readFileSync(new URL("../app/eleve/tuteur/actions.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -60,6 +62,8 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
     "@/lib/ia/courtoisie": { reponseCourtoise, tokensCourtoisieEstimes },
+    "@/lib/ia/planning-scolaire": { demandePlanningScolaire, formulerPlanningScolaire },
+    "@/lib/ia/planning-scolaire-serveur": { lirePlanningTuteur: async () => assert.fail("La demande de test ne porte pas sur le planning.") },
     "@/lib/portefeuille-tuteur": { lirePortefeuilleTuteur: async () => tokens === null ? { statut: "ancien" } : { statut: "actif", solde: tokens } },
     "@/lib/gemini": { demanderIA: async () => {
       appels.push("tuteur");
