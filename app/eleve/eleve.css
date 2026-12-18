@@ -2578,3 +2578,21 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
     padding: 0.75rem;
   }
 }
+
+
+/* L’accueil reste visible tant que la question est vide. Le solde et les
+   commandes du chat restent disponibles, sans changer le focus du champ. */
+.student-chat-in-progress .student-chat-intro,
+.student-chat-in-progress .student-chat-brand-card,
+.student-chat-home:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-intro,
+.student-chat-home:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-brand-card,
+.student-tutor-page:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-intro,
+.student-tutor-page:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-brand-card {
+  display: none;
+}
+
+.student-chat-in-progress .student-chat-brand-heading,
+.student-chat-home:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-brand-heading,
+.student-tutor-page:has(textarea[data-student-chat-draft]:not(:placeholder-shown)) .student-chat-brand-heading {
+  grid-template-columns: minmax(0, 1fr);
+}

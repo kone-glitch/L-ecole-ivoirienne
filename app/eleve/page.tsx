@@ -59,17 +59,19 @@ export default async function Page({
     <main className="student-chat-home">
       <section className="student-chat-stage">
         <div className="student-chat-brand-heading">
-          <div className="student-chat-welcome">
-            <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
-            <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
-            <h2>Que veux-tu apprendre aujourd’hui ?</h2>
+          <div>
+            <div className="student-chat-welcome student-chat-intro">
+              <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
+              <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
+              <h2>Que veux-tu apprendre aujourd’hui ?</h2>
+              <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
+            </div>
             {portefeuille.statut !== "ancien" ? <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null} /> : null}
-            <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
           </div>
           <LogoEcoleChat />
         </div>
 
-        <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+        <div className="student-tutor-identity student-home-tutor-identity student-chat-intro" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
           <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
           <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
         </div>
@@ -80,6 +82,7 @@ export default async function Page({
           <input type="hidden" name="c" value="" />
           <textarea
             name="question"
+            data-student-chat-draft
             aria-label="Ta question de cours ou ton exercice"
             aria-describedby={quotaAtteint ? "student-quota-alert" : undefined}
             rows={9}
@@ -106,7 +109,7 @@ export default async function Page({
           </section>
         ) : null}
 
-        <p className="student-chat-footnote">
+        <p className="student-chat-footnote student-chat-intro">
           <Sparkles size={14} aria-hidden="true" /> Le tuteur adapte ses explications au niveau de ta classe.
         </p>
       </section>
