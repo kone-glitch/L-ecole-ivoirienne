@@ -14,9 +14,11 @@ import {
 } from "./perimetre.ts";
 import { notionDuDernierEchange, specialisteScolaire, type SpecialisteScolaire } from "./orientation-scolaire.ts";
 import type { Executer, MessageIA } from "./types";
+import { estTuteurScolaire, reponseCourtoise, tokensCourtoisieEstimes, type IdTuteurScolaire } from "./courtoisie.ts";
 
 export type ReponseTuteur =
   | { statut: "reponse"; texte: string; tronque: boolean; notionId: number }
+  | { statut: "courtoisie"; texte: string }
   | { statut: "refus"; motif: Motif; texte: string }
   | { statut: "erreur"; code: string };
 
@@ -26,6 +28,7 @@ export function creerTuteur({
   noterRefus,
   bloquer,
   specialisteAccessible,
+  decompterCourtoisie,
 }: {
   executer: Executer;
   // Lu en base à partir du compte connecté : jamais fourni par le navigateur.
@@ -33,6 +36,7 @@ export function creerTuteur({
   noterRefus: (d: { agentId: string; utilisateurId: string; motif: Motif }) => Promise<void>;
   bloquer: (usageId: string) => Promise<void>;
   specialisteAccessible?: (utilisateurId: string, agentId: SpecialisteScolaire) => Promise<boolean>;
+  decompterCourtoisie?: (utilisateurId: string, agentId: IdTuteurScolaire, tokens: number) => Promise<"ok" | "limit" | "inaccessible">;
 }) {
   return async function repondre(demande: {
     agentId: string;
@@ -54,8 +58,20 @@ export function creerTuteur({
     const contenu = [demande.question, demande.texteJoint].filter((t) => t?.trim()).join("\n\n");
     if (!contenu) return { statut: "erreur", code: "demande_vide" };
 
+    // Un échange local ne doit jamais décoder une pièce jointe ni devenir une
+    // exception automatique pour les concours ou un agent non autorisé.
+    if (decompterCourtoisie && estTuteurScolaire(agentId) && !demande.texteJoint?.trim()) {
+      const actif = Boolean(demande.notionPrecedente != null || demande.historique?.length);
+      const texte = reponseCourtoise(demande.question, actif, agentId);
+      if (texte) {
+        const debit = await decompterCourtoisie(utilisateurId, agentId, tokensCourtoisieEstimes(demande.question, texte));
+        if (debit !== "ok") return { statut: "erreur", code: debit === "limit" ? "quota_portefeuille" : "IA_INDISPONIBLE" };
+        return { statut: "courtoisie", texte };
+      }
+    }
+
     const programme = await programmeDe(utilisateurId);
-    const suite = agentId === "athena" && estSuite(demande.question);
+    const suite = estTuteurScolaire(agentId) && estSuite(demande.question);
     const precedente = demande.notionPrecedente ??
       (suite && programme ? notionDuDernierEchange(programme, demande.historique ?? []) : null);
     let decision = controler(contenu, programme, precedente);
