@@ -8,6 +8,7 @@ import { demanderIA } from "@/lib/gemini";
 import { reponseCourtoise, tokensCourtoisieEstimes } from "@/lib/ia/courtoisie";
 import { demandePlanningScolaire, formulerPlanningScolaire } from "@/lib/ia/planning-scolaire";
 import { lirePlanningTuteur } from "@/lib/ia/planning-scolaire-serveur";
+import { aUneNotionDecouverte, MATHS_3E_DECOUVERTE, reponseDecouverte } from "@/lib/ia/aide-decouverte";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${encodeURIComponent(c)}&` : "/eleve/tuteur?";
@@ -96,6 +97,41 @@ export async function poserQuestion(formData: FormData) {
     }
     const suite = conversationId ? `c=${encodeURIComponent(conversationId)}&` : "";
     redirect(`/eleve/tuteur?${suite}info=${encodeURIComponent(courtoisie)}`);
+  }
+
+
+  // Aide de découverte : une explication relue, uniquement pour un vrai cours accessible
+  // au compte Gratuit. Aucune question, référence ni donnée élève n'est envoyée à un modèle.
+  if (aUneNotionDecouverte(questionBrute)) {
+    const { data: offre, error: erreurOffre } = await supabase.rpc("current_tier", { p_user: user.id });
+    if (!erreurOffre && offre === "gratuit") {
+      const { data: cours, error: erreurCours } = await supabase.rpc("bibliotheque_decouverte");
+      const fiches = !erreurCours && Array.isArray(cours)
+        ? cours as { id?: unknown; titre?: unknown; matiere?: unknown }[] : [];
+      const ids = fiches.flatMap((c) => typeof c.id === "string" ? [c.id] : []);
+      // Cet ancien cours n'a pas de numéro : seul ce libellé précis en 3e
+      // peut servir. Les autres fiches sont rattachées par identifiant.
+      if (moi.level_id === 5 && fiches.some((c) => typeof c.id === "string" &&
+        c.matiere === "Mathématiques" && c.titre === "Les bases pour le BEPC · Les notions au programme")) {
+        ids.push(MATHS_3E_DECOUVERTE);
+      }
+      const aide = reponseDecouverte(question, ids);
+      if (aide) {
+        // Même écriture atomique et même décompte que le planning local. En cas
+        // d'échec de la base, ne pas appeler un modèle ni débiter une deuxième fois.
+        const { data, error } = await createAdminClient().rpc("enregistrer_planning_tuteur", {
+          p_student: user.id, p_conversation: conversationId, p_question: question,
+          p_reponse: aide.texte, p_tokens: tokensCourtoisieEstimes(question, aide.texte),
+        });
+        const ligne = data?.[0];
+        if (!error && ligne?.statut === "ok" && ligne.conversation) {
+          redirect(`/eleve/tuteur?c=${encodeURIComponent(ligne.conversation)}`);
+        }
+        if (ligne?.statut === "limit") retourQuota(conversationId);
+        if (error) console.error("[tuteur] Aide de découverte non enregistrée :", error.code);
+        retour(conversationId, "L’explication n’a pas pu être enregistrée. Tu peux lire le cours dans ta Bibliothèque.");
+      }
+    }
   }
 
   // Le portefeuille remplace le quota individuel uniquement pour les offres réglées.
@@ -217,4 +253,3 @@ export async function poserQuestion(formData: FormData) {
 
   redirect(`/eleve/tuteur?c=${encodeURIComponent(conversationId)}`);
 }
-
