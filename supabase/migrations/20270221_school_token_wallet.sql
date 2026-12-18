@@ -190,11 +190,11 @@ grant execute on function public.ai_reserve_budget(text, text, uuid, integer, in
 create or replace function public.refund_school_wallet_reply(p_user uuid, p_usage uuid)
 returns void
 language sql security definer set search_path = ''
-as $
+as $$
   update public.ai_usage set error_code = 'message_non_enregistre'
   where id = p_usage and user_id = p_user and school_wallet_reservation is not null
     and purpose = 'reponse' and error_code is null;
-$;
+$$;
 revoke all on function public.refund_school_wallet_reply(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.refund_school_wallet_reply(uuid, uuid) to service_role;
 
