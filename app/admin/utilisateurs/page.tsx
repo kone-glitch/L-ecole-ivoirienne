@@ -3,7 +3,7 @@ import { requireAdminPermission } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { specialDesEleves } from "@/lib/special-suivi";
 import BoutonConfirme from "../../BoutonConfirme";
-import { retirerAbonnement } from "./actions";
+import { retirerAbonnement, verifierMajeur } from "./actions";
 
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
 const ROLES: Record<string, string> = { parent: "Parent", student: "Élève", admin: "Admin" };
@@ -30,33 +30,48 @@ export default async function Page({
     level_id: number | null;
     parent_id: string | null;
     created_at: string;
+    birth_date: string | null;
+    adult_verified_at: string | null;
   };
-  const requeteComptes = () => supabase
-    .from("profiles")
-    .select("id, full_name, phone, role, level_id, parent_id, created_at")
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const requeteComptes = (avecAge: boolean) => {
+    const requete = avecAge
+      ? supabase.from("profiles").select("id, full_name, phone, role, level_id, parent_id, created_at, birth_date, adult_verified_at")
+      : supabase.from("profiles").select("id, full_name, phone, role, level_id, parent_id, created_at");
+    return requete.order("created_at", { ascending: false }).limit(100) as any;
+  };
 
-  let comptes: Compte[];
-  if (recherche) {
-    const motif = recherche.replace(/[\\%_]/g, "\\$&");
-    const [parNom, parTelephone] = await Promise.all([
-      requeteComptes().ilike("full_name", `%${motif}%`),
-      requeteComptes().ilike("phone", `%${motif}%`),
-    ]);
-    const uniques = new Map<string, Compte>();
-    for (const compte of [...(parNom.data ?? []), ...(parTelephone.data ?? [])]) {
-      uniques.set(compte.id, compte);
+  const chargerComptes = async (avecAge: boolean): Promise<{ data: Compte[]; colonneAbsente: boolean }> => {
+    if (recherche) {
+      const motif = recherche.replace(/[\\%_]/g, "\\$&");
+      const [parNom, parTelephone] = await Promise.all([
+        requeteComptes(avecAge).ilike("full_name", `%${motif}%`),
+        requeteComptes(avecAge).ilike("phone", `%${motif}%`),
+      ]);
+      const colonneAbsente = parNom.error?.code === "42703" || parTelephone.error?.code === "42703";
+      const uniques = new Map<string, Compte>();
+      for (const compte of [...(parNom.data ?? []), ...(parTelephone.data ?? [])]) {
+        uniques.set(compte.id, { ...compte, birth_date: compte.birth_date ?? null, adult_verified_at: compte.adult_verified_at ?? null });
+      }
+      return {
+        data: Array.from(uniques.values())
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .slice(0, 100),
+        colonneAbsente,
+      };
     }
-    comptes = Array.from(uniques.values())
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-      .slice(0, 100);
-  } else {
-    const { data } = await requeteComptes();
-    comptes = data ?? [];
-  }
+    const resultat = await requeteComptes(avecAge);
+    return {
+      data: (resultat.data ?? []).map((compte: Compte) => ({ ...compte, birth_date: compte.birth_date ?? null, adult_verified_at: compte.adult_verified_at ?? null })),
+      colonneAbsente: resultat.error?.code === "42703",
+    };
+  };
+
+  let charge = await chargerComptes(true);
+  if (charge.colonneAbsente) charge = await chargerComptes(false);
+  const comptes = charge.data;
 
   const liste = comptes;
+
   const parentIds = Array.from(
     new Set(liste.map((c) => c.parent_id).filter((x): x is string => Boolean(x)))
   );
@@ -173,6 +188,30 @@ export default async function Page({
                       </BoutonConfirme>
                     </form>
                   )}
+                </details>
+              )}
+              {c.role === "student" && peutGerer && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-sm font-semibold text-emerald-700">
+                    Vérification de majorité pour les modèles IA
+                  </summary>
+                  <p className="mt-3 text-sm text-slate-600">
+                    La date de naissance est protégée et n’est pas affichée ici. La validation ne fonctionne que pour une
+                    date valide et un niveau Terminale ; les autres comptes restent sur les modèles vérifiés pour les mineurs.
+                  </p>
+                  <p className="mt-2 text-sm font-semibold">
+                    {c.adult_verified_at ? "Majeur vérifié" : c.birth_date ? "Date renseignée, vérification à faire" : "Date non renseignée"}
+                  </p>
+                  <form action={verifierMajeur} className="mt-2">
+                    <input type="hidden" name="user_id" value={c.id} />
+                    <input type="hidden" name="verifier" value={c.adult_verified_at ? "non" : "oui"} />
+                    <BoutonConfirme
+                      message={c.adult_verified_at ? "Retirer la vérification de majorité ?" : "Confirmer que ce compte a été vérifié comme majeur ?"}
+                      className="rounded border border-emerald-300 px-3 py-1 text-sm text-emerald-700 hover:bg-emerald-50"
+                    >
+                      {c.adult_verified_at ? "Retirer la vérification" : "Marquer majeur vérifié"}
+                    </BoutonConfirme>
+                  </form>
                 </details>
               )}
             </li>
