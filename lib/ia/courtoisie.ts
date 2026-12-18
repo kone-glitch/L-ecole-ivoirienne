@@ -27,6 +27,13 @@ const regles: Regle[] = [
   regle("(?:tu es qui|qui es tu|tu t appelles comment|comment tu t appelles|comment t appelles tu|c est quoi ton nom|quel est ton nom|tu peux m aider a quoi|comment peux tu m aider|que peux tu faire|tu sers a quoi)", presentation),
   regle("(?:comment (?:bien )?reviser|comment organiser mes revisions|par ou commencer mes revisions|comment je peux mieux reviser)", "Commence par un chapitre précis. Ferme ton cahier et note ce dont tu te souviens, puis rouvre-le pour vérifier. Dis-moi la matière et le temps dont tu disposes si tu veux un petit plan."),
   regle("(?:au revoir|a bientot|bonne journee|bonne soiree|bonne nuit)(?: " + nom + ")?", "À bientôt, et bon courage pour tes cours !"),
+  // Les questions disciplinaires restent dans le parcours scolaire.
+  regle("(?:ou (?:sont|se trouvent) (?:mes|les) (?:cours|lecons)|(?:ou|comment) (?:je peux )?(?:trouver|voir|consulter|ouvrir) (?:mes|les) (?:cours|lecons)|comment acceder a (?:mes|aux|les) (?:cours|lecons))", "Depuis l’accueil élève, ouvre le menu puis Bibliothèque. Choisis la matière : tu y verras les ressources disponibles pour ta classe et ton offre."),
+  regle("(?:ou (?:sont|se trouvent) (?:mes|les) exercices|(?:ou|comment) (?:je peux )?(?:trouver|voir|ouvrir|faire) (?:mes|les) exercices)", "Dans la barre du bas, touche Exercices. Choisis ensuite ta matière pour retrouver les exercices disponibles sur ton compte."),
+  regle("(?:ou (?:sont|se trouvent) (?:mes|les) quiz|(?:ou|comment) (?:je peux )?(?:trouver|voir|ouvrir|faire|lancer) (?:mes|les|un) quiz)", "Ouvre le menu de l’espace élève, puis Quiz si cette rubrique est affichée. Les quiz disponibles dépendent de ta classe et de ce qui a été publié."),
+  regle("(?:ou (?:sont|se trouvent) mes (?:notes|resultats)|(?:ou|comment) (?:je peux )?(?:voir|trouver|consulter|suivre) (?:mes (?:notes|resultats)|ma progression))", "Dans le menu de l’espace élève, ouvre Carnet de notes pour retrouver tes résultats enregistrés."),
+  regle("(?:ou (?:est|se trouve) mon emploi du temps|(?:ou|comment) (?:je peux )?(?:voir|trouver|consulter) mon emploi du temps)", "Dans le menu de l’espace élève, ouvre Emploi du temps pour voir les séances prévues pour ta classe."),
+  regle("comment (?:bien )?(?:apprendre|memoriser) une lecon", "Lis une partie de la leçon, ferme ton cahier puis explique-la avec tes mots. Vérifie ce que tu as oublié et termine par un exercice court."),
   { motif: /^(?:ok|d accord|est ce que tu peux m aider|tu peux m aider|j ai besoin d aide|je ne comprends pas)$/, texte: "Bien sûr. Dis-moi le point que tu veux revoir et on commence ensemble.", premierMessage: true },
 ];
 
