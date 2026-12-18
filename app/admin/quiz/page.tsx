@@ -4,7 +4,7 @@ import { dureeLisible, etatExamen } from "@/lib/examens";
 import { nomLecon } from "@/lib/lecons";
 import { ecrireQuiz } from "@/lib/quiz";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publierQuiz, supprimerQuiz } from "./actions";
+import { publierQuiz, reglerChronoQuiz, supprimerQuiz } from "./actions";
 import ChoixClasseMatiere from "../ChoixClasseMatiere";
 import FormulaireQuiz from "./FormulaireQuiz";
 
@@ -24,7 +24,7 @@ export default async function Page({
   const admin = createAdminClient();
   let requete = admin
     .from("quiz")
-    .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, giga, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
+    .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, chrono_secondes, giga, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
     .order("created_at", { ascending: false })
     .limit(300);
   if (classe) requete = requete.eq("level_id", classe);
@@ -73,7 +73,7 @@ export default async function Page({
           <h2 className="text-lg font-semibold">{choisi ? "Modifier" : "Nouveau"}</h2>
           {choisi && <Link href="/admin/quiz" className="text-sm text-emerald-700 underline">Créer un nouveau</Link>}
         </div>
-        <FormulaireQuiz
+        {choisi?.chrono_secondes ? <p className="text-sm text-slate-600">Quiz programmé : pour modifier ses questions, créez un nouveau quiz.</p> : <FormulaireQuiz
           key={choisi?.id ?? `nouveau-${liste?.length ?? 0}`}
           niveaux={niveaux ?? []}
           matieres={matieres ?? []}
@@ -83,7 +83,19 @@ export default async function Page({
               ? { id: choisi.id, title: choisi.title, lecon: choisi.lecon ?? "", lecon_no: choisi.lecon_no, level_id: choisi.level_id, subject_id: choisi.subject_id, offre: choisi.offre, duree: choisi.duree_minutes, giga: choisi.giga, sujet: choisi.sujet ?? "", texte }
               : undefined
           }
-        />
+        />}
+        {!choisi?.duree_minutes && choisi?.lecon_no != null && (
+          <form action={reglerChronoQuiz} className="mt-5 grid gap-3 rounded-lg border p-4">
+            <input type="hidden" name="id" value={choisi.id} />
+            <h3 className="font-semibold">Programmer le quiz de cette leçon</h3>
+            <p className="text-sm text-slate-600">Horaires de Côte d’Ivoire. Le chrono individuel démarre seulement quand l’élève clique sur « Commencer ». Les élèves passent le quiz après son déverrouillage.</p>
+            <label>Durée (minutes) <input required type="number" name="duree" min={1} max={120} defaultValue={choisi.chrono_secondes ? Math.floor(choisi.chrono_secondes/60) : 10} className="rounded border p-2" /></label>
+            <label>Ouvre le <input required type="datetime-local" name="ouvre" defaultValue={choisi.ouvre_le?.slice(0,16)} className="rounded border p-2" /></label>
+            <label>Ferme le <input required type="datetime-local" name="ferme" defaultValue={choisi.ferme_le?.slice(0,16)} className="rounded border p-2" /></label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="gratuit" value="oui" defaultChecked={choisi.offre === "gratuit"} /> Gratuit si la leçon est accessible en découverte</label>
+            <button className="justify-self-start rounded bg-emerald-700 px-4 py-2 text-white">Enregistrer la programmation</button>
+          </form>
+        )}
       </section>
 
       <section>
@@ -106,7 +118,7 @@ export default async function Page({
                     <p className="font-medium">{q.title}</p>
                     {!q.duree_minutes && nomLecon(q.lecon_no, q.lecon) ? <p className="break-words text-sm text-slate-700">{nomLecon(q.lecon_no, q.lecon)}</p> : null}
                     <p className="text-sm text-slate-600">
-                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
+                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : q.offre === "gratuit" ? "Gratuit" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
                       {!q.published ? "Verrouillé" : q.duree_minutes ? ETATS[etatExamen(q.ouvre_le, q.ferme_le)] : "Déverrouillé"}
                     </p>
                   </div>

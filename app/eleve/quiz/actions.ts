@@ -23,6 +23,7 @@ export async function corrigerQuiz(formData: FormData) {
     .select("id")
     .eq("id", quiz)
     .is("duree_minutes", null)
+    .is("chrono_secondes", null)
     .maybeSingle();
   if (!simple) redirect("/eleve/quiz?erreur=indisponible");
 
@@ -37,4 +38,25 @@ export async function corrigerQuiz(formData: FormData) {
   if (!error && ligne?.status === "ok") redirect(`/eleve/quiz/resultat/${ligne.attempt_id}`);
   if (ligne?.status === "vide") redirect(`/eleve/quiz/${quiz}?erreur=vide`);
   redirect(`/eleve/quiz?erreur=${ligne?.status === "limite" ? "limite" : "indisponible"}`);
+}
+
+export async function agirQuizChrono(
+  quiz: string,
+  action: "commencer" | "sauver" | "terminer" | "lire",
+  question?: string,
+  reponse?: string | number | null,
+): Promise<import("./chrono-types").EtatQuizChrono> {
+  if (!UUID.test(quiz) || !["commencer","sauver","terminer","lire"].includes(action))
+    return { statut: "indisponible" };
+  if (action === "sauver" && (!question || !UUID.test(question) || !(
+    reponse === null || typeof reponse === "string" && reponse.length <= 300 ||
+    typeof reponse === "number" && Number.isInteger(reponse) && reponse >= 0 && reponse <= 5
+  ))) return { statut: "invalide" };
+  const { userId } = await accesQuiz();
+  const { data, error } = await createAdminClient().rpc("quiz_chrono", {
+    p_student: userId, p_quiz: quiz, p_action: action,
+    p_question: question ?? null, p_reponse: reponse ?? null,
+  });
+  if (error || !data) return { statut: "erreur" };
+  return data as import("./chrono-types").EtatQuizChrono;
 }

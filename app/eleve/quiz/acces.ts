@@ -25,6 +25,7 @@ export async function accesQuiz() {
     supabase,
     userId: user.id,
     niveauId: moi.level_id as number | null,
+    gratuit: offre === "gratuit",
     autorise: general || speciales.toutes.length > 0,
     /** Même règle que examen_autorise dans la base, qui décide toujours. */
     peut: (matiere: number, sujet: string = "standard") =>
