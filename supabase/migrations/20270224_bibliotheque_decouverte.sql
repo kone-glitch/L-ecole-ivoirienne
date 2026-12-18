@@ -19,6 +19,8 @@ as $$
   ), candidates as (
     select r.id, r.title::text titre, s.name::text matiere, r.body,
       r.subject_id, r.lecon_no,
+      -- Tirage stable par classe : une actualisation ne révèle pas d'autres matières.
+      md5(c.code || ':' || r.subject_id::text) as rang_decouverte,
       (c.code = 'TLE_A1' and s.slug = 'allemand') as allemand_a1,
       (c.code = 'TLE_A1' and s.slug = 'allemand' and lower(r.title) like 'kontakte%') as kontakte
     from classe c
@@ -34,13 +36,13 @@ as $$
     order by subject_id, kontakte desc, lecon_no nulls last, titre, id
   ), selection as (
     select * from par_matiere
-    order by allemand_a1 desc, subject_id
+    order by allemand_a1 desc, rang_decouverte, subject_id
     limit 3
   )
   select s.id, s.titre, s.matiere, case when p_ressource is not null then s.body end
   from selection s
   where p_ressource is null or s.id = p_ressource
-  order by s.allemand_a1 desc, s.subject_id;
+  order by s.allemand_a1 desc, s.rang_decouverte, s.subject_id;
 $$;
 
 revoke all on function public.bibliotheque_decouverte(uuid) from public, anon;

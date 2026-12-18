@@ -6,7 +6,7 @@ export function InvitationBibliotheque() {
   return (
     <aside className="student-empty-state print:hidden" aria-label="Abonnements">
       <p><strong>Envie de continuer à réviser ?</strong></p>
-      <p>Découvre les offres Standard et Premium pour accéder à plus de cours, à des fiches détaillées et à des séries d’exercices.</p>
+      <p>Abonne-toi à Standard ou Premium pour accéder aux autres cours, aux fiches détaillées et aux séries d’exercices.</p>
       <p><Link href="/eleve/offres" className="student-button student-button-primary">Voir les abonnements</Link></p>
     </aside>
   );
@@ -19,6 +19,7 @@ export default function DecouverteBibliotheque({ lecons, indisponible }: {
   return (
     <section aria-labelledby="bibliotheque-decouverte">
       <h2 id="bibliotheque-decouverte">Découverte gratuite</h2>
+      <p>Lis une leçon gratuite par matière, dans une sélection de trois matières maximum pour ta classe.</p>
       {indisponible ? (
         <p role="alert">Les leçons de découverte n’ont pas pu être chargées. Recharge la page pour réessayer.</p>
       ) : lecons.length ? (

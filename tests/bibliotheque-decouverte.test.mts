@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -63,10 +64,15 @@ test("découverte : uniquement le texte d'une leçon publiée par matière, troi
   );
 
   await connecter(1);
-  assert.deepEqual((await liste()).rows.map((r) => r.id), [10,18,19].map(id));
+  const rang = (matiere: number) => createHash("md5").update(`TLE_A1:${matiere}`).digest("hex");
+  const ordre = [[1,18],[2,19],[3,20]].sort(([a],[b]) => rang(a).localeCompare(rang(b))).map(([,i]) => i);
+  const attendues = [10, ...ordre.slice(0,2)].map(id);
+  assert.deepEqual((await liste()).rows.map((r) => r.id), attendues);
+  assert.deepEqual((await liste()).rows.map((r) => r.id), attendues, "le tirage ne change pas en rechargeant");
+  assert.deepEqual((await lire(ordre[2])).rows, [], "le lien direct ne donne pas accès à la quatrième matière");
   assert.ok((await liste()).rows.every((r) => r.body === null));
   assert.deepEqual((await lire(10)).rows, [{ id: id(10), titre: "Kontakte · L’essentiel", matiere: "Allemand", body: "Cours de découverte" }]);
-  for (const n of [11,12,13,14,15,16,17,20,21,22,23]) {
+  for (const n of [11,12,13,14,15,16,17,21,22,23]) {
     assert.deepEqual((await lire(n)).rows, [], `accès direct refusé pour ${n}`);
   }
   assert.deepEqual((await db.query("select id, file_path from public.resources")).rows, [], "aucun nouveau droit sur les téléchargements");
