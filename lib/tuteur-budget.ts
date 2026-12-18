@@ -8,6 +8,7 @@ type Demande = {
   question: string;
   texteJoint?: string;
   historique: MessageIA[];
+  noterUsage?: (usageId: string) => void;
 };
 
 // Le parcours historique assemble les références et la question avec ce séparateur.
@@ -41,12 +42,12 @@ export async function repondreAvecBudget(
     question,
     texteJoint,
     historique: messages,
+    ...(noterUsage ? { noterUsage } : {}),
   });
   if (resultat.statut === "erreur") {
     if (resultat.code === "quota_portefeuille") throw new Error("TOKENS_INSUFFISANTS");
     if (/^(budget_|quota_)/.test(resultat.code)) throw new Error("TROP_DE_DEMANDES");
     throw new Error("IA_INDISPONIBLE");
   }
-  if (resultat.statut === "reponse" && resultat.usageId) noterUsage?.(resultat.usageId);
   return resultat.texte;
 }

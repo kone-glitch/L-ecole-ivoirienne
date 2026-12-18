@@ -16,7 +16,7 @@ import { notionDuDernierEchange, specialisteScolaire, type SpecialisteScolaire }
 import type { Executer, MessageIA } from "./types";
 
 export type ReponseTuteur =
-  | { statut: "reponse"; texte: string; tronque: boolean; notionId: number; usageId?: string }
+  | { statut: "reponse"; texte: string; tronque: boolean; notionId: number }
   | { statut: "refus"; motif: Motif; texte: string }
   | { statut: "erreur"; code: string };
 
@@ -42,6 +42,7 @@ export function creerTuteur({
     texteJoint?: string;
     historique?: MessageIA[];
     notionPrecedente?: number | null;
+    noterUsage?: (usageId: string) => void;
   }): Promise<ReponseTuteur> {
     const { agentId, utilisateurId } = demande;
     let agentEffectif = agentId;
@@ -106,6 +107,7 @@ export function creerTuteur({
       await bloquer(reponse.usageId).catch(() => console.error("[ia] blocage non enregistré", reponse.usageId));
       return verification.ok ? refuser("hors_programme") : { statut: "erreur", code: verification.code };
     }
-    return { statut: "reponse", texte: reponse.texte, tronque: reponse.tronque, notionId: decision.notion.id, usageId: reponse.usageId };
+    demande.noterUsage?.(reponse.usageId);
+    return { statut: "reponse", texte: reponse.texte, tronque: reponse.tronque, notionId: decision.notion.id };
   };
 }
