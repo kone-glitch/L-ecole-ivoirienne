@@ -2,13 +2,14 @@ import "server-only";
 
 import { matieresSpeciales } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 import { creerOpenRouter } from "./openrouter";
 import { consigneAgent } from "./regles";
 import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
 import { creerTuteurClasse } from "./tuteur-classe";
 import type { Motif, Notion, Programme } from "./perimetre";
-import { referencesDeNotion, type AutorisationIndex, type ExtraitIndex } from "./references-scolaires";
+import { rapprocherReferences, referencesDeNotion, type ExtraitIndex } from "./references-scolaires";
 import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
@@ -110,6 +111,7 @@ async function programmeDe(utilisateurId: string): Promise<Programme | null> {
   const matieres = permises.data.map((m) => m.subject_id as number);
   return {
     niveau: nom(profil.levels),
+    niveauId: profil.level_id,
     matieres,
     notions: classe.data.filter((c) => matieres.includes(c.subject_id)).map(notion),
     autres: [...classe.data.filter((c) => !matieres.includes(c.subject_id)), ...ailleurs.data].map(notion),
@@ -147,23 +149,55 @@ async function specialisteAccessible(utilisateurId: string, agentId: string): Pr
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
   return creerTuteur({
     executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible,
-    lireReferences: async (utilisateurId, { notion }, question) => {
+    lireReferences: async (utilisateurId, { notion, niveauId }, question) => {
       const db = createAdminClient();
-      // La RPC déduit la classe et les accès du compte (Gratuit, offres et matières payées).
-      const fiches = await db.rpc("lei_cours", {
-        p_user: utilisateurId, p_espace: "scolaire", p_concours: null, p_subject: notion.matiereId,
-        p_question: notion.titre + " " + question.slice(0, 350), p_limit: 5,
-      });
-      if (fiches.error) {
-        console.error("[tuteur] index pédagogique indisponible", fiches.error.code);
-        return [];
-      }
-      const candidats = (fiches.data ?? []) as ExtraitIndex[];
-      if (!candidats.length) return [];
-      const controles = await db.from("ai_knowledge").select("id, chapter")
-        .in("id", candidats.map(f => f.id)).in("clair_origine", ["clair", "fichier"])
-        .eq("subject_id", notion.matiereId).eq("active", true).not("valide_le", "is", null);
-      return controles.error ? [] : referencesDeNotion(notion.titre, candidats, controles.data as AutorisationIndex[]);
+      const requete = notion.titre + " " + question.slice(0, 350);
+      const fichesValidees = async () => {
+        // La RPC déduit classe, offre et matières payées depuis le compte.
+        const fiches = await db.rpc("lei_cours", {
+          p_user: utilisateurId, p_espace: "scolaire", p_concours: null, p_subject: notion.matiereId,
+          p_question: requete, p_limit: 5,
+        });
+        if (fiches.error) {
+          console.error("[tuteur] index pédagogique indisponible", fiches.error.code);
+          return [];
+        }
+        const candidats = (fiches.data ?? []) as ExtraitIndex[];
+        if (!candidats.length) return [];
+        const controles = await db.from("ai_knowledge").select("id, chapter, clair_origine, valide_le")
+          .in("id", candidats.map(f => f.id)).eq("subject_id", notion.matiereId).eq("active", true);
+        // Les fiches saisies et activées par l’admin n’ont pas d’origine Clair.
+        const permis = (controles.data ?? []).filter(f => f.clair_origine == null ||
+          (["clair", "fichier"].includes(f.clair_origine) && f.valide_le != null));
+        return controles.error ? [] : referencesDeNotion(notion.titre, candidats, permis);
+      };
+      const coursPublies = async () => {
+        if (!niveauId) return [];
+        const eleve = await createClient();
+        const { data: { user } } = await eleve.auth.getUser();
+        if (user?.id !== utilisateurId) return [];
+        const passages = await db.rpc("search_course_passages", {
+          p_level_id: niveauId, p_question: requete, p_limit: 20,
+        });
+        const extraits = new Map<string, string>((passages.error ? [] : (passages.data ?? []) as ExtraitIndex[])
+          .map(r => [r.id, r.extrait]));
+        // Le texte de bibliothèque suit les règles RLS de l’élève connecté,
+        // en plus du filtre public, classe, matière et type de cours.
+        const scoped = () => eleve.from("resources").select("id, title, body")
+          .eq("level_id", niveauId).eq("subject_id", notion.matiereId).eq("type", "cours").eq("published", true);
+        const titre = notion.titre.replace(/[\\%_]/g, (c) => "\\" + c);
+        const [indexes, textes] = await Promise.all([
+          extraits.size ? scoped().in("id", [...extraits.keys()]) : Promise.resolve({data: [], error: null}),
+          scoped().ilike("title", "%" + titre + "%").not("body", "is", null).order("id").limit(5),
+        ]);
+        const lus = [...(indexes.error ? [] : indexes.data ?? []), ...(textes.error ? [] : textes.data ?? [])];
+        const uniques = new Map(lus.map(r => [String(r.id), r]));
+        return referencesDeNotion(notion.titre, [...uniques].map(([id, r]) => ({
+          id, title: r.title, kind: "cours", extrait: extraits.get(id) || r.body || "",
+        })), [...uniques.keys()].map(id => ({id, chapter:null})));
+      };
+      const [fiches, cours] = await Promise.all([fichesValidees().catch(() => []), coursPublies().catch(() => [])]);
+      return rapprocherReferences(fiches, cours);
     },
     decompterCourtoisie: async (utilisateurId, agentId, tokens) => {
       if (!(await specialisteAccessible(utilisateurId, agentId))) return "inaccessible";

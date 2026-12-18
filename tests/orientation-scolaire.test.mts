@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { creerTuteur } from "../lib/ia/tuteur.ts";
 import { MESSAGES, type Programme } from "../lib/ia/perimetre.ts";
-import { referencesDeNotion } from "../lib/ia/references-scolaires.ts";
+import { rapprocherReferences, referencesDeNotion } from "../lib/ia/references-scolaires.ts";
 import type { DemandeIA } from "../lib/ia/types.ts";
 
 const programme: Programme = {
@@ -205,4 +205,11 @@ test("dans une fiche BEPC générale, seul le passage de la notion est transmis"
   assert.equal(res.length, 1);
   assert.match(res[0].extrait, /AD\/AB/);
   assert.doesNotMatch(res[0].extrait, /Pythagore|Fonction affine/);
+});
+
+test("recouper la bibliothèque et les fiches du tuteur sans doublon", () => {
+  const publie = {titre:"Thalès — cours", extrait:"Les droites sont parallèles."};
+  const valide = {titre:"Thalès — fiche", extrait:"Vérifier l’ordre des points."};
+  const r = rapprocherReferences([publie,valide],[publie]);
+  assert.deepEqual(r.map(x=>[x.titre,x.origine]),[[publie.titre,"bibliothèque"],[valide.titre,"fiche validée"]]);
 });

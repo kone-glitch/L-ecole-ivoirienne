@@ -1,6 +1,6 @@
 import { normaliser } from "./perimetre.ts";
 
-export type ReferenceScolaire = { titre: string; extrait: string };
+export type ReferenceScolaire = { titre: string; extrait: string; origine?: "bibliothèque" | "fiche validée" };
 export type ExtraitIndex = { id: string; title: string; kind: string; extrait: string };
 export type AutorisationIndex = { id: string; chapter: string | null };
 
@@ -51,4 +51,21 @@ export function referencesDeNotion(
     if (resultat.length === 2) break;
   }
   return resultat;
+}
+
+// Retient un extrait de chaque canal quand ils existent, sans répéter
+// deux fois un même passage importé de Clair et publié dans la bibliothèque.
+export function rapprocherReferences(
+  fiches: ReferenceScolaire[], bibliotheque: ReferenceScolaire[],
+): ReferenceScolaire[] {
+  const uniques = new Map<string, ReferenceScolaire>();
+  for (const r of [
+    ...bibliotheque.slice(0, 1).map(x => ({...x, origine: "bibliothèque" as const})),
+    ...fiches.map(x => ({...x, origine: "fiche validée" as const})),
+    ...bibliotheque.slice(1).map(x => ({...x, origine: "bibliothèque" as const})),
+  ]) {
+    const cle = normaliser(r.extrait);
+    if (!uniques.has(cle)) uniques.set(cle, r);
+  }
+  return [...uniques.values()].slice(0, 2);
 }
