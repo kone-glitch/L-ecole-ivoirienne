@@ -6,6 +6,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import { demanderIA } from "@/lib/gemini";
 import { reponseCourtoise, tokensCourtoisieEstimes } from "@/lib/ia/courtoisie";
+import { demandePlanningScolaire, formulerPlanningScolaire } from "@/lib/ia/planning-scolaire";
+import { lirePlanningTuteur } from "@/lib/ia/planning-scolaire-serveur";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${encodeURIComponent(c)}&` : "/eleve/tuteur?";
@@ -62,6 +64,23 @@ export async function poserQuestion(formData: FormData) {
       retour(null, "Impossible d’ouvrir la conversation pour le moment. Réessaie dans un instant.");
     }
     if (!conversation) retour(null, "Cette conversation n’est plus disponible. Ouvre une nouvelle conversation pour poser ta question.");
+  }
+
+  // La demande d’emploi du temps dépend de la classe, pas du programme pédagogique ni d’un modèle.
+  const planning = questionBrute.length <= 220 ? demandePlanningScolaire(question) : null;
+  if (planning) {
+    const texte = await lirePlanningTuteur(user.id, moi.level_id, planning).catch(() =>
+      formulerPlanningScolaire(planning, { creneaux: [], matieres: [], maintenant: new Date(), lectureOk: false }));
+    const { data, error } = await createAdminClient().rpc("enregistrer_planning_tuteur", {
+      p_student: user.id, p_conversation: conversationId, p_question: question,
+      p_reponse: texte, p_tokens: tokensCourtoisieEstimes(question, texte),
+    });
+    const ligne = data?.[0];
+    if (error) console.error("[tuteur] Planning local non enregistré :", error.code);
+    if (!error && ligne?.statut === "ok" && ligne.conversation) redirect(`/eleve/tuteur?c=${encodeURIComponent(ligne.conversation)}`);
+    if (ligne?.statut === "limit") retour(conversationId, "Ton crédit du jour est épuisé. Tu peux consulter ton emploi du temps directement.");
+    if (ligne?.statut === "global_limit") retour(conversationId, "Le tuteur est très sollicité aujourd’hui. Tu peux consulter ton emploi du temps directement.");
+    retour(conversationId, "Je ne peux pas afficher ton planning dans le chat pour l’instant. Ouvre « Emploi du temps » pour le consulter.");
   }
 
   // Aucun modèle ne reçoit ce message. Seul le portefeuille actif est débité.
