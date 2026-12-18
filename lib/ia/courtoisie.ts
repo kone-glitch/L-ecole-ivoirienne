@@ -32,3 +32,9 @@ const REPONSES_COURTOISES = new Set([
 export function estReponseCourtoise(texte: unknown): texte is string {
   return typeof texte === "string" && REPONSES_COURTOISES.has(texte);
 }
+
+// Estimation affichable, pas une mesure du fournisseur : un jeton pour quatre caractères par texte.
+export function tokensCourtoisieEstimes(question: string, reponse: string): number {
+  const estimer = (texte: string) => Math.max(1, Math.ceil(Array.from(texte).length / 4));
+  return estimer(question) + estimer(reponse);
+}

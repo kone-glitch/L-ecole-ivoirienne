@@ -62,6 +62,7 @@ export default async function Page({
 
       <section className="mb-10 rounded-lg border bg-white p-4">
         <h2 className="mb-2 text-lg font-semibold">Portefeuille Tokens du tuteur scolaire</h2>
+        <p className="mb-2 text-sm text-slate-700">Les salutations sont décomptées sur les portefeuilles actifs avec une estimation pour le message et la réponse. Elles ne passent pas par un modèle payant.</p>
         <p className="mb-3 text-sm text-slate-700">Le crédit est individuel et renouvelé à minuit, heure d’Abidjan, sans report. Laisse un champ vide pour conserver le quota de questions de cette offre. Ce réglage ne change pas les budgets, les paiements ni les concours.</p>
         {parOffre.filter((l) => "school_tokens_per_day" in l).map((l) => (
           <form key={l.tier} action={enregistrerTokensTuteur} className="mb-3 flex flex-wrap items-end gap-2">

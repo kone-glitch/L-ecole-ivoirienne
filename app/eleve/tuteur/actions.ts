@@ -7,7 +7,7 @@ import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import { demanderIA } from "@/lib/gemini";
 import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
-import { reponseCourtoise } from "@/lib/ia/courtoisie";
+import { reponseCourtoise, tokensCourtoisieEstimes } from "@/lib/ia/courtoisie";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${encodeURIComponent(c)}&` : "/eleve/tuteur?";
@@ -66,8 +66,17 @@ export async function poserQuestion(formData: FormData) {
     if (!conversation) retour(null, "Cette conversation n’est plus disponible. Ouvre une nouvelle conversation pour poser ta question.");
   }
 
-  // La politesse ne consomme ni question ni token, et ne fait pas perdre la leçon en cours.
+  // Aucun modèle ne reçoit ce message. Seul le portefeuille actif est débité.
   if (courtoisie) {
+    const { data: statut, error } = await createAdminClient().rpc("consume_school_courtesy_tokens", {
+      p_student: user.id,
+      p_tokens: tokensCourtoisieEstimes(question, courtoisie),
+    });
+    if (!error && statut === "limit") retour(conversationId, "Il te reste trop peu de tokens pour cet échange. Ton solde se renouvelle à minuit, heure d’Abidjan.");
+    if (error || (statut !== "ok" && statut !== "legacy")) {
+      if (error) console.error("[portefeuille] échange local non décompté", error.code);
+      retour(conversationId, "Ton solde de tokens est momentanément indisponible. Réessaie dans un instant.");
+    }
     const suite = conversationId ? `c=${encodeURIComponent(conversationId)}&` : "";
     redirect(`/eleve/tuteur?${suite}info=${encodeURIComponent(courtoisie)}`);
   }
