@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, KeyRound, Mail, ShieldCheck, Smartphone } from "lucide-react";
+import AvatarProfil from "../../AvatarProfil";
 import { smsActif } from "@/lib/sms";
 import { createClient } from "@/lib/supabase/server";
 import { changerEmailRecuperation, changerMotDePasse } from "./actions";
@@ -19,7 +20,7 @@ export default async function Page({
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("role, phone")
+    .select("role, phone, full_name")
     .eq("id", user.id)
     .maybeSingle();
   if (profil?.role !== "student") redirect("/parent");
@@ -35,7 +36,7 @@ export default async function Page({
         <Link href="/eleve" className="student-inline-link">
           <ArrowLeft size={16} aria-hidden="true" /> Retour à mon espace
         </Link>
-        <h1>Paramètres</h1>
+        <AvatarProfil nom={profil.full_name} espace="eleve" />
         <p>Ajoute une adresse email pour récupérer ton compte si tu oublies ton mot de passe.</p>
       </header>
 

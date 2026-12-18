@@ -162,7 +162,11 @@ a.lei-path-card:hover { border-color: #97b2a5; }
     border-radius: 10px; text-decoration: none;
   }
   .lei-mobile-tab-icon { display: grid; width: 44px; height: 29px; border-radius: 18px; place-items: center; }
-  .lei-mobile-tab.is-active { color: var(--lei-forest); font-weight: 800; }
+  .lei-mobile-nav .lei-mobile-tab[aria-current="page"] { color: var(--lei-forest); font-weight: 800; }
+  .lei-mobile-nav .lei-mobile-tab[aria-current="page"] > span { color: inherit; }
+  .lei-mobile-nav .lei-mobile-tab[aria-current="page"] .lei-mobile-tab-icon > svg {
+    stroke: currentColor; stroke-width: 2.5;
+  }
   .lei-mobile-tab.is-active .lei-mobile-tab-icon { background: #e7f1ea; }
   .lei-mobile-nav .lei-mobile-tab:focus-visible { outline-offset: -3px; }
 
@@ -241,4 +245,12 @@ a.lei-path-card:hover { border-color: #97b2a5; }
   .lei-home-maquette .lei-home-quick { display: none; } /* Onglets dédiés toujours visibles sur mobile. */
   .lei-home-maquette .lei-path-card { min-height: 65px; padding: 9px; }
   .lei-home-maquette .lei-subject-rail { padding-bottom: 5px; }
+}
+
+.lei-profile-heading { display: flex; align-items: center; gap: .75rem; margin-block: .75rem .25rem; }
+.lei-profile-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.lei-profile-heading h1, .lei-profile-heading p { margin: 0; }
+.lei-profile-avatar {
+  display: grid; place-items: center; flex: 0 0 2.75rem; width: 2.75rem; height: 2.75rem;
+  border-radius: 50%; color: #0b4f3a; background: #e7f1ea; font-size: .95rem; font-weight: 800;
 }
