@@ -41,4 +41,10 @@ $$;
 
 revoke all on function public.quiz_chrono_planifier_cloture(),public.quiz_chrono_regler(uuid,integer,timestamptz,timestamptz,boolean) from public,anon,authenticated;
 grant execute on function public.quiz_chrono_planifier_cloture(),public.quiz_chrono_regler(uuid,integer,timestamptz,timestamptz,boolean) to service_role;
+
+-- Seuls les quiz ordinaires chronométrés peuvent être gratuits.
+alter table public.quiz drop constraint quiz_offre_check,
+  add constraint quiz_offre_check check (offre::text in ('standard','premium')
+    or (offre::text='gratuit' and chrono_secondes is not null and duree_minutes is null and not giga));
+
 commit;
