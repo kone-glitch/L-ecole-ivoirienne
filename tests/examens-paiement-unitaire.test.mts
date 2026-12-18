@@ -152,6 +152,54 @@ test("achat d’un examen : montant et référence exacts, classe, plage horaire
     assert.equal(await reserver(PARENT,PREMIUM,grandEchec),undefined,"un lien rompu est revérifié");
     assert.equal((await catalogue(PARENT,PREMIUM)).rows.length,0);
 
+    await db.exec(migration("20270312_examens_tarif_250_verrou_horaire"));
+    const parentLien = async (p: string, e: string) => run("select * from examens_achetables_parent_v2($1,$2,'saspay')",[p,e]);
+    const peutContinuer = async (c: string,p: string) =>
+      (await row("select examen_paiement_peut_continuer($1,$2) ok",[c,p])).ok;
+    const q = (await row("select quiz_enregistrer(null,'Grand test',1,1,'[]'::jsonb,180,true,'Un sujet fictif vraiment assez long.','premium') id")).id;
+    const dates = (await row("select (now()-interval '2 minutes')::text debut,(now()+interval '178 minutes')::text fin,(now()+interval '5 minutes')::text fin_paiement"));
+    await run("select examen_lancer($1,$2,$3,'','https://wa.me/2250700000000')",[q,dates.debut,dates.fin]);
+    assert.equal((await row("select prix_unitaire_xof from quiz where id=$1",[q])).prix_unitaire_xof,250);
+    assert.equal(await get(GRATUIT,grandParent),true,"l’achat historique reste valable au nouveau tarif");
+    assert.equal(await reserver(PARENT,GRATUIT,grandFutur).then(r=>r?.etat_reservation),"confirme");
+    assert.equal(await get(GRATUIT,grandFutur),false,"l’accès historique futur ne fuit pas");
+    const historique = (await parentLien(PARENT,GRATUIT)).rows.find((r:any)=>r.examen===grandParent) as any;
+    assert.equal(historique.montant,200);
+    assert.equal(await reserver(PARENT,GRATUIT,classique),undefined);
+    assert.equal((await parentLien(AUTRE_PARENT,GRATUIT)).rows.length,0);
+    const reglages = async (ouvre: string, ferme: string, fin: string|null, pause: boolean) =>
+      (await row("select examen_paiement_programmer($1,$2,$3,$4,$5) ok",[q,ouvre,ferme,fin,pause])).ok;
+    assert.equal(await reglages(dates.debut,dates.fin,dates.fin_paiement,true),true);
+    assert.equal(await reserver(PARENT,GRATUIT,q),undefined);
+    assert.equal(await reserver(GRATUIT,GRATUIT,q),undefined);
+    assert.equal(await reglages(dates.debut,dates.fin,dates.fin_paiement,false),true);
+    const n = await reserver(PARENT,GRATUIT,q);
+    assert.equal(n.montant,250);
+    assert.equal(await peutContinuer(n.commande_id,PARENT),true);
+    assert.equal(await peutContinuer(n.commande_id,AUTRE_PARENT),false);
+    await attacher(n.commande_id,id(50));
+    assert.equal(await reglages(dates.debut,dates.fin,dates.fin_paiement,true),true);
+    assert.equal(await peutContinuer(n.commande_id,PARENT),false);
+    assert.equal(await confirmer(n.commande_id,id(50),200,id(51)),false);
+    assert.equal(await confirmer(n.commande_id,id(50),250,id(51)),true,"le verrou ne bloque pas le rapprochement");
+    assert.equal(await get(GRATUIT,q),true,"le verrou de paiement ne verrouille pas le sujet");
+    const futur = (await row("select (now()+interval '1 hour')::text debut,(now()+interval '4 hours')::text fin"));
+    assert.equal(await reglages(futur.debut,futur.fin,null,false),true);
+    assert.equal(await get(GRATUIT,q),false,"même après paiement, la nouvelle heure est respectée");
+    assert.equal(await reserver(PREMIUM,PREMIUM,q),undefined,"heure future : pas d’achat");
+    assert.equal((await reserver(PARENT,GRATUIT,q)).commande_id,n.commande_id,"pas de double débit après reprogrammation");
+    assert.equal(await reglages(dates.debut,dates.fin,dates.fin_paiement,false),true);
+    assert.equal(await get(GRATUIT,q),true);
+    const second = await reserver(PREMIUM,PREMIUM,q);
+    await attacher(second.commande_id,id(52));
+    assert.equal(await confirmer(second.commande_id,id(52),250,id(53)),true);
+    assert.equal(await get(PREMIUM,q),true);
+    // On déplace l'horloge de la fenêtre en test, pas le paiement ni l'édition.
+    await run("update quiz set ouvre_le=now()-interval '4 hours', ferme_le=now()-interval '1 hour' where id=$1",[q]);
+    assert.equal(await get(GRATUIT,q),false,"fermeture commune");
+    assert.equal(await get(PREMIUM,q),false,"même fermeture pour tout le monde");
+    assert.equal(await peutContinuer(n.commande_id,PARENT),false);
+
     await run("update quiz set published=false where id=$1",[grand]); // verrou d’urgence, jamais une annulation de la vente
     assert.equal(await get(GRATUIT,grand),false);
     await db.exec("set role authenticated");

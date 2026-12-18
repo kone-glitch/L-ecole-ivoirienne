@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { lancerExamen } from "../actions";
+import NumeroWhatsApp from "./NumeroWhatsApp";
 
 export default function Lancement({
   id,
@@ -44,15 +45,7 @@ export default function Lancement({
         <input type="datetime-local" name="ferme" defaultValue={ferme} className={champ} />
         <span className="font-normal text-slate-600">Vide : à la fin de la durée. Après, plus personne ne peut composer.</span>
       </label>
-      {giga ? (
-        <label className="grid gap-1 text-sm font-semibold sm:col-span-2">
-          Lien WhatsApp pour déposer les copies
-          <input type="url" name="lien" required defaultValue={lien} placeholder="https://chat.whatsapp.com/… ou https://wa.me/225…" className={champ} />
-          <span className="font-normal text-slate-600">
-            Dans un groupe, chaque élève voit les copies des autres. Avec un lien wa.me, la copie arrive seulement chez vous. Vous pourrez changer ce lien pendant l’examen.
-          </span>
-        </label>
-      ) : null}
+      {giga ? <NumeroWhatsApp lien={lien} champ={champ} /> : null}
       <label className="grid gap-1 text-sm font-semibold sm:col-span-2">
         Communiqué
         <textarea name="communique" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={1500} rows={5} className={champ} />

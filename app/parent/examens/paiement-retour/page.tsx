@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   return <main className="mx-auto max-w-3xl">
     <h1 className="text-2xl font-bold">Paiement du grand examen</h1>
     <p className="my-4" role="status">{commande.etat === "confirme"
-      ? `Paiement de ${commande.montant} FCFA confirmé. Le sujet s’ouvrira à l’heure annoncée sur le compte de votre enfant.`
+      ? `Paiement de ${commande.montant} FCFA confirmé. ${commande.ferme ? "L’épreuve est déjà terminée. Conservez ce reçu et contactez L’École Ivoirienne. Ne payez pas une seconde fois." : "Le sujet est accessible aux horaires annoncés depuis le compte de votre enfant."}`
       : commande.etat === "echec" ? "Le paiement n’a pas abouti. Vous pouvez retourner à la liste pour réessayer."
       : "Confirmation en cours. Si vous avez déjà payé, ne réglez pas de nouveau."}</p>
     <div className="flex flex-wrap gap-2">

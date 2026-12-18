@@ -17,6 +17,10 @@ export function dureeLisible(minutes: number): string {
   return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, "0")}`;
 }
 
+export function limitePaiementExamen(ouvre: string, ferme: string, limite: string | null): number {
+  return Math.min(Date.parse(ferme), limite ? Date.parse(limite) : Date.parse(ouvre) + 10 * 60_000);
+}
+
 export type EtatExamen = "avenir" | "ouvert" | "ferme";
 
 /** Où en est un examen lancé. Sans dates, il est fermé. */

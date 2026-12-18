@@ -7,25 +7,23 @@ import { payerExamenEnfant } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-type Epreuve = { examen: string; titre: string; ouvre: string; ferme: string; etat: "confirme" | "mon_paiement" | "en_cours" | "a_regler" };
-const PRIX = 200;
+type Epreuve = { examen: string; titre: string; ouvre: string; ferme: string; etat: "confirme" | "mon_paiement" | "en_cours" | "a_regler"; montant: number; paiements_ouverts: boolean; paiements_fin: string };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ enfant?: string; paiement?: string }> }) {
   const [{ enfant, paiement }, { supabase, user }] = await Promise.all([searchParams, accesExamensParent()]);
   const { data: enfants, error: erreurEnfants } = await supabase.from("profiles")
     .select("id, full_name").eq("parent_id", user.id).eq("role", "student").order("full_name").order("id");
   const choisi = enfants?.find((e) => e.id === enfant) ?? (enfant ? undefined : enfants?.[0]);
-  const { data, error } = choisi ? await createAdminClient().rpc("examens_achetables_parent", {
+  const { data, error } = choisi ? await createAdminClient().rpc("examens_achetables_parent_v2", {
     p_parent: user.id, p_eleve: choisi.id, p_fournisseur: fournisseurExamen(),
   }) : { data: [], error: null };
   const epreuves = (data ?? []) as Epreuve[];
-  const disponible = examenCheckoutDisponible(PRIX);
 
   return <main className="mx-auto max-w-3xl">
     <header className="parent-page-heading">
       <div>
         <h1 className="text-2xl font-bold">Grands examens</h1>
-        <p>Inscrivez votre enfant à un grand examen : 200 FCFA par épreuve.</p>
+        <p>Inscrivez votre enfant à un grand examen : 250 FCFA par nouvelle inscription.</p>
       </div>
       <Link className="parent-button parent-button-secondary" href={choisi ? `/parent/offres?enfant=${choisi.id}` : "/parent/offres"}>
         Gérer l’abonnement
@@ -46,12 +44,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <p>Ouverture : {dateLisible(e.ouvre)} · fermeture : {dateLisible(e.ferme)}.</p>
           {e.etat === "confirme" ? <p role="status">Inscription confirmée. Le sujet s’ouvre à l’heure prévue dans le compte de l’enfant.</p>
             : e.etat === "en_cours" ? <p role="status">Un règlement est en cours pour cette épreuve. Ne payez pas une seconde fois.</p>
-            : !disponible ? <p>Le paiement à l’unité n’est pas disponible pour le moment.</p>
+            : !e.paiements_ouverts && e.etat !== "mon_paiement" ? <p>Inscriptions en pause ou en dehors de la plage prévue. Clôture : {dateLisible(e.paiements_fin)}.</p>
+            : !examenCheckoutDisponible(e.montant) ? <p>Le paiement à l’unité n’est pas disponible pour le moment.</p>
             : <form action={payerExamenEnfant} className="mt-3">
               <input type="hidden" name="enfant" value={choisi.id} />
               <input type="hidden" name="examen" value={e.examen} />
+              <p>Épreuve à rendre avant {dateLisible(e.ferme)} pour tous les élèves.</p>
               <button className="parent-button parent-button-primary">
-                {e.etat === "mon_paiement" ? "Reprendre mon paiement" : "Régler 200 FCFA"}
+                {e.etat === "mon_paiement" ? (e.paiements_ouverts ? `Retrouver mon règlement de ${e.montant} FCFA` : "Vérifier mon règlement") : `Régler ${e.montant} FCFA`}
               </button>
             </form>}
         </li>)}

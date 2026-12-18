@@ -7,7 +7,7 @@ import { elevesInscrits, notesClasse, suitLaMatiere, venuPourAutreChose } from "
 import { destinataires } from "@/lib/destinataires-examen";
 import { dateLisible, dureeLisible, etatExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publierClassement, publierQuiz } from "../actions";
+import { publierClassement, publierQuiz, programmerPaiementGrand } from "../actions";
 import TableauClassement from "../../classements/TableauClassement";
 import EmailClasse from "./EmailClasse";
 import { ChangerLien, NotesGiga } from "./Giga";
@@ -19,13 +19,13 @@ export const dynamic = "force-dynamic";
 const nom = (lien: unknown) => ([lien].flat()[0] as { name?: string } | undefined)?.name ?? "";
 const champDate = (d: string | null) => (d ? new Date(d).toISOString().slice(0, 16) : "");
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, acces] = await Promise.all([params, requireAdminPermission("content:manage")]);
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ reglages?: string }> }) {
+  const [{ id }, acces, { reglages }] = await Promise.all([params, requireAdminPermission("content:manage"), searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/admin/quiz");
   const admin = createAdminClient();
   const { data: examen } = await admin
     .from("quiz")
-    .select("id, title, level_id, subject_id, published, offre, duree_minutes, giga, prix_unitaire_xof, ouvre_le, ferme_le, communique, lien_groupe, classement_le, levels(name), subjects(name), quiz_questions(count)")
+    .select("id, title, level_id, subject_id, published, offre, duree_minutes, giga, prix_unitaire_xof, edition_paiement, paiements_fin, paiements_verrouilles, ouvre_le, ferme_le, communique, lien_groupe, classement_le, levels(name), subjects(name), quiz_questions(count)")
     .eq("id", id)
     .maybeSingle();
   if (!examen?.duree_minutes) redirect("/admin/quiz");
@@ -68,7 +68,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   // Pour le report de notes : aucun achat en attente ne donne le droit de participer.
   const { data: paiementsActuels } = prix !== null && voirEleves && examen.ouvre_le
     ? await admin.from("examen_paiements").select("eleve_id, etat").eq("quiz_id", id)
-      .eq("edition", examen.ouvre_le).eq("fournisseur", "saspay").eq("etat", "confirme")
+      .eq("edition", examen.edition_paiement).eq("fournisseur", "saspay").eq("etat", "confirme")
     : { data: null };
   const paye = new Map((paiementsActuels ?? []).map((p) => [p.eleve_id, p.etat]));
   const copiesNotees = voirEleves && termine ? await notesClasse(examen.level_id, id) : null;
@@ -112,6 +112,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
       {prix !== null ? <section className="mb-6 rounded-lg border p-4">
         <h2 className="font-semibold">Paiement à l’unité : {prix} FCFA</h2>
+        <form action={programmerPaiementGrand} className="mt-3 grid gap-3">
+          <input type="hidden" name="id" value={examen.id} />
+          {examen.ouvre_le ? <>
+            <label>Ouverture commune (Abidjan)<input name="ouvre" type="datetime-local" required defaultValue={champDate(examen.ouvre_le)} /></label>
+            <label>Fermeture commune (Abidjan)<input name="ferme" type="datetime-local" required defaultValue={champDate(examen.ferme_le)} /></label>
+            <label>Fin des inscriptions (facultative)<input name="fin_paiements" type="datetime-local" defaultValue={champDate(examen.paiements_fin)} /></label>
+            <p>Sans date de fin, les inscriptions ferment dix minutes après l’ouverture, au plus tard à la fermeture de l’épreuve.</p>
+          </> : <p>Programmez d’abord l’épreuve ci-dessous pour régler ses heures.</p>}
+          <label><input name="verrouille" type="checkbox" defaultChecked={examen.paiements_verrouilles} /> Verrouiller les règlements</label>
+          <p>Ce verrou ne retire aucun droit déjà payé et ne ferme pas le sujet. Les paiements engagés restent vérifiables.</p>
+          <button className="rounded bg-emerald-900 px-3 py-2 text-white">Enregistrer les horaires et paiements</button>
+        </form>
+        {reglages === "ok" ? <p role="status">Réglages enregistrés.</p> : reglages === "erreur" ? <p role="alert">Les dates sont invalides ou l’épreuve est terminée. Aucun réglage n’a été modifié.</p> : null}
         {!paiementDisponible ? <p role="status">Ce tarif n’est pas disponible avec le paiement configuré. Ne lancez pas cet examen.</p> : null}
       </section> : null}
 

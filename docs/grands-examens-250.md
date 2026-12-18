@@ -1,0 +1,10 @@
+# Grands examens à 250 FCFA
+
+- Les nouveaux paiements sont à 250 FCFA pour un élève inscrit de la classe ou série de l'épreuve, par l'élève ou son parent lié. Un réglage administratif verrouille les paiements sans supprimer les droits acquis. Devoirs et examens blancs restent liés à l'abonnement.
+- L'ouverture et la fermeture du sujet sont communes à la classe, en heure d'Abidjan. Les paiements s'ouvrent en même temps que le sujet et ferment par défaut dix minutes après, ou avant la fin de l'épreuve si celle-ci est plus proche. L'admin peut préciser une autre fin d'inscription dans la fenêtre de l'épreuve.
+- Modifier les heures d'une épreuve programmée ne change pas son édition ni le montant d'une commande engagée. Pour une nouvelle édition, créer un autre examen. Les montants historiques de 200 FCFA et leurs reçus restent valables.
+- Le portail bloque toute nouvelle réservation et la remise d’une URL de règlement hors plage ou sous verrou manuel. Une dernière vérification est effectuée avant et après la création d'une session chez le prestataire. Une session tout juste créée et jamais remise au client fait l'objet d'une tentative d'annulation si la plage s'est fermée durant l'appel. Le rapprochement continue indépendamment de ce verrou.
+- **Pas d'activation en production avant contrôle en bac à sable.** Le contrat de création actuellement intégré ne fixe pas de date d'expiration SasPay. Un URL déjà remis ou un règlement opérateur déjà commencé peut encore aboutir en retard. Tester le contrôle d'expiration ou l'annulation côté prestataire (en cours, concurrence et doublon) ; ne jamais annuler silencieusement un succès. Le reçu invite à joindre l'école si l'épreuve est terminée. Aucun remboursement automatique.
+- Tester séparément la copie (sujet en ligne et minuteur commun, dépôt WhatsApp existant). Renseigner le lien individuel d'une épreuve depuis l'administration et ne pas publier de destination par défaut.
+
+Référence du prestataire : [Créer et annuler une session de règlement](https://docs.saspay.me/api-reference/payments/checkout-create).

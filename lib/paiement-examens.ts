@@ -1,6 +1,6 @@
 import "server-only";
 
-import { creerSessionSasPay, confirmerSessionSasPay, lireUrlCheckoutSasPay, modeSasPay, saspayEstConfigure } from "@/lib/saspay";
+import { annulerSessionSasPay, creerSessionSasPay, confirmerSessionSasPay, lireUrlCheckoutSasPay, modeSasPay, saspayEstConfigure } from "@/lib/saspay";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Fournisseur = "saspay" | "saspay_sandbox";
@@ -28,7 +28,7 @@ export function examenCheckoutDisponible(prix: number): boolean {
   return !!mode && mode === process.env.SASPAY_EXAM_CHECKOUT_MODE &&
     (mode === "production" ? process.env.VERCEL_ENV === "production" : process.env.VERCEL_ENV !== "production") && saspayEstConfigure() &&
     // Seul le tarif validé des grands examens est pris en charge.
-    prix === 200;
+    (prix === 250 || prix === 200);
 }
 
 export async function achatExamenConfirme(eleve: string, examen: string): Promise<boolean> {
@@ -67,12 +67,16 @@ export async function relireCommandeExamen(payeur: string, identifiant: string) 
     .eq("id", identifiant).eq("payeur_id", payeur).eq("fournisseur", fournisseurExamen()).maybeSingle();
   if (error || !data) return null;
   const c = data as Commande;
+  const { data: dates } = await createAdminClient().from("quiz").select("published,ouvre_le,ferme_le").eq("id",c.quiz_id).maybeSingle();
+  let etat: Etat;
   try {
-    return { examen: c.quiz_id, eleve: c.eleve_id, etat: await reconcilier(c), montant: c.montant_xof };
+    etat = await reconcilier(c);
   } catch {
     // Ne pas annoncer un échec ou un succès si le prestataire n'a pas pu être interrogé.
-    return { examen: c.quiz_id, eleve: c.eleve_id, etat: "en_cours" as const, montant: c.montant_xof };
+    etat = "en_cours";
   }
+  const ferme = Boolean(dates?.ferme_le && Date.parse(dates.ferme_le) <= Date.now());
+  return { examen: c.quiz_id, eleve: c.eleve_id, etat, montant: c.montant_xof, ferme };
 }
 
 export async function reconcilierExamensRecents(montant: number | null): Promise<number> {
@@ -115,10 +119,24 @@ export async function ouvrirPaiementExamen(input: { eleve: string; parent?: stri
     try {
       const etat = await reconcilier(c as Commande);
       if (etat !== "en_cours") return `${retourAchat}?p=${c.id}`;
-      return await lireUrlCheckoutSasPay(c.ref_checkout, c.id);
+      const { data, error } = await admin.rpc("examen_paiement_peut_continuer", { p_commande: c.id, p_payeur: payeur });
+      if (error || data !== true) return `${retourAchat}?p=${c.id}`;
+      const url = await lireUrlCheckoutSasPay(c.ref_checkout, c.id);
+      const encore = await admin.rpc("examen_paiement_peut_continuer", { p_commande: c.id, p_payeur: payeur });
+      return !encore.error && encore.data === true ? url : `${retourAchat}?p=${c.id}`;
     } catch {
       return null;
     }
+  }
+  const continuer = async () => {
+    const { data, error } = await admin.rpc("examen_paiement_peut_continuer", { p_commande: c.id, p_payeur: payeur });
+    return !error && data === true;
+  };
+  if (!await continuer()) {
+    // Aucune session distante n’a encore été lancée : cette commande peut être remplacée.
+    await admin.from("examen_paiements").update({ etat: "echec" }).eq("id",c.id)
+      .eq("etat","en_cours").is("ref_checkout",null);
+    return null;
   }
   try {
     const session = await creerSessionSasPay({
@@ -129,7 +147,11 @@ export async function ouvrirPaiementExamen(input: { eleve: string; parent?: stri
       .update({ ref_checkout: session.sessionId }).eq("id", c.id).eq("payeur_id", payeur).eq("etat", "en_cours")
       .is("ref_checkout", null).select("id").maybeSingle();
     // Sans rapprochement exact on ne présente jamais une URL à payer ; le dossier reste verrouillé pour examen manuel.
-    return erreur || !miseAJour ? null : session.checkoutUrl;
+    if (erreur || !miseAJour) return null;
+    if (await continuer()) return session.checkoutUrl;
+    // Fenêtre fermée pendant l'appel : ne jamais afficher l’URL, mais conserver sa référence pour le rapprochement.
+    await annulerSessionSasPay(session.sessionId).catch(() => {});
+    return `${retourAchat}?p=${c.id}`;
   } catch {
     // Pas de nouvelle commande en cas de résultat réseau ambigu (risque de double paiement).
     return null;

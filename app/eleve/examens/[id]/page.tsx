@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, Lock, MessageCircle } from "lucide-react";
-import { dateLisible, dureeLisible, etatExamen } from "@/lib/examens";
+import { dateLisible, dureeLisible, etatExamen, limitePaiementExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Maths from "../../tuteur/Maths";
 import { accesQuiz } from "../../quiz/acces";
 import BoutonCorriger from "../../quiz/BoutonCorriger";
 import { commencerExamen, payerExamen } from "../actions";
-import { accesSujetExamen, achatExamenConfirme, examenCheckoutDisponible } from "@/lib/paiement-examens";
+import { accesSujetExamen, achatExamenConfirme, examenCheckoutDisponible, fournisseurExamen } from "@/lib/paiement-examens";
+import TempsGrandExamen from "./TempsGrandExamen";
 import "../../quiz/quiz.css";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const admin = createAdminClient();
   const { data: examen } = await admin
     .from("quiz")
-    .select("id, title, subject_id, offre, duree_minutes, giga, prix_unitaire_xof, ouvre_le, ferme_le, communique, quiz_questions(count)")
+    .select("id, title, subject_id, offre, duree_minutes, giga, prix_unitaire_xof, edition_paiement, ouvre_le, ferme_le, communique, paiements_verrouilles, paiements_fin, quiz_questions(count)")
     .eq("id", id)
     .eq("published", true)
     .eq("level_id", niveauId ?? 0)
@@ -41,7 +42,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const etat = etatExamen(examen.ouvre_le, examen.ferme_le);
   if (etat === "ferme") redirect("/eleve/examens?erreur=ferme");
   const prix = examen.prix_unitaire_xof as number | null;
+  const finPaiement = limitePaiementExamen(examen.ouvre_le, examen.ferme_le, examen.paiements_fin);
+  const paiementOuvert = etat === "ouvert" && !examen.paiements_verrouilles && Date.now() < finPaiement;
   const achat = prix == null || await achatExamenConfirme(userId, examen.id);
+  const { data: enCours } = prix !== null && !achat && examen.edition_paiement
+    ? await admin.from("examen_paiements").select("id, montant_xof, payeur_id").eq("quiz_id",examen.id)
+      .eq("eleve_id",userId).eq("edition",examen.edition_paiement).eq("fournisseur",fournisseurExamen())
+      .eq("etat","en_cours").maybeSingle()
+    : { data: null };
+  const moiPayeur = enCours?.payeur_id === userId;
   const peutComposer = achat && etat === "ouvert" && await accesSujetExamen(userId, examen.id);
   // Le sujet n'est lu dans la base qu'une fois l'examen ouvert : avant, il ne peut pas arriver dans la page.
   const { data: sujet } =
@@ -65,7 +74,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {dureeLisible(examen.duree_minutes)}
         {total ? ` · ${total} question${total > 1 ? "s" : ""}` : ""} · ferme le {dateLisible(examen.ferme_le)}
       </p>
-      {prix !== null && achat ? <p role="status" className="quiz-reprise">Inscription confirmée : {prix} FCFA.</p> : null}
+      {prix !== null && achat ? <p role="status" className="quiz-reprise">Inscription confirmée.</p> : null}
       {examen.communique && achat ? (
         <section className="quiz-carte examen-communique">
           <h2>Communiqué</h2>
@@ -74,6 +83,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
       {sujet?.sujet ? (
         <>
+          <TempsGrandExamen fin={examen.ferme_le} />
           <section className="examen-exercice examen-sujet-ecrit">
             <h2>Sujet</h2>
             <p>
@@ -85,7 +95,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <ol className="quiz-notions examen-etapes">
               <li>Compose sur feuille et écris ton nom sur chaque page.</li>
               <li>Prends tes pages en photo, bien lisibles.</li>
-              <li>Appuie sur le bouton, envoie tes photos, puis quitte le groupe.</li>
+              <li>Appuie sur le bouton et envoie tes photos.</li>
             </ol>
             <p>
               Dépose avant le {dateLisible(examen.ferme_le)} : après, le lien ne marche plus. Dans un groupe, les autres membres
@@ -99,14 +109,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
       {!achat && prix != null ? (
         <section className="quiz-carte examen-communique" aria-label="Inscription à l’examen">
-          <h2>Inscription : {prix} FCFA</h2>
+          <h2>{enCours ? "Règlement engagé" : `Inscription : ${prix} FCFA`}</h2>
           <p>Ce paiement concerne uniquement cet examen. Le sujet et, si nécessaire, le lien de dépôt deviennent accessibles à l’ouverture après confirmation.</p>
           {paiement === "indisponible" ? <p role="alert">Le règlement n’a pas pu démarrer. Réessaie plus tard ; si tu as déjà payé, ne paie pas une seconde fois et contacte le support.</p> : null}
           {paiement === "email" ? <p role="alert">Renseigne et confirme une adresse email dans ton compte pour recevoir le justificatif.</p> : null}
-          {examenCheckoutDisponible(prix) ? <form action={payerExamen} className="quiz-actions">
+          {etat === "avenir" ? <p>Inscriptions à partir du {dateLisible(examen.ouvre_le)}.</p> : null}
+          {paiementOuvert ? <p>Inscriptions jusqu’au {dateLisible(new Date(finPaiement).toISOString())}. Tous les élèves rendent leur copie avant la même heure.</p> : null}
+          {enCours && !moiPayeur ? <p>Un règlement est déjà engagé. Ne paie pas une seconde fois.</p>
+            : enCours && moiPayeur && !paiementOuvert ? <Link href={`/eleve/examens/paiement-retour?p=${enCours.id}`}>Vérifier mon règlement de {enCours.montant_xof} FCFA</Link>
+            : paiementOuvert && examenCheckoutDisponible(prix) ? <form action={payerExamen} className="quiz-actions">
             <input type="hidden" name="examen" value={examen.id} />
-            <BoutonCorriger texte={`Régler ${prix} FCFA`} attente="Préparation…" />
-          </form> : <p>Le paiement à l’unité n’est pas disponible pour le moment.</p>}
+            <BoutonCorriger texte={enCours ? `Retrouver mon règlement de ${enCours.montant_xof} FCFA` : `Régler ${prix} FCFA`} attente="Vérification…" />
+          </form> : etat === "avenir" ? null : <p>Les nouvelles inscriptions ne sont pas disponibles pour le moment.</p>}
         </section>
       ) : etat === "avenir" ? (
         <p role="status" className="quiz-reprise">
