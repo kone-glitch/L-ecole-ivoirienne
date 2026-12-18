@@ -4,6 +4,7 @@ import { ArrowDownToLine, CreditCard, Gift, History, Share2, Wallet } from "luci
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codeDuParrain, OPERATEURS, peutRecevoirArgent, soldeDuParrain } from "@/lib/parrainage";
+import { aliasFilleul, etatInvitation } from "@/lib/parrainage-affichage";
 import CopierLien from "./CopierLien";
 import { convertirEnAbonnement, demanderRetrait, enregistrerCompteRetrait, rendreSoldeReserve } from "./actions";
 import "./parrainage.css";
@@ -66,16 +67,17 @@ export default async function EspaceParrain({
   }
 
   const code = await codeDuParrain(profil.id, profil.full_name);
-  const [{ data: parrain }, { data: reglages }, solde, { count: invites }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }, { data: reserves }] =
+  const [{ data: parrain }, { data: reglages }, solde, { count: invites, data: invitesRecents }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }, { data: reserves }] =
     await Promise.all([
       admin.from("referrers").select("custom_pct, payout_operator, payout_phone, payout_name, active").eq("user_id", profil.id).single(),
       admin.from("referral_settings").select("tier, commission_pct, commission_fixed_xof, invitee_discount_pct, promo_pct, promo_debut, promo_fin").eq("eligible", true).order("tier"),
       soldeDuParrain(profil.id),
-      admin.from("profiles").select("id", { count: "exact", head: true }).eq("referred_by", profil.id),
+      admin.from("profiles").select("id, created_at", { count: "exact" }).eq("referred_by", profil.id).order("created_at", { ascending: false }).limit(20),
       admin
         .from("referral_commissions")
-        .select("id, amount_xof, status, available_at, created_at")
+        .select("id, referred_id, amount_xof, status, available_at, created_at")
         .eq("referrer_id", profil.id)
+        .eq("status", "valid")
         .order("created_at", { ascending: false })
         .limit(30),
       admin.from("plans").select("id, tier, period, price_xof").eq("active", true).in("tier", ["standard", "premium"]).order("price_xof"),
@@ -120,22 +122,25 @@ export default async function EspaceParrain({
   const argentPossible = peutRecevoirArgent(profil);
   const plansConvertibles = (plans ?? []).filter((p) => p.price_xof <= solde.solde);
   const retirable = Math.min(Math.max(0, solde.solde), config.max_payout_xof ?? Infinity);
-  const totalGagne = solde.attente + solde.disponible;
+  const totalGagne = solde.disponible;
+  const maintenant = Date.now();
+  const invitesIds = (invitesRecents ?? []).map((i) => i.id);
+  // Une ancienne commission validée doit pouvoir reconnaître l'inscription, indépendamment du relevé des 30 derniers mouvements.
+  const { data: commissionsDesInvites } = invitesIds.length
+    ? await admin.from("referral_commissions").select("referred_id, amount_xof, status, available_at")
+        .eq("referrer_id", profil.id).eq("status","valid").in("referred_id", invitesIds).order("created_at", {ascending:false}).limit(300)
+    : { data: [] };
+  const commissionParInvite = new Map<string, NonNullable<typeof commissionsDesInvites>[number]>();
+  for (const commission of commissionsDesInvites ?? [])
+    if (commission.referred_id && !commissionParInvite.has(commission.referred_id)) commissionParInvite.set(commission.referred_id, commission);
   type Mouvement = { cle: string; date: string; libelle: string; detail: string; montant: number; neutre?: boolean; barre?: boolean };
   const releve: Mouvement[] = [
-    ...(commissions ?? []).map((c) => ({
+    ...(commissions ?? []).filter((c) => etatInvitation(c, maintenant).montant !== null).map((c) => ({
       cle: `c${c.id}`,
       date: c.created_at,
       libelle: "Commission",
-      detail:
-        c.status === "cancelled"
-          ? "Annulée"
-          : new Date(c.available_at) > new Date()
-            ? `Disponible le ${new Date(c.available_at).toLocaleDateString("fr-FR")}`
-            : "Disponible",
+      detail: c.referred_id ? aliasFilleul(profil.id, c.referred_id) : "Paiement confirmé",
       montant: c.amount_xof,
-      neutre: c.status === "cancelled",
-      barre: c.status === "cancelled",
     })),
     ...(versements ?? []).map((v) => ({
       cle: `v${v.id}`,
@@ -178,12 +183,11 @@ export default async function EspaceParrain({
 
       <section className="parrain-carte parrain-compte" aria-labelledby="parrain-compte-titre">
         <h2 id="parrain-compte-titre"><Wallet size={18} aria-hidden="true" /> Mon solde</h2>
-        <p className="parrain-compte-aide">Seul le solde disponible peut servir à payer un abonnement. Les gains en attente ne sont pas encore utilisables.</p>
+        <p className="parrain-compte-aide">Ton solde disponible peut servir à payer un abonnement.</p>
         <div className="parrain-compte-solde">
           <span>Solde disponible</span>
           <strong>{fcfa(Math.max(0, solde.solde))}</strong>
           {retraitEnCours && <small>{fcfa(retraitEnCours.amount_xof)} réservés pour ton retrait en cours</small>}
-          {enReserve > 0 && <small>{fcfa(enReserve)} réservés pour un paiement en cours</small>}
         </div>
         <nav className="parrain-raccourcis" aria-label="Actions du portefeuille">
           <a href="#parrain-retrait" className="parrain-bouton parrain-raccourci-principal">
@@ -205,7 +209,6 @@ export default async function EspaceParrain({
         )}
         <div className="parrain-grille">
           <div className="parrain-chiffre"><span>Total gagné</span><strong>{fcfa(totalGagne)}</strong></div>
-          <div className="parrain-chiffre"><span>Gains en attente ({config.hold_days} j)</span><strong>{fcfa(solde.attente)}</strong></div>
           <div className="parrain-chiffre"><span>Déjà utilisé</span><strong>{fcfa(solde.verse)}</strong></div>
           <div className="parrain-chiffre"><span>Amis inscrits</span><strong>{invites ?? 0}</strong></div>
         </div>
@@ -351,6 +354,19 @@ export default async function EspaceParrain({
           {conversionScolaire && <Link href={role === "student" ? "/eleve/offres" : "/parent/offres"}>Voir les offres</Link>}
         </p>
       </section>
+      <section className="parrain-carte" aria-labelledby="parrain-filleuls-titre">
+        <h2 id="parrain-filleuls-titre"><Gift size={18} aria-hidden="true" /> Inscriptions via mon lien</h2>
+        {(invitesRecents ?? []).length ? <ul className="parrain-liste parrain-releve">
+          {(invitesRecents ?? []).map((invite) => {
+            const etat = etatInvitation(commissionParInvite.get(invite.id), maintenant);
+            return <li key={invite.id}>
+              <time dateTime={invite.created_at}>{new Date(invite.created_at).toLocaleDateString("fr-FR", {timeZone:"Africa/Abidjan"})}</time>
+              <div><b>{aliasFilleul(profil.id, invite.id)}</b><em>{etat.libelle}</em></div>
+              {etat.montant != null ? <strong className="is-entree">+ {fcfa(etat.montant)}</strong> : null}
+            </li>;
+          })}
+        </ul> : <p className="parrain-note">Aucune inscription via ton lien pour l’instant.</p>}
+      </section>
       <section className="parrain-carte parrain-lien">
         <h2><Share2 size={18} aria-hidden="true" /> Partager mon lien</h2>
         <p className="parrain-lien-aide">Utilise le lien correspondant au compte que ton proche veut créer.</p>
@@ -391,7 +407,7 @@ export default async function EspaceParrain({
         <ol className="parrain-etapes">
           <li><span>1</span><div><strong>Ton proche ouvre le lien</strong><p>Le code est conservé pendant 30 jours sur son appareil.</p></div></li>
           <li><span>2</span><div><strong>Il crée son compte</strong><p>Son inscription est alors rattachée à ton invitation.</p></div></li>
-          <li><span>3</span><div><strong>Il règle un abonnement</strong><p>Après confirmation du paiement, la commission apparaît dans ton solde. Elle devient disponible après {config.hold_days} jour{config.hold_days > 1 ? "s" : ""}.</p></div></li>
+          <li><span>3</span><div><strong>Il règle un abonnement</strong><p>Une inscription gratuite ne rapporte rien. Après un paiement confirmé et validé, le gain apparaît quand il rejoint ton solde disponible.</p></div></li>
         </ol>
       </section>
 
