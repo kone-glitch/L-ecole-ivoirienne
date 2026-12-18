@@ -10,7 +10,7 @@
   --lei-public-doux:#5f6662;
   --lei-public-ombre:0 3px 12px rgb(26 29 27 / 5%);
   background:var(--lei-public-fond); color:var(--lei-public-texte);
-  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family: var(--font-lei-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height:1.55; min-height:100dvh;
 }
 .lei-public *, .lei-public *::before, .lei-public *::after { box-sizing:border-box; }
@@ -205,3 +205,5 @@
   .lei-public-exam .lei-public-textlink { margin-top:auto; }
   .lei-public-subject-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
 }
+
+.lei-public-raison { color:var(--lei-public-vert); font-weight:720; font-size:.9rem; margin-bottom:6px !important; }

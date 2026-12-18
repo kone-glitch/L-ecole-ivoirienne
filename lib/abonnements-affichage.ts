@@ -68,3 +68,25 @@ export function dureeForfait(jours: number | null | undefined): string {
   if (!Number.isSafeInteger(jours) || !jours || jours < 1) return "Durée non renseignée";
   return `${jours} jour${jours === 1 ? "" : "s"}`;
 }
+
+// Pour une même offre, compare l’année à douze mensualités actives.
+export function economieForfaitAnnuel(
+  forfait: { tier: string; period: string; price_xof: number },
+  actifs: ReadonlyArray<{ tier: string; period: string; price_xof: number }>,
+): number | null {
+  if (forfait.period !== "annee" || !Number.isSafeInteger(forfait.price_xof) || forfait.price_xof < 1) return null;
+  const mensuels = actifs.filter((f) => f.tier === forfait.tier && f.period === "mois");
+  const mois = mensuels.length === 1 ? mensuels[0].price_xof : 0;
+  const total = mois * 12;
+  if (!Number.isSafeInteger(total) || total <= forfait.price_xof) return null;
+  const remise = Math.round(100 * (total - forfait.price_xof) / total);
+  return remise > 0 && remise < 100 ? remise : null;
+}
+
+export function libelleEconomieAnnuelle(
+  forfait: Parameters<typeof economieForfaitAnnuel>[0],
+  actifs: Parameters<typeof economieForfaitAnnuel>[1],
+): string | null {
+  const pct = economieForfaitAnnuel(forfait, actifs);
+  return pct === null ? null : "−" + pct + " % par rapport à 12 mensualités";
+}

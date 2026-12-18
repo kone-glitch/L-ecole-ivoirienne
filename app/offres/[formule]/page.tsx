@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   avantagesOffre,
   dureeForfait,
+  libelleEconomieAnnuelle,
   NOMS_OFFRES,
   NOMS_PERIODES,
   type LimitesOffre,
@@ -117,6 +118,7 @@ export default async function Page({
                       <span>{dureeForfait(plan.duration_days)}</span>
                     </div>
                     <p className="offer-period-price">{prix(plan.price_xof)}</p>
+                    {libelleEconomieAnnuelle(plan, plans) ? <p className="offer-period-includes">{libelleEconomieAnnuelle(plan, plans)}</p> : null}
                     <p className="offer-period-includes">
                       Inclut les avantages {NOMS_OFFRES[formule]} présentés ci-dessus.
                     </p>

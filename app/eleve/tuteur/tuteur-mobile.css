@@ -8,7 +8,7 @@
   display:flex; flex-direction:column; gap:.75rem;
   width:min(100%, 50rem); min-width:0; min-height:calc(100dvh - 3rem);
   margin-inline:auto; color:var(--lei-tutor-text); background:var(--lei-tutor-paper);
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-lei-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .lei-tutor :is(a,button,textarea,select):focus-visible { outline:2px solid var(--lei-tutor-green); outline-offset:3px; }
 .lei-tutor-header {
