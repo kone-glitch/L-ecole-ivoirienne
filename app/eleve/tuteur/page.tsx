@@ -26,7 +26,7 @@ export default async function Page({
   } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
 
-  const { data: moi } = await supabase.from("profiles").select("role").eq("id", user.id).single();
+  const { data: moi } = await supabase.from("profiles").select("role, level_id").eq("id", user.id).single();
   if (moi?.role !== "student") redirect("/parent");
 
   const tuteur = await identiteTuteur();
@@ -37,7 +37,7 @@ export default async function Page({
   const debutJour = `${aujourdhui}T00:00:00.000Z`;
   const finJour = new Date(Date.parse(debutJour) + 86_400_000).toISOString();
   const admin = createAdminClient();
-  const [{ data: lim }, { data: usage }, tokens, affichage, portefeuille] = await Promise.all([
+  const [{ data: lim }, { data: usage }, tokens, affichage, portefeuille, niveau] = await Promise.all([
     supabase
       .from("tier_limits")
       .select("can_download, ai_questions_per_day")
@@ -59,6 +59,7 @@ export default async function Page({
       .limit(1000),
     admin.from("ai_display_settings").select("*").eq("singleton", true).maybeSingle(),
     lirePortefeuilleTuteur(user.id),
+    moi.level_id ? supabase.from("levels").select("name").eq("id", moi.level_id).maybeSingle() : null,
   ]);
   const totalTokens = tokens.error ? null : totalTokensMesures(tokens.data, tokens.count);
   const nombre = new Intl.NumberFormat("fr-CI");
@@ -178,21 +179,13 @@ export default async function Page({
           {!conversationCommencee ? (
             <div className="student-chat-intro student-composer-welcome">
               <div className="student-chat-welcome">
-                <span className="student-page-eyebrow">Besoin d’aide ?</span>
-                <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
-                <p className="student-tutor-welcome-copy">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
+                {niveau?.data?.name ? <span className="student-chat-level">{niveau.data.name}</span> : null}
+                <h1 className="font-display text-3xl font-extrabold leading-tight">Je suis ton tuteur.</h1>
+                <p className="student-tutor-welcome-copy">Pose-moi une question sur ton cours ou recopie un exercice. Je t’explique à ton niveau.</p>
               </div>
               <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
                 <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
                 <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
-              </div>
-              <div className="student-chat-suggestions">
-                <p className="font-bold">Par quoi veux-tu commencer ?</p>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
-                  <li>Demande une explication : « Explique-moi le théorème de Thalès ».</li>
-                  <li>Recopie un exercice que tu n'arrives pas à faire.</li>
-                  <li>Réponds à l'exercice proposé : le tuteur le corrige.</li>
-                </ul>
               </div>
             </div>
           ) : null}

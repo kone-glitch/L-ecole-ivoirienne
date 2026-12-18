@@ -12,7 +12,7 @@ import AvatarTuteur from "./tuteur/AvatarTuteur";
 import LogoEcoleChat from "./tuteur/LogoEcoleChat";
 import BoutonEnvoyer from "./tuteur/BoutonEnvoyer";
 import { identiteTuteur } from "@/lib/identite-tuteur";
-import { Link2, Sparkles } from "lucide-react";
+import { Link2 } from "lucide-react";
 
 export default async function Page({
   searchParams,
@@ -78,16 +78,13 @@ export default async function Page({
             <div className="student-chat-welcome">
               <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
               <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
-              <h2>Que veux-tu apprendre aujourd’hui ?</h2>
-              <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
+              <h2>Je suis ton tuteur.</h2>
+              <p>Pose-moi une question sur ton cours ou recopie un exercice. Je t’explique à ton niveau.</p>
             </div>
             <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
               <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
               <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
             </div>
-            <p className="student-chat-footnote">
-              <Sparkles size={14} aria-hidden="true" /> Le tuteur adapte ses explications au niveau de ta classe.
-            </p>
           </div>
           <input type="hidden" name="c" value="" />
           <textarea
