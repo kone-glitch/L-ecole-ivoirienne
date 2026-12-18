@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import NeigeNoel from "../NeigeNoel";
 import { createClient } from "@/lib/supabase/server";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { parcoursDeClasse } from "@/lib/parcours-scolaire";
@@ -37,6 +38,7 @@ export default async function Page({ searchParams }: {
   const afficherCode = outil === "code-famille" && !moi.parent_id;
   return (
     <main className="lei-accueil-page">
+        <NeigeNoel />
       <AccueilEleve niveau={niveau?.name} parcours={parcoursDeClasse(niveau)} prenom={moi.full_name?.trim().split(/\s+/)[0]} matieres={courtes} revision={revision} />
       {erreur && erreur !== "code-famille" ? <p role="alert" className="lei-home-note">{erreur}</p> : null}
       {quota === "atteint" ? <p role="status" className="lei-home-note">Ton crédit du jour est épuisé. Tu peux continuer à réviser dans la bibliothèque.</p> : null}

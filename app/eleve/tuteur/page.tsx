@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import NeigeNoel from "../../NeigeNoel";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { totalTokensMesures } from "@/lib/tokens-tuteur";
@@ -101,6 +102,7 @@ export default async function Page({
 
   return (
     <main className="lei-tutor" data-conversation={conversationCommencee || Boolean(lecture)}>
+        <NeigeNoel />
       <header className="lei-tutor-header">
         <Link href="/eleve" className="lei-tutor-back" aria-label="Revenir à l’accueil élève">
           <ArrowLeft size={20} aria-hidden="true" />
@@ -217,7 +219,7 @@ export default async function Page({
             </div>
           ) : null}
           <input type="hidden" name="c" value={c ?? ""} />
-          <div className="lei-tutor-dock">
+          <div className="lei-tutor-dock lei-dock-givre">
             <label htmlFor="student-question" className="sr-only">Ta question ou ta réponse à l’exercice</label>
             <div className="lei-tutor-input-row">
               <textarea id="student-question" name="question" rows={2} maxLength={600} required
