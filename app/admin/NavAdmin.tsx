@@ -81,6 +81,7 @@ const GROUPES: { titre: string; liens: Lien[] }[] = [
       { href: "/admin/messages", nom: "Messages", icone: Mail, permission: "users:manage" },
       { href: "/admin/familles", nom: "Familles", icone: GraduationCap, permission: "families:read" },
       { href: "/admin/conversations", nom: "Conversations", icone: MessagesSquare, permission: "conversations:read" },
+      { href: "/admin/signalements", nom: "Signalements du tuteur", icone: Shield, principal: true },
       { href: "/admin/avis", nom: "Avis", icone: Star, permission: "reviews:manage" },
     ],
   },
@@ -237,4 +238,3 @@ export default function NavAdmin({
     </>
   );
 }
-
