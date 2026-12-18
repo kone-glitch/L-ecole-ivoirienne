@@ -49,6 +49,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </select>
         </label>
         <label className="block text-sm font-bold">Nom et prénom<input name="full_name" required autoComplete="name" className={CHAMP} /></label>
+        <label className="block text-sm font-bold">
+          Date de naissance
+          <input name="birth_date" type="date" required autoComplete="bday" className={CHAMP} />
+          <span className="mt-1 block text-xs font-normal text-slate-600">Elle reste protégée côté serveur et sert à adapter les modèles.</span>
+        </label>
         <label className="block text-sm font-bold">Numéro de téléphone<input name="phone" required autoComplete="tel" className={CHAMP} /></label>
         <label className="block text-sm font-bold">Identifiant de connexion<input name="username" required autoComplete="username" placeholder="ex : kouame.a" className={CHAMP} /></label>
         <label className="block text-sm font-bold">Code de parrainage (facultatif)<input name="code_parrain" defaultValue={lireCode(ref) ?? ""} maxLength={12} autoCapitalize="characters" spellCheck={false} className={CHAMP} /></label>

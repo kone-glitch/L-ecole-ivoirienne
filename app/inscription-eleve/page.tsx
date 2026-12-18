@@ -67,6 +67,13 @@ export default async function Page({
           Nom complet
           <input name="full_name" required autoComplete="name" className={CHAMP} />
         </label>
+        <label className="block text-sm font-bold">
+          Date de naissance
+          <input name="birth_date" type="date" required autoComplete="bday" className={CHAMP} />
+          <span className="mt-1 block text-xs font-normal text-slate-600">
+            Elle sert à proposer les modèles adaptés à ton âge. Elle reste protégée côté serveur.
+          </span>
+        </label>
         <ChoixParcours classes={classes} matieres={matieres ?? []} reductions={reductions} general={Boolean(planId)}
           venteOuverte={Boolean(config?.vente_ouverte)} />
         <label className="block text-sm font-bold">
