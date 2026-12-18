@@ -119,12 +119,12 @@ export default async function Page({
         <div className="lei-tutor-actions">
           {c && conversationCommencee ? (
             <a href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`} download className="lei-tutor-tool"
-              title="Enregistrer cette conversation sur ton appareil">
-              <Download size={17} aria-hidden="true" /> Télécharger le fil
+              title="Télécharger le fil">
+              <Download size={17} aria-hidden="true" /> <span>Télécharger le fil</span>
             </a>
           ) : null}
-          <Link href="/eleve/tuteur" className="lei-tutor-tool">
-            <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+          <Link href="/eleve/tuteur" className="lei-tutor-tool" title="Nouvelle conversation">
+            <MessageCirclePlus size={17} aria-hidden="true" /> <span>Nouvelle conversation</span>
           </Link>
         </div>
       </div>
