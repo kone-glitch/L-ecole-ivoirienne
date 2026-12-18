@@ -2,23 +2,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Bell, BookOpen, ChevronRight, ClipboardList, GraduationCap, History, MessageCircle, Trophy } from "lucide-react";
 import { lienWhatsApp } from "@/lib/contact";
+import type { ParcoursScolaire } from "@/lib/parcours-scolaire";
 import MatieresAccueil from "./MatieresAccueil";
 
 type Donnees = {
   niveau?: string;
+  parcours: ParcoursScolaire | null;
   prenom?: string;
   matieres: { id: number; name: string; court: string }[];
   revision?: { id: number | string; title: string | null } | null;
 };
 
-const parcours = [
-  { code: "bepc", titre: "3e · BEPC", texte: "Cours, exercices et annales", Icone: BookOpen },
-  { code: "bac", titre: "Terminale · BAC", texte: "Toutes séries, annales corrigées", Icone: GraduationCap },
-];
-
-export default function AccueilEleve({ niveau, prenom, matieres, revision }: Donnees) {
-  const terminale = /^terminale/i.test(niveau ?? "");
-  const troisieme = /troisi[eè]me|^3e\b|^3ème\b/i.test(niveau ?? "");
+export default function AccueilEleve({ niveau, parcours, prenom, matieres, revision }: Donnees) {
+  const IconeParcours = parcours === "bac" ? GraduationCap : BookOpen;
+  const titreParcours = parcours === "bepc" ? "3e · BEPC" : parcours === "bac" ? `${niveau} · BAC` : "Ma bibliothèque";
   return (
     <div className="lei-home">
       <header className="lei-home-top">
@@ -46,17 +43,11 @@ export default function AccueilEleve({ niveau, prenom, matieres, revision }: Don
         <section className="lei-home-section lei-home-parcours" aria-labelledby="lei-parcours-titre">
           <h2 id="lei-parcours-titre">Parcours de révision</h2>
           <div className="lei-path-list">
-            {parcours.map(({ code, titre, texte, Icone }) => (
-              <Link
-                key={code}
-                href={(code === "bepc" ? troisieme : terminale) ? "/eleve/bibliotheque" : "/eleve/parcours?examen=" + code}
-                className="lei-path-card"
-              >
-                <span className="lei-home-tile"><Icone size={22} aria-hidden="true" strokeWidth={1.65} /></span>
-                <span className="lei-path-copy"><strong>{titre}</strong><span>{texte}</span></span>
-                <ChevronRight size={19} aria-hidden="true" className="lei-path-arrow" />
-              </Link>
-            ))}
+            <Link href="/eleve/bibliotheque" className="lei-path-card">
+              <span className="lei-home-tile"><IconeParcours size={22} aria-hidden="true" strokeWidth={1.65} /></span>
+              <span className="lei-path-copy"><strong>{titreParcours}</strong><span>Les ressources disponibles pour ta classe</span></span>
+              <ChevronRight size={19} aria-hidden="true" className="lei-path-arrow" />
+            </Link>
             <div className="lei-path-card lei-path-closed">
               <span className="lei-home-tile is-gold"><Trophy size={21} strokeWidth={1.7} aria-hidden="true" /></span>
               <div className="lei-path-copy"><strong>Prépa Concours</strong><span>La préparation n’est pas encore ouverte.</span></div>

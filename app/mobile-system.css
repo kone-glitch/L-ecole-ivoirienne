@@ -149,6 +149,19 @@ a.lei-path-card:hover { border-color: #97b2a5; }
   .lei-mobile-tab.is-active { color: var(--lei-forest); font-weight: 800; }
   .lei-mobile-tab.is-active .lei-mobile-tab-icon { background: #e7f1ea; }
   .lei-mobile-nav .lei-mobile-tab:focus-visible { outline-offset: -3px; }
+
+  /* Dans l’espace élève, l’état actif appartient à l’icône, pas à la zone tactile. */
+  .student-app .lei-mobile-tab { position: relative; }
+  .student-app .lei-mobile-tab.is-active .lei-mobile-tab-icon { background: none; }
+  .student-app .lei-mobile-tab.is-active::after {
+    content: "";
+    position: absolute; bottom: 1px; inset-inline-start: calc(50% - 2px);
+    width: 4px; height: 4px; border-radius: 50%; background: var(--lei-forest);
+  }
+  .student-app.lei-app .lei-mobile-nav .lei-mobile-tab:focus-visible { outline: none; }
+  .student-app .lei-mobile-tab:focus-visible .lei-mobile-tab-icon {
+    outline: 2px solid var(--lei-forest); outline-offset: 1px;
+  }
 }
 @media (max-width: 365px) {
   .lei-home-top-inner { padding-right: max(8px, env(safe-area-inset-right, 0px)); }
