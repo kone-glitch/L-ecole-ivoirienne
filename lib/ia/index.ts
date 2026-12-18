@@ -8,6 +8,7 @@ import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
 import { creerTuteurClasse } from "./tuteur-classe";
 import type { Motif, Notion, Programme } from "./perimetre";
+import { referencesDeNotion, type AutorisationIndex, type ExtraitIndex } from "./references-scolaires";
 import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
@@ -146,6 +147,24 @@ async function specialisteAccessible(utilisateurId: string, agentId: string): Pr
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
   return creerTuteur({
     executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible,
+    lireReferences: async (utilisateurId, { notion }, question) => {
+      const db = createAdminClient();
+      // La RPC déduit la classe et les accès du compte (Gratuit, offres et matières payées).
+      const fiches = await db.rpc("lei_cours", {
+        p_user: utilisateurId, p_espace: "scolaire", p_concours: null, p_subject: notion.matiereId,
+        p_question: notion.titre + " " + question.slice(0, 350), p_limit: 5,
+      });
+      if (fiches.error) {
+        console.error("[tuteur] index pédagogique indisponible", fiches.error.code);
+        return [];
+      }
+      const candidats = (fiches.data ?? []) as ExtraitIndex[];
+      if (!candidats.length) return [];
+      const controles = await db.from("ai_knowledge").select("id, chapter")
+        .in("id", candidats.map(f => f.id)).in("clair_origine", ["clair", "fichier"])
+        .eq("subject_id", notion.matiereId).eq("active", true).not("valide_le", "is", null);
+      return controles.error ? [] : referencesDeNotion(notion.titre, candidats, controles.data as AutorisationIndex[]);
+    },
     decompterCourtoisie: async (utilisateurId, agentId, tokens) => {
       if (!(await specialisteAccessible(utilisateurId, agentId))) return "inaccessible";
       const { data, error } = await createAdminClient().rpc("consume_school_courtesy_tokens", {
