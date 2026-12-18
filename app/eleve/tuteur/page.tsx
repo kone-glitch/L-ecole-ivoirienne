@@ -209,6 +209,6 @@ export default async function Page({
 // et sans toucher aux blocs de formule multilignes ni aux schémas.
 function mettreEnValeurLesEtapes(texte: string) {
   return texte.split(/(\$\$[\s\S]*?\$\$|\[SCHEMA\][\s\S]*?\[\/SCHEMA\])/g)
-    .map((partie, i) => i % 2 ? partie : partie.replace(/^(\s*\*\*)?((?:[ÉE]tape\s+\d+|R[ée]sultat)(?:\s*[:–-]\s*[^\r\n*]+)?)(?:\*\*)?$/gim, "## $2"))
+    .map((partie, i) => i % 2 ? partie : partie.replace(/^(?:[ \t]*\*\*)?((?:[ÉE]tape[ \t]+\d+|R[ée]sultat)(?:[ \t]*[:–-][ \t]*[^\r\n*]+)?)(?:\*\*)?[ \t]*$/gim, "## $2"))
     .join("");
 }
