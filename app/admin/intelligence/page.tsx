@@ -4,7 +4,7 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { activerAgent, reglerAvatarAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent } from "./actions";
+import { activerAgent, reglerAvatarAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent, reglerConversionTokens } from "./actions";
 import Embleme from "./Embleme";
 import { avatarTuteur, TUTEUR_AVATARS } from "@/lib/tuteurs";
 import "./intelligence.css";
@@ -116,7 +116,7 @@ export default async function Page({
     .select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled, avatar_key")
     .order("position");
 
-  const [controle, budgets, agentsAvecAvatar, modeles, synthese, cle, perimetre, offres] = await Promise.all([
+  const [controle, budgets, agentsAvecAvatar, modeles, synthese, cle, perimetre, offres, affichage] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
     agentsAvecAvatarPromise,
@@ -125,6 +125,7 @@ export default async function Page({
     etatCle(process.env.OPENROUTER_API_KEY),
     admin.rpc("ai_scope_summary"),
     admin.from("ai_tier_models").select("tier, primary_model, fallback_model").order("tier"),
+    admin.from("ai_display_settings").select("syllables_per_token").eq("singleton", true).maybeSingle(),
   ]);
   const agents = agentsAvecAvatar.error?.code === "42703"
     ? await admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position").then((fallback) => ({
@@ -331,6 +332,24 @@ export default async function Page({
           <p className="tdb-vide">
             Quand un coût n’est pas connu, le montant maximal réservé est compté.
           </p>
+        </div>
+        <div className="tdb-panneau">
+          <h3>Affichage du compteur de tokens</h3>
+          {affichage.error || !affichage.data ? (
+            <p>Le réglage de conversion est indisponible.</p>
+          ) : (
+            <form action={reglerConversionTokens} className="mb-6">
+              <label className="block">
+                Syllabes estimées par token
+                <input name="syllables_per_token" type="text" inputMode="decimal" maxLength={10}
+                  defaultValue={affichage.data.syllables_per_token ?? ""}
+                  aria-describedby="aide-conversion-tokens"
+                  className="mt-1 block rounded border p-2" />
+              </label>
+              <p id="aide-conversion-tokens" className="my-2 text-sm">Facultatif. Laisse vide pour n’afficher que les tokens. Ce taux ne modifie pas le total réel, le quota ou la facturation.</p>
+              <button type="submit" className="rounded bg-emerald-700 px-3 py-2 font-semibold text-white">Enregistrer la conversion</button>
+            </form>
+          )}
         </div>
         <form action={reglerEnveloppes} className="tdb-panneau">
           <h3>Plafonds en dollars</h3>

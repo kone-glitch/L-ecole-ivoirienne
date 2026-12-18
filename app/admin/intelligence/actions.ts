@@ -5,11 +5,30 @@ import { revalidatePath } from "next/cache";
 import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lireTauxSyllabes } from "@/lib/tokens-tuteur";
 import { TUTEUR_AVATAR_KEYS } from "@/lib/tuteurs";
 
 function retour(message: string, ok = false): never {
   revalidatePath("/admin/intelligence");
   redirect(`/admin/intelligence?${ok ? "ok" : "erreur"}=${encodeURIComponent(message)}`);
+}
+
+export async function reglerConversionTokens(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const taux = lireTauxSyllabes(formData.get("syllables_per_token"));
+  if (!taux.ok) retour("Saisis un taux entre 0,0001 et 100, ou laisse vide.");
+  const { data, error } = await createAdminClient().from("ai_display_settings")
+    .update({ syllables_per_token: taux.valeur })
+    .eq("singleton", true).select("singleton").maybeSingle();
+  if (error || !data) retour("La conversion n’a pas pu être enregistrée.");
+  await logAdminAction({
+    actorId: acces.userId,
+    action: "ai.token_display.updated",
+    resourceType: "ai_display_settings",
+    details: { syllables_per_token: taux.valeur },
+  });
+  revalidatePath("/eleve/tuteur");
+  retour(taux.valeur === null ? "Estimation des syllabes désactivée." : "Taux de conversion enregistré.", true);
 }
 
 export async function reglerPaiements(formData: FormData) {
