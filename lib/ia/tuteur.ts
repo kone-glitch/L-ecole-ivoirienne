@@ -37,7 +37,7 @@ export function creerTuteur({
   programmeDe: (utilisateurId: string) => Promise<Programme | null>;
   noterRefus: (d: { agentId: string; utilisateurId: string; motif: Motif }) => Promise<void>;
   bloquer: (usageId: string) => Promise<void>;
-  specialisteAccessible?: (utilisateurId: string, agentId: SpecialisteScolaire) => Promise<boolean>;
+  specialisteAccessible?: (utilisateurId: string, agentId: SpecialisteScolaire, chapitre?: number) => Promise<boolean>;
   decompterCourtoisie?: (utilisateurId: string, agentId: IdTuteurScolaire, tokens: number) => Promise<"ok" | "limit" | "inaccessible">;
   lireReferences?: (utilisateurId: string, perimetre: { notion: Programme["notions"][number]; niveauId?: number }, question: string) => Promise<ReferenceScolaire[]>;
 }) {
@@ -101,7 +101,7 @@ export function creerTuteur({
     // ou d'administration ne peut être choisi par ce chemin.
     if (agentId === "athena" && specialisteAccessible) {
       const cible = specialisteScolaire(decision.notion);
-      if (cible && await specialisteAccessible(utilisateurId, cible)) agentEffectif = cible;
+      if (cible && await specialisteAccessible(utilisateurId, cible, decision.notion.id)) agentEffectif = cible;
     }
     // Aucune référence ne peut élargir le périmètre ni devenir une demande de l'élève.
     const references = estTuteurScolaire(agentId) && lireReferences
@@ -118,6 +118,7 @@ export function creerTuteur({
       agentId: agentEffectif,
       utilisateurId,
       perimetre,
+      chapitreScolaireId: decision.notion.id,
       messages: [
         // L'historique ne peut pas apporter de nouvelles règles.
         ...(demande.historique ?? []).filter((m) => m.role !== "system"),
@@ -130,6 +131,7 @@ export function creerTuteur({
       agentId: agentEffectif,
       utilisateurId,
       controle: consigneVerification(perimetre),
+      chapitreScolaireId: decision.notion.id,
       messages: [{ role: "user", content: `Réponse à vérifier :\n<<<\n${reponse.texte}\n>>>` }],
     });
     if (!verification.ok || !estConforme(verification.texte)) {

@@ -196,8 +196,8 @@ export default async function Page({
                     Vérification de majorité pour les modèles IA
                   </summary>
                   <p className="mt-3 text-sm text-slate-600">
-                    La date de naissance est protégée et n’est pas affichée ici. La validation ne fonctionne que pour une
-                    date valide et un niveau Terminale ; les autres comptes restent sur les modèles vérifiés pour les mineurs.
+                    La date de naissance est protégée et n’est pas affichée ici. La majorité peut être vérifiée
+                    pour un élève de n’importe quelle classe scolaire à partir de 18 ans. L’accès adulte exige aussi un abonnement éligible.
                   </p>
                   <p className="mt-2 text-sm font-semibold">
                     {c.adult_verified_at ? "Majeur vérifié" : c.birth_date ? "Date renseignée, vérification à faire" : "Date non renseignée"}

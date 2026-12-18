@@ -25,7 +25,7 @@ export function creerRouteur({
   consigne: (agent: AgentIA, perimetre?: Perimetre, cadre?: string) => string;
 }): Executer {
   return async function executer(demande: DemandeIA): Promise<ReponseIA> {
-    const agent = await depot.agent(demande.agentId, demande.utilisateurId ?? null);
+    const agent = await depot.agent(demande.agentId, demande.utilisateurId ?? null, demande.chapitreScolaireId);
     if (!agent) return { ok: false, code: "agent_inactif" };
     // Verrou : aucun tuteur, présent ou futur, ne répond à un élève sans leçon autorisée ou cadre scolaire.
     if (agent.for_students && !demande.controle && !demande.perimetre && !demande.cadre) return { ok: false, code: "perimetre_requis" };
@@ -54,6 +54,7 @@ export function creerRouteur({
         jetonsEntree,
         jetonsSortie: maxSortie,
         objet: demande.controle || demande.nonDecompte ? "controle" : "reponse",
+        ...(demande.chapitreScolaireId != null ? { chapitreScolaireId: demande.chapitreScolaireId } : {}),
       });
       if (statut !== "ok" || !usageId) {
         code = statut === "ok" ? "erreur_budget" : statut;

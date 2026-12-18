@@ -12,17 +12,31 @@ import type { Motif, Notion, Programme } from "./perimetre";
 import { rapprocherReferences, referencesDeNotion, type ExtraitIndex } from "./references-scolaires";
 import type { DemandeIA, Depot } from "./types";
 
+const AGENTS_DU_TUTEUR = new Set(["athena","newton","sofia","hermes"]);
+type RoutageScolaire = { primary_model: string | null; fallback_model: string | null; minimum_tier: string };
+
+async function routeScolaire(id: string, chapitre?: number): Promise<RoutageScolaire | null> {
+  const { data, error } = await createAdminClient().rpc("ai_school_model_route", {
+    p_user: id, p_school_chapter: chapitre ?? null,
+  });
+  return error ? null : (data?.[0] as RoutageScolaire | undefined) ?? null;
+}
+
 function creerDepot(): Depot {
   const admin = createAdminClient();
   return {
-    async agent(id, utilisateurId) {
+    async agent(id, utilisateurId, chapitreScolaireId) {
       const { data, error } = await admin
         .from("ai_agents")
-        .select("id, name, for_students, rules, primary_model, fallback_model, max_output_tokens")
+        .select("id, name, department, for_students, rules, primary_model, fallback_model, max_output_tokens")
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("Registre des agents indisponible.");
       if (!data?.for_students || !utilisateurId) return data;
+      if (data.department === "pedagogie" && AGENTS_DU_TUTEUR.has(id)) {
+        const route = await routeScolaire(utilisateurId, chapitreScolaireId);
+        return { ...data, primary_model: route?.primary_model ?? null, fallback_model: route?.fallback_model ?? null };
+      }
 
       const offre = await admin.rpc("current_tier", { p_user: utilisateurId });
       if (offre.error || !offre.data) throw new Error("Abonnement indisponible.");
@@ -57,6 +71,7 @@ function creerDepot(): Depot {
         p_input_tokens: d.jetonsEntree,
         p_output_tokens: d.jetonsSortie,
         p_purpose: d.objet,
+        ...(d.chapitreScolaireId != null ? { p_school_chapter: d.chapitreScolaireId } : {}),
       });
       const ligne = data?.[0];
       // Sans réponse claire de la base, la requête n'est pas lancée.
@@ -132,7 +147,7 @@ async function bloquer(usageId: string) {
 
 const niveauxOffre: Record<string, number | undefined> = { gratuit: 0, standard: 1, premium: 2 };
 
-async function specialisteAccessible(utilisateurId: string, agentId: string): Promise<boolean> {
+async function specialisteAccessible(utilisateurId: string, agentId: string, chapitre?: number): Promise<boolean> {
   const admin = createAdminClient();
   const [agent, offre] = await Promise.all([
     admin.from("ai_agents").select("min_tier").eq("id", agentId)
@@ -141,7 +156,8 @@ async function specialisteAccessible(utilisateurId: string, agentId: string): Pr
   ]);
   if (agent.error || offre.error || !agent.data) return false;
   const minimum = niveauxOffre[agent.data.min_tier];
-  const niveau = niveauxOffre[offre.data];
+  const route = chapitre != null && AGENTS_DU_TUTEUR.has(agentId) ? await routeScolaire(utilisateurId, chapitre) : null;
+  const niveau = niveauxOffre[route?.minimum_tier ?? offre.data];
   return minimum !== undefined && niveau !== undefined && niveau >= minimum;
 }
 

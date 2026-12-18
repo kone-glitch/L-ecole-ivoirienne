@@ -4,7 +4,7 @@ import { requirePrincipalAdmin } from "@/lib/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { etatCle } from "@/lib/ia/openrouter";
 import BoutonConfirme from "@/app/BoutonConfirme";
-import { activerAgent, reglerAvatarAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerOffreAgent, reglerPaiements, reglerReglesAgent, reglerConversionTokens } from "./actions";
+import { activerAgent, reglerAvatarAgent, reglerEnveloppes, reglerModele, reglerModelesAgent, reglerModelesOffre, reglerModelesAdultesScolaires, reglerOffreAgent, reglerPaiements, reglerReglesAgent, reglerConversionTokens } from "./actions";
 import Embleme from "./Embleme";
 import { avatarTuteur, TUTEUR_AVATARS } from "@/lib/tuteurs";
 import "./intelligence.css";
@@ -116,7 +116,7 @@ export default async function Page({
     .select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled, avatar_key")
     .order("position");
 
-  const [controle, budgets, agentsAvecAvatar, modeles, synthese, cle, perimetre, offres, affichage] = await Promise.all([
+  const [controle, budgets, agentsAvecAvatar, modeles, synthese, cle, perimetre, offres, affichage, offresAdultes] = await Promise.all([
     admin.from("ai_budget_control").select("*").maybeSingle(),
     admin.from("ai_budgets").select("envelope, cap_usd"),
     agentsAvecAvatarPromise,
@@ -126,6 +126,7 @@ export default async function Page({
     admin.rpc("ai_scope_summary"),
     admin.from("ai_tier_models").select("tier, primary_model, fallback_model").order("tier"),
     admin.from("ai_display_settings").select("*").eq("singleton", true).maybeSingle(),
+    admin.from("ai_school_adult_models").select("scope,primary_model,fallback_model").order("scope"),
   ]);
   const agents = agentsAvecAvatar.error?.code === "42703"
     ? await admin.from("ai_agents").select("id, name, role_title, description, department, for_students, first_wave, color, min_tier, rules, primary_model, fallback_model, ready, enabled").order("position").then((fallback) => ({
@@ -417,10 +418,32 @@ export default async function Page({
         </div>
       </div>
 
-      <p className="tdb-section">Modèles des tuteurs selon l’abonnement</p>
+      <p className="tdb-section">Tuteurs scolaires : élèves majeurs vérifiés</p>
+      <p className="tdb-vide">Toute classe scolaire, dès 18 ans après vérification. Standard ou Premium actif, ou LEI Spécial actif dans la matière de la leçon vérifiée. Aucune de ces attributions n’ouvre l’accès aux comptes gratuits, aux mineurs ni aux concours.</p>
+      {offresAdultes.error ? <p className="tdb-vide">Ces réglages seront disponibles après la mise à jour de la base.</p> : null}
+      <div className="tdb-grille">
+        {(offresAdultes.data ?? []).map((o) => {
+          const label = ({standard:"Standard",premium:"Premium",special_standard:"LEI Spécial Standard",special_premium:"LEI Spécial Premium"} as Record<string,string>)[o.scope] ?? o.scope;
+          return (
+            <form key={o.scope} action={reglerModelesAdultesScolaires} className="tdb-panneau">
+              <input type="hidden" name="scope" value={o.scope} />
+              <h3>{label}</h3>
+              {([["primary_model","Modèle principal"],["fallback_model","Modèle de secours"]] as const).map(([champ,titre]) => (
+                <label key={champ} className="text-sm">{titre}
+                  <select key={o[champ] ?? ""} name={champ} defaultValue={o[champ] ?? ""} className="mt-1 w-full rounded border p-2">
+                    <option value="">Aucun</option>
+                    {(modeles.data ?? []).filter((m) => m.enabled || m.id === o[champ]).map((m) => <option key={m.id} value={m.id}>{m.name}{m.enabled ? "" : " (non autorisé)"}</option>)}
+                  </select>
+                </label>
+              ))}
+              <button className="self-start rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">Enregistrer<span className="sr-only"> {label}</span></button>
+            </form>
+          );
+        })}
+      </div>
+      <p className="tdb-section">Modèles partagés selon l’abonnement</p>
       <p className="tdb-vide">
-        Le tuteur utilise les modèles de l’offre de l’élève. Un modèle non vérifié pour les mineurs est réservé aux élèves majeurs
-        de Terminale ; le modèle de secours doit rester vérifié pour les autres élèves.
+        Les tuteurs scolaires ne reprennent de cette liste que les modèles vérifiés pour les mineurs. Les limites d’âge des autres agents restent inchangées.
       </p>
       <div className="tdb-grille">
         {(offres.data ?? []).map((o) => (
@@ -441,7 +464,7 @@ export default async function Page({
                   )}
                   {choisi?.enabled && !choisi.minors_verified && (
                     <span className="tdb-carte-aide block">
-                      Réservé aux élèves majeurs de Terminale ; les autres utilisent le secours vérifié.
+                      Non utilisé par les tuteurs scolaires depuis cette liste ; les autres agents gardent leurs conditions existantes.
                     </span>
                   )}
                 </label>
@@ -456,8 +479,7 @@ export default async function Page({
 
       <p className="tdb-section">Modèles</p>
       <p className="tdb-vide">
-        Les modèles vérifiés peuvent répondre à tous les élèves. Un modèle non vérifié pour les mineurs est réservé
-        aux élèves majeurs de Terminale dont la date de naissance a été déclarée et vérifiée.
+        Les modèles vérifiés restent soumis aux accès et budgets applicables. Pour les tuteurs scolaires, un modèle réservé aux adultes exige une majorité vérifiée et une offre payée éligible.
       </p>
       <div className="tdb-deux">
         {(modeles.data ?? []).map((m) => (

@@ -46,6 +46,8 @@ export type DemandeIA = {
   maxSortie?: number;
   // Obligatoire pour qu'un agent destiné aux élèves rédige une réponse.
   perimetre?: Perimetre;
+  // Fourni seulement après validation côté serveur de la leçon d’un élève.
+  chapitreScolaireId?: number;
   // Tuteur de classe : consignes pédagogiques écrites par le serveur, qui limitent les réponses aux cours.
   cadre?: string;
   // Petite réponse de suite (« oui », « merci ») : payée sur le budget, non décomptée à l'élève.
@@ -63,7 +65,7 @@ export type Executer = (demande: DemandeIA) => Promise<ReponseIA>;
 // Accès aux données : remplacé par une base locale dans les tests.
 export type Depot = {
   // Pour un tuteur, les modèles renvoyés sont ceux de l'abonnement de l'élève.
-  agent(id: string, utilisateurId: string | null): Promise<AgentIA | null>;
+  agent(id: string, utilisateurId: string | null, chapitreScolaireId?: number): Promise<AgentIA | null>;
   modele(id: string): Promise<ModeleIA | null>;
   reserver(d: {
     agentId: string;
@@ -72,6 +74,7 @@ export type Depot = {
     jetonsEntree: number;
     jetonsSortie: number;
     objet: "reponse" | "controle";
+    chapitreScolaireId?: number;
   }): Promise<{ statut: string; usageId: string | null }>;
   terminer(usageId: string, r: ResultatFournisseur): Promise<void>;
 };
