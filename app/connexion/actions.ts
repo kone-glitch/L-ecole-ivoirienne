@@ -1,6 +1,7 @@
 ﻿"use server";
 
 import { redirect } from "next/navigation";
+import { lienDateNaissance, naissanceManquante } from "@/lib/naissance-eleve";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
@@ -112,10 +113,11 @@ export async function seConnecter(formData: FormData) {
 
   const { data: profil } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role,birth_date")
     .eq("id", data.user.id)
     .single();
 
+  const continuer = (destination: string): never => redirect(naissanceManquante(profil) ? lienDateNaissance(destination) : destination);
   const espaceOffres = profil?.role === "student" ? "/eleve/offres" : "/parent/offres";
 
   if (planId) {
@@ -129,19 +131,19 @@ export async function seConnecter(formData: FormData) {
 
     if (forfait) {
       if (profil?.role === "parent") redirect(`/parent/offres?plan=${forfait.id}`);
-      redirect(`/paiement/choisir?plan=${forfait.id}&retour=${encodeURIComponent(espaceOffres)}`);
+      continuer(`/paiement/choisir?plan=${forfait.id}&retour=${encodeURIComponent(espaceOffres)}`);
     }
 
-    redirect(`${espaceOffres}?erreur=${encodeURIComponent("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.")}`);
+    continuer(`${espaceOffres}?erreur=${encodeURIComponent("Le forfait choisi n’est plus disponible. Consulte les forfaits actifs.")}`);
   }
 
   const retoursEleve = ["/eleve", "/eleve/bibliotheque", "/eleve/historique", "/eleve/offres", "/candidat"];
   const retoursParent = ["/parent", "/parent/offres", "/parent/historique", "/parent/parametres", "/candidat"];
   const retourRessource = retourBibliothequeEleve(retour);
   if (profil?.role === "student" && (retoursEleve.includes(retour) || retourRessource)) {
-    redirect(retourRessource ?? retour);
+    continuer(retourRessource ?? retour);
   }
   if (profil?.role === "parent" && retoursParent.includes(retour)) redirect(retour);
 
-  redirect(profil?.role === "admin" ? "/admin" : profil?.role === "student" ? "/eleve" : "/parent");
+  continuer(profil?.role === "admin" ? "/admin" : profil?.role === "student" ? "/eleve" : "/parent");
 }

@@ -2,6 +2,7 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { regleContenu } from "@/lib/csp";
 import { enregistrerVisite } from "@/lib/visites";
+import { estEspaceEleve, lienDateNaissance, naissanceManquante, PAGE_NAISSANCE } from "@/lib/naissance-eleve";
 
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   // Webhooks publics, authentifiés par leurs secrets dédiés.
@@ -60,6 +61,18 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve") || path.startsWith("/candidat") || path.startsWith("/admin");
   if (!user && zoneProtegee) {
     return NextResponse.redirect(new URL("/connexion", request.url));
+  }
+
+  // Couvre aussi la PWA lorsque la session existe déjà, sans intercepter les webhooks, les fichiers ou les parents.
+  if (user && request.method === "GET" && estEspaceEleve(path) && path !== PAGE_NAISSANCE &&
+      path !== PAGE_NAISSANCE + "/" && !/\.[a-z0-9]{1,8}$/i.test(path)) {
+    const { data: profil } = await supabase.from("profiles").select("role,birth_date").eq("id", user.id).maybeSingle();
+    if (naissanceManquante(profil)) {
+      const saisie = NextResponse.redirect(new URL(lienDateNaissance(path + request.nextUrl.search), request.url));
+      for (const cookie of response.cookies.getAll()) saisie.cookies.set(cookie);
+      saisie.headers.set("Cache-Control", "private, no-store");
+      return saisie;
+    }
   }
 
   // Lien d'invitation : le code est retenu 30 jours pour l'inscription
