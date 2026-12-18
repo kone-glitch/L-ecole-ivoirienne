@@ -90,16 +90,18 @@ export default async function Page({
     }
   }
 
+  const conversationCommencee = Boolean(messages?.length);
+
   return (
-    <main className="student-tutor-page mx-auto max-w-3xl">
+    <main className={`student-tutor-page mx-auto max-w-3xl${conversationCommencee ? " student-chat-in-progress" : ""}`}>
       <div className="student-chat-brand-heading student-tutor-brand-heading">
         <header className="student-page-header">
-          <div>
+          <div className="student-chat-intro">
             <span className="student-page-eyebrow">Besoin d’aide ?</span>
             <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
             <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
           </div>
-          <div className="student-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+          <div className="student-tutor-identity student-chat-intro" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
             <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
             <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
           </div>
@@ -135,7 +137,7 @@ export default async function Page({
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
       {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
-      <div className="mb-6 flex flex-col gap-4">
+      <div className={`mb-6 flex flex-col gap-4${conversationCommencee ? "" : " student-chat-intro"}`}>
         {messages && messages.length > 0 ? (
           messages.map((m) =>
             m.role === "user" ? (
@@ -196,6 +198,7 @@ export default async function Page({
           <textarea
             id="student-question"
             name="question"
+            data-student-chat-draft
             rows={2}
             maxLength={600}
             required
