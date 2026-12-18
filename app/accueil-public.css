@@ -25,9 +25,9 @@
   padding-inline:max(14px,env(safe-area-inset-left,0px)) max(14px,env(safe-area-inset-right,0px));
 }
 .lei-public-header { position:sticky; top:0; z-index:30; padding-top:env(safe-area-inset-top,0px);
-  background:#fff; border-bottom:2px solid var(--lei-public-or); }
+  color:#fff; background:var(--lei-public-vert); border-bottom:3px solid var(--lei-public-or); }
 .lei-public-header-inner { display:flex; align-items:center; justify-content:space-between; gap:6px; min-height:62px; }
-.lei-public-brand { display:flex; gap:6px; align-items:center; min-width:0; min-height:44px; color:var(--lei-public-vert);
+.lei-public-brand { display:flex; gap:6px; align-items:center; min-width:0; min-height:44px; color:#fff;
   font-size:clamp(.79rem,3.7vw,1.08rem); line-height:1.18; font-weight:790; letter-spacing:-.03em; }
 .lei-public-brand .site-brand-mark { border-radius:8px; }
 .lei-public-flag {
@@ -43,11 +43,20 @@
 }
 .lei-public-button svg,.lei-public-textlink svg { flex:none; }
 .lei-public-header-actions .lei-public-button { padding-inline:7px; font-size:.72rem; }
+.lei-public .lei-public-header a:focus-visible { outline-color:#fff; }
 .lei-public-button.is-primary { background:var(--lei-public-vert); color:#fff; border-color:var(--lei-public-vert); }
 .lei-public-button.is-primary:hover { background:var(--lei-public-vert-fonce); }
 .lei-public-button.is-outline { background:#fff; border-color:#cfd8d2; }
 .lei-public-button.is-outline:hover,.lei-public-textlink:hover { background:#e7f1ea; }
 .lei-public-button.is-white { color:var(--lei-public-vert); background:#fff; border-color:#fff; }
+.lei-public-header .lei-public-button.is-outline {
+  color:#fff; background:transparent; border-color:rgb(255 255 255 / 55%);
+}
+.lei-public-header .lei-public-button.is-outline:hover { background:rgb(255 255 255 / 12%); }
+.lei-public-header .lei-public-button.is-primary {
+  color:var(--lei-public-vert); background:#fff; border-color:#fff;
+}
+.lei-public-header .lei-public-button.is-primary:hover { background:#edf5ef; }
 .lei-public-textlink { padding-inline:.2rem; justify-content:flex-start; text-underline-offset:3px; text-decoration:underline; }
 .lei-public-pill { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:999px;
   background:#f6ecd1; color:#5b4415; font-size:.71rem; line-height:1.25; font-weight:740; }
@@ -151,7 +160,7 @@
   .lei-public-pricing:has(input[value="annee"]:checked) [data-public-period="annee"] { display:block; }
 }
 .lei-public-plan { display:flex; flex-direction:column; gap:10px; }
-.lei-public-plan-standard { border-color:var(--lei-public-or); }
+.lei-public-plan-standard { border-color:var(--lei-public-or); background:#fffdf7; }
 .lei-public-plan header { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .lei-public-plan h3 { font-size:1.28rem; }
 .lei-public-prices { min-height:3.1rem; }
@@ -198,7 +207,8 @@
 }
 @media (min-width:840px) {
   .lei-public-nav { display:flex; gap:12px; align-items:center; }
-  .lei-public-nav a { display:inline-flex; align-items:center; min-height:44px; color:var(--lei-public-vert); font-size:.83rem; font-weight:680; }
+  .lei-public-nav a { display:inline-flex; align-items:center; min-height:44px; color:#fff; font-size:.83rem; font-weight:680; }
+  .lei-public-nav a:hover { text-decoration:underline; text-underline-offset:3px; }
   .lei-public-hero { grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr); gap:35px; padding-block:50px 29px; }
   .lei-public-exam-grid,.lei-public-pricing-grid,.lei-public-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .lei-public-exam { display:flex; flex-direction:column; align-items:flex-start; gap:9px; }
