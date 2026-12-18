@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
-import { ArrowLeft, Download, MessageCirclePlus } from "lucide-react";
+import { ArrowLeft, BookOpen, Download, MessageCirclePlus } from "lucide-react";
 import PhotoExerciceBientot from "./PhotoExerciceBientot";
 import "./tuteur-mobile.css";
 import PortefeuilleTokens from "./PortefeuilleTokens";
@@ -15,14 +15,16 @@ import BoutonEnvoyer from "./BoutonEnvoyer";
 import AvatarTuteur from "./AvatarTuteur";
 import LogoEcoleChat from "./LogoEcoleChat";
 import { identiteTuteur } from "@/lib/identite-tuteur";
+import { lireFicheTuteur, raccourciCoursDuJour } from "./fiche-lecture";
+import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import { estReponseCourtoise } from "@/lib/ia/courtoisie";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ c?: string; erreur?: string; info?: string; quota?: string }>;
+  searchParams: Promise<{ c?: string; erreur?: string; info?: string; quota?: string; lire?: string }>;
 }) {
-  const { c, erreur, info, quota } = await searchParams;
+  const { c, erreur, info, quota, lire: fiche } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -90,10 +92,15 @@ export default async function Page({
     }
   }
 
+  const [lecture, coursDuJour] = moi.level_id ? await Promise.all([
+    fiche ? lireFicheTuteur(supabase, moi.level_id, fiche) : null,
+    !fiche && !c ? raccourciCoursDuJour(supabase, moi.level_id, user.id) : null,
+  ]) : [null, null];
   const conversationCommencee = Boolean(messages?.length);
 
+
   return (
-    <main className="lei-tutor" data-conversation={conversationCommencee}>
+    <main className="lei-tutor" data-conversation={conversationCommencee || Boolean(lecture)}>
       <header className="lei-tutor-header">
         <Link href="/eleve" className="lei-tutor-back" aria-label="Revenir à l’accueil élève">
           <ArrowLeft size={20} aria-hidden="true" />
@@ -167,6 +174,27 @@ export default async function Page({
         </div>
       ) : null}
 
+      {coursDuJour ? (
+        <section className="lei-tutor-course-invite" aria-label="Cours du jour">
+          <p><strong>Cours du jour</strong><br />{coursDuJour.titre}</p>
+          <Link href={urlFicheTuteur(coursDuJour.id)} prefetch={false} className="lei-tutor-tool">
+            <BookOpen size={17} aria-hidden="true" /> Lire le cours
+          </Link>
+        </section>
+      ) : null}
+
+      {lecture ? (
+        <article id="lecture-cours" className="lei-tutor-course" aria-labelledby="titre-lecture-cours">
+          <p className="lei-tutor-message-label">Fiche de cours · {lecture.matiere}</p>
+          <h2 id="titre-lecture-cours">{lecture.titre}</h2>
+          <Contenu texte={lecture.texte} notationScolaire={lecture.maths} />
+        </article>
+      ) : fiche ? (
+        <p id="lecture-cours" role="status" className="lei-tutor-alert">
+          Cette fiche n’est pas accessible. <Link className="underline" href="/eleve/bibliotheque">Voir mes cours</Link>
+        </p>
+      ) : null}
+
       {quotaAtteint ? (
         <section className="lei-tutor-quota" role="status">
           <div>
@@ -177,7 +205,7 @@ export default async function Page({
         </section>
       ) : (
         <form action={poserQuestion} className="lei-tutor-composer">
-          {!conversationCommencee ? (
+          {!conversationCommencee && !lecture ? (
             <div className="lei-tutor-welcome">
               {niveau?.data?.name ? <span className="lei-tutor-level">Niveau : {niveau.data.name}</span> : null}
               <h2>Je suis ton tuteur.</h2>

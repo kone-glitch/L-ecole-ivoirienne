@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { adminUserHasPermission } from "@/lib/admin-access";
@@ -94,7 +95,11 @@ export default async function Page({
       <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
 
       <div className="student-course-actions mb-6 flex flex-wrap gap-3 print:hidden">
-        {contenu.body && moi?.role === "student" ? (
+        {contenu.type === "cours" && contenu.body && moi?.role === "student" && id ? (
+          <Link href={urlFicheTuteur(id)} prefetch={false} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
+            Lire le cours dans le tuteur
+          </Link>
+        ) : contenu.body && moi?.role === "student" ? (
           <Link href={`/eleve/tuteur?fiche=${id}`} className="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white hover:bg-emerald-700">
             Me l’expliquer en détail
           </Link>
