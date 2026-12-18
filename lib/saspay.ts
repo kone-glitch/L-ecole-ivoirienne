@@ -285,7 +285,7 @@ export async function creerSessionSasPay(p: {
   amount: number;
   customerName: string;
   customerEmail: string;
-  usage?: "examen";
+  usage?: "examen" | "examen_parent";
 }): Promise<{ sessionId: string; checkoutUrl: string }> {
   if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
     throw new Error("SASPAY_PARAMETRES_INVALIDES");
@@ -294,7 +294,8 @@ export async function creerSessionSasPay(p: {
 
   const config = configuration();
   const site = origineSite();
-  const chemin = p.usage === "examen" ? "/eleve/examens/paiement-retour" : "/paiement/retour";
+  const chemin = p.usage === "examen_parent" ? "/parent/examens/paiement-retour"
+    : p.usage === "examen" ? "/eleve/examens/paiement-retour" : "/paiement/retour";
   const retour = new URL(`${chemin}?p=${encodeURIComponent(p.paymentId)}`, site).toString();
   const session = await requete(`${config.base}/api/v1/checkout-sessions/`, {
     method: "POST",
@@ -303,7 +304,7 @@ export async function creerSessionSasPay(p: {
       amount: p.amount.toFixed(2),
       currency: "XOF",
       country: "CI",
-      description: p.usage === "examen" ? "Inscription à un examen L’École Ivoirienne" : "Abonnement L’École Ivoirienne",
+      description: p.usage ? "Inscription à un examen L’École Ivoirienne" : "Abonnement L’École Ivoirienne",
       customer_email: p.customerEmail.trim().slice(0, 254),
       customer_name: p.customerName.trim().slice(0, 120),
       return_url: retour,

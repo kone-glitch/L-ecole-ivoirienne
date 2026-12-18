@@ -9,11 +9,12 @@ type Commande = {
   id: string;
   ref_checkout: string | null;
   quiz_id: string;
+  eleve_id: string | null;
   montant_xof: number;
   fournisseur: Fournisseur;
   etat: Etat;
 };
-const CHAMPS = "id, ref_checkout, quiz_id, montant_xof, fournisseur, etat";
+const CHAMPS = "id, ref_checkout, quiz_id, eleve_id, montant_xof, fournisseur, etat";
 const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function fournisseurExamen(): Fournisseur {
@@ -60,17 +61,17 @@ async function reconcilier(commande: Commande): Promise<Etat> {
   return etat;
 }
 
-export async function relireCommandeExamen(eleve: string, identifiant: string) {
+export async function relireCommandeExamen(payeur: string, identifiant: string) {
   if (!ID.test(identifiant)) return null;
   const { data, error } = await createAdminClient().from("examen_paiements").select(CHAMPS)
-    .eq("id", identifiant).eq("eleve_id", eleve).eq("fournisseur", fournisseurExamen()).maybeSingle();
+    .eq("id", identifiant).eq("payeur_id", payeur).eq("fournisseur", fournisseurExamen()).maybeSingle();
   if (error || !data) return null;
   const c = data as Commande;
   try {
-    return { examen: c.quiz_id, etat: await reconcilier(c), montant: c.montant_xof };
+    return { examen: c.quiz_id, eleve: c.eleve_id, etat: await reconcilier(c), montant: c.montant_xof };
   } catch {
     // Ne pas annoncer un échec ou un succès si le prestataire n'a pas pu être interrogé.
-    return { examen: c.quiz_id, etat: "en_cours" as const, montant: c.montant_xof };
+    return { examen: c.quiz_id, eleve: c.eleve_id, etat: "en_cours" as const, montant: c.montant_xof };
   }
 }
 
@@ -88,25 +89,32 @@ export async function reconcilierExamensRecents(montant: number | null): Promise
   return res.filter((r) => r.status === "fulfilled" && r.value === "confirme").length;
 }
 
-export async function ouvrirPaiementExamen(input: { eleve: string; examen: string; email: string; nom: string }) {
-  if (!ID.test(input.examen) || !input.email) return null;
+export async function ouvrirPaiementExamen(input: { eleve: string; parent?: string; examen: string; email: string; nom: string }) {
+  const payeur = input.parent ?? input.eleve;
+  if (!ID.test(input.examen) || !ID.test(input.eleve) || !ID.test(payeur) || !input.email) return null;
   const admin = createAdminClient();
   const { data: tarif } = await admin.from("quiz").select("prix_unitaire_xof").eq("id", input.examen).maybeSingle();
   if (!tarif || !examenCheckoutDisponible(tarif.prix_unitaire_xof)) return null;
-  const { data, error } = await admin.rpc("examen_paiement_commencer", {
-    p_eleve: input.eleve, p_examen: input.examen, p_fournisseur: fournisseurExamen(),
+  const { data, error } = await admin.rpc("examen_paiement_reserver", {
+    p_payeur: payeur, p_eleve: input.eleve, p_examen: input.examen, p_fournisseur: fournisseurExamen(),
   });
   const reservation = data?.[0];
   if (error || !reservation || !examenCheckoutDisponible(reservation.montant)) return null;
+  const retourAchat = input.parent ? "/parent/examens/paiement-retour" : "/eleve/examens/paiement-retour";
+  const retourExamen = input.parent ? `/parent/examens?enfant=${input.eleve}` : `/eleve/examens/${input.examen}`;
+  if (!reservation.commande_id) {
+    // Un achat de l’autre payeur peut ouvrir le sujet, mais son reçu n’est pas accessible.
+    return reservation.etat_reservation === "confirme" ? retourExamen : null;
+  }
   const { data: c } = await admin.from("examen_paiements").select(CHAMPS).eq("id", reservation.commande_id)
-    .eq("eleve_id", input.eleve).eq("quiz_id", input.examen).maybeSingle();
+    .eq("payeur_id", payeur).eq("eleve_id", input.eleve).eq("quiz_id", input.examen).maybeSingle();
   if (!c) return null;
   if (!reservation.nouveau) {
-    if (c.etat === "confirme") return `/eleve/examens/${input.examen}`;
+    if (c.etat === "confirme") return `${retourAchat}?p=${c.id}`;
     if (!c.ref_checkout) return null;
     try {
       const etat = await reconcilier(c as Commande);
-      if (etat !== "en_cours") return `/eleve/examens/paiement-retour?p=${c.id}`;
+      if (etat !== "en_cours") return `${retourAchat}?p=${c.id}`;
       return await lireUrlCheckoutSasPay(c.ref_checkout, c.id);
     } catch {
       return null;
@@ -114,10 +122,11 @@ export async function ouvrirPaiementExamen(input: { eleve: string; examen: strin
   }
   try {
     const session = await creerSessionSasPay({
-      paymentId: c.id, amount: c.montant_xof, customerName: input.nom || "Élève École Ivoirienne", customerEmail: input.email, usage: "examen",
+      paymentId: c.id, amount: c.montant_xof, customerName: input.nom || "Client École Ivoirienne",
+      customerEmail: input.email, usage: input.parent ? "examen_parent" : "examen",
     });
     const { data: miseAJour, error: erreur } = await admin.from("examen_paiements")
-      .update({ ref_checkout: session.sessionId }).eq("id", c.id).eq("etat", "en_cours")
+      .update({ ref_checkout: session.sessionId }).eq("id", c.id).eq("payeur_id", payeur).eq("etat", "en_cours")
       .is("ref_checkout", null).select("id").maybeSingle();
     // Sans rapprochement exact on ne présente jamais une URL à payer ; le dossier reste verrouillé pour examen manuel.
     return erreur || !miseAJour ? null : session.checkoutUrl;

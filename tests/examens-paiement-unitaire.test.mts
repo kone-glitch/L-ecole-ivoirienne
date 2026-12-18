@@ -9,7 +9,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 
 test("achat d’un examen : montant et référence exacts, classe, plage horaire, gratuit, replay et sandbox isolé", async () => {
   const db = new PGlite();
-  const [GRATUIT, PREMIUM, AUTRE, PARENT] = [1, 2, 3, 4].map(id);
+  const [GRATUIT, PREMIUM, AUTRE, PARENT, AUTRE_PARENT] = [1, 2, 3, 4, 5].map(id);
   const row = async (q: string, p: any[] = []) => (await db.query<any>(q,p)).rows[0];
   const run = async (q: string, p: any[] = []) => await db.query(q,p);
   try {
@@ -20,8 +20,8 @@ test("achat d’un examen : montant et référence exacts, classe, plage horaire
       create table subjects (id int primary key,name text); insert into subjects values (1,'Mathématiques');
       create table chapters (id int primary key);
       create table profiles (id uuid primary key, role text not null, level_id int, full_name text not null, parent_id uuid);
-      insert into profiles values ('${GRATUIT}','student',1,'Élève gratuit',null),('${PREMIUM}','student',1,'Élève premium','${PARENT}'),
-        ('${AUTRE}','student',2,'Autre classe',null),('${PARENT}','parent',1,'Parent',null);
+      insert into profiles values ('${GRATUIT}','student',1,'Élève gratuit','${PARENT}'),('${PREMIUM}','student',1,'Élève premium','${PARENT}'),
+        ('${AUTRE}','student',2,'Autre classe','${AUTRE_PARENT}'),('${PARENT}','parent',1,'Parent',null),('${AUTRE_PARENT}','parent',1,'Parent non lié',null);
       create function public.current_tier(x uuid) returns public.access_tier language sql immutable as
         $$ select (case when x = '${PREMIUM}'::uuid then 'premium' else 'gratuit' end)::public.access_tier $$;
       create table tier_limits (tier access_tier primary key, quizzes_per_day int);
@@ -105,10 +105,59 @@ test("achat d’un examen : montant et référence exacts, classe, plage horaire
     assert.equal(await confirmer(b.commande_id,id(24),200,id(34)),true);
     assert.equal(await get(GRATUIT,grandFutur),false,"rien à lire avant l'ouverture même payé");
     await assert.rejects(run("update quiz set prix_unitaire_xof=300 where id=$1",[grandFutur]), /garder/);
+    const grandParent = await creer(true);
+    const grandEchec = await creer(true);
+    await db.exec(migration("20270307_examens_payes_parents"));
+    assert.equal((await row("select payeur_id from examen_paiements where id=$1",[c.commande_id])).payeur_id,GRATUIT,
+      "les reçus élève historiques restent privés à l’élève");
+    const reserver = (payeur:string, eleve:string, examen:string) =>
+      row("select * from examen_paiement_reserver($1,$2,$3,'saspay')",[payeur,eleve,examen]);
+    const catalogue = (parent:string, eleve:string) =>
+      run("select * from examens_achetables_parent($1,$2,'saspay')",[parent,eleve]);
+    const statut = async (parent:string, eleve:string, examen:string) =>
+      (await catalogue(parent,eleve)).rows.find((r:any)=>r.examen===examen)?.etat;
+    assert.equal((await catalogue(AUTRE_PARENT,GRATUIT)).rows.length,0);
+    assert.equal((await catalogue(GRATUIT,GRATUIT)).rows.length,0);
+    assert.equal(await reserver(AUTRE_PARENT,GRATUIT,grandParent),undefined,"un parent inconnu ne peut pas payer");
+    assert.equal(await reserver(PARENT,AUTRE,grandParent),undefined,"identifiant d'enfant forgé");
+    assert.equal(await reserver(AUTRE_PARENT,AUTRE,grandParent),undefined,"enfant lié mais dans une autre classe");
+    assert.equal(await reserver(PARENT,GRATUIT,classique),undefined,"pas d'achat de blanc");
+    assert.equal(await statut(PARENT,GRATUIT,grandParent),"a_regler");
+
+    const billet = await reserver(PARENT,GRATUIT,grandParent);
+    assert.equal(billet.nouveau,true);
+    assert.equal(billet.montant,200);
+    assert.equal(await statut(PARENT,GRATUIT,grandParent),"mon_paiement");
+    assert.equal((await reserver(PARENT,GRATUIT,grandParent)).commande_id,billet.commande_id,"reprise même parent");
+    assert.equal((await reserver(GRATUIT,GRATUIT,grandParent)).commande_id,null,"pas de session partagée ni d'achat en double");
+    assert.equal(await payer(GRATUIT,grandParent),undefined,"compatibilité élève sans fuite du reçu");
+    assert.equal(await get(GRATUIT,grandParent),false);
+    await attacher(billet.commande_id,id(40));
+    assert.equal(await confirmer(billet.commande_id,id(40),200,id(41)),true);
+    assert.equal(await get(GRATUIT,grandParent),true);
+    assert.equal(await get(PREMIUM,grandParent),false);
+    assert.equal(await get(PARENT,grandParent),false,"le parent ne compose pas");
+    assert.equal(await statut(PARENT,GRATUIT,grandParent),"confirme");
+    const recu = await row("select payeur_id,eleve_id from examen_paiements where id=$1",[billet.commande_id]);
+    assert.deepEqual(recu,{payeur_id:PARENT,eleve_id:GRATUIT});
+    assert.equal((await reserver(GRATUIT,GRATUIT,grandParent)).commande_id,null);
+
+    const essai0 = await reserver(PREMIUM,PREMIUM,grandEchec);
+    assert.equal(await statut(PARENT,PREMIUM,grandEchec),"en_cours");
+    assert.equal((await reserver(PARENT,PREMIUM,grandEchec)).commande_id,null);
+    await attacher(essai0.commande_id,id(42));
+    assert.equal(await confirmer(essai0.commande_id,id(42),200,null,"echec"),true);
+    assert.equal((await reserver(PARENT,PREMIUM,grandEchec)).nouveau,true,"le parent peut retenter après échec élève");
+    await run("update profiles set parent_id=null where id=$1",[PREMIUM]);
+    assert.equal(await reserver(PARENT,PREMIUM,grandEchec),undefined,"un lien rompu est revérifié");
+    assert.equal((await catalogue(PARENT,PREMIUM)).rows.length,0);
+
     await run("update quiz set published=false where id=$1",[grand]); // verrou d’urgence, jamais une annulation de la vente
     assert.equal(await get(GRATUIT,grand),false);
     await db.exec("set role authenticated");
     await assert.rejects(payer(GRATUIT,grand),/permission denied/);
+    await assert.rejects(reserver(PARENT,GRATUIT,grandParent),/permission denied/);
+    await assert.rejects(catalogue(PARENT,GRATUIT),/permission denied/);
     await assert.rejects(run("select * from examen_paiements"),/permission denied/);
     await db.exec("reset role");
   } finally { await db.close(); }
@@ -118,7 +167,19 @@ test("le parcours exam utilise la session vérifiée et ne réutilise pas les ab
   const helper=fichier("lib/paiement-examens.ts");
   assert.match(helper,/prix === 200/);
   assert.match(helper,/confirmation.amount !== commande.montant_xof/);
-  assert.match(helper,/eq\("eleve_id", eleve\)/);
+  assert.match(helper,/eq\("payeur_id", payeur\)/);
   assert.doesNotMatch(helper,/from\("payments"\)|process_saspay_payment_webhook/);
   assert.match(fichier("app/eleve/examens/\x5bid\x5d/groupe/route.ts"),/await accesSujetExamen\(userId, id\)/);
+});
+
+test("parent : identité reçue du serveur, pas du formulaire, et retour dédié au payeur", () => {
+  const actions = fichier("app/parent/examens/actions.ts");
+  const offres = fichier("app/parent/offres/page.tsx");
+  const retour = fichier("app/parent/examens/paiement-retour/page.tsx");
+  assert.match(actions,/eq\("parent_id", user.id\)/);
+  assert.match(actions,/eleve: enfant, parent: user.id/);
+  assert.doesNotMatch(actions,/formData.get\("(parent|payeur|prix|montant)"\)/);
+  assert.match(retour,/relireCommandeExamen\(user.id, p\)/);
+  assert.match(offres,/Régler un grand examen à l’unité/);
+  assert.match(offres,/<OffresContenu userId=\{user.id\} role="parent"/);
 });
