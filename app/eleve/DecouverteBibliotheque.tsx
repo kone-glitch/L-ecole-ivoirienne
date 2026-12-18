@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 
 export type LeconDecouverte = { id: string; titre: string; matiere: string };
 
@@ -30,6 +31,9 @@ export default function DecouverteBibliotheque({ lecons, indisponible }: {
               <Link id={`ressource-${lecon.id}`} href={`/eleve/cours?id=${lecon.id}`} className="student-inline-link font-semibold">
                 {lecon.titre}
               </Link>
+              <p><Link href={urlFicheTuteur(lecon.id)} prefetch={false} className="student-inline-link">
+                Lire le cours dans le tuteur
+              </Link></p>
             </li>
           ))}
         </ul>

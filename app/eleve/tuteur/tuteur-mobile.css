@@ -174,3 +174,17 @@
   .lei-tutor-photo { font-size:.76rem; }
   .lei-tutor-header { gap:.35rem; }
 }
+
+/* Une fiche entière, intercalée dans le fil et lisible sans fenêtre séparée. */
+.lei-tutor-course-invite, .lei-tutor-course {
+  min-width:0; padding:.9rem 1rem; border:1px solid var(--lei-tutor-line);
+  border-radius:16px; background:white; overflow-wrap:anywhere;
+}
+.lei-tutor-course-invite { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.65rem; }
+.lei-tutor-course-invite p { margin:0; }
+.lei-tutor-course-invite .lei-tutor-tool { background:var(--lei-tutor-green); color:white; }
+.lei-tutor-course { border-top:3px solid var(--lei-tutor-gold); scroll-margin-block-start:5rem; }
+.lei-tutor-course h2 { color:var(--lei-tutor-green); font-size:clamp(1.2rem, 5vw, 1.6rem); font-weight:750; margin:0 0 .9rem; }
+.lei-tutor-course h3 { color:var(--lei-tutor-green); margin:.85rem 0 .25rem; }
+.lei-tutor-course .lei-math-scroll { display:inline-block; vertical-align:middle; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:.12em 0; }
+.lei-tutor-course .lei-math-scroll-block { display:block; }

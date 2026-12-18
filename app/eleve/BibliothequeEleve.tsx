@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import { ArrowRight, FileText } from "lucide-react";
 import { classerRessources, numeroLeconCanonique, parMatiere, sansNumeroLecon, type ProgrammeLecon, titreLecon } from "@/lib/lecons";
 import { numerosAffiches, type PositionsMatieres } from "@/lib/ordre-lecons";
@@ -88,7 +89,9 @@ function ListeRessources({
             <span className="student-resource-meta">
               <span>{TYPES[ressource.type] ?? ressource.type}</span>
               {ressource.exam_year ? <span>{ressource.exam_year}</span> : null}
-              {ressource.has_body ? (
+              {ressource.has_body && ressource.type === "cours" ? (
+                <Link href={urlFicheTuteur(String(ressource.id))} prefetch={false} className="student-inline-link" aria-label={`Lire le cours dans le tuteur : ${ressource.title}`}>Lire le cours dans le tuteur</Link>
+              ) : ressource.has_body ? (
                 <Link href={`/eleve/tuteur?fiche=${ressource.id}`} className="student-inline-link" aria-label={`Me l’expliquer : ${ressource.title}`}>Me l’expliquer</Link>
               ) : null}
             </span>
