@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { estReponseCourtoise, reponseCourtoise, tokensCourtoisieEstimes } from "../lib/ia/courtoisie.ts";
 
+import * as aideDecouverte from "../lib/ia/aide-decouverte.ts";
 import { demandePlanningScolaire, formulerPlanningScolaire } from "../lib/ia/planning-scolaire.ts";
 
 const id = "12345678-1234-1234-1234-123456789012";
@@ -13,11 +14,17 @@ const code = ts.transpileModule(readFileSync(new URL("../app/eleve/tuteur/action
 }).outputText;
 class Redirection extends Error {}
 
-function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = false, echecModele = false, echecReponse = false, tokens = null as number | null, statutCourtoisie = "legacy" } = {}) {
+function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = false, echecModele = false, echecReponse = false, tokens = null as number | null, statutCourtoisie = "legacy", cours = [] as { id: string; titre?: string; matiere?: string }[], niveau = 1, statutAide = "ok" } = {}) {
   const appels: string[] = [];
   const champs: Record<string, unknown>[] = [];
   const session = {
     auth: { getUser: async () => ({ data: { user: { id: "eleve-connecte" } } }) },
+    async rpc(nom: string) {
+      appels.push(nom);
+      if (nom === "current_tier") return { data: offre };
+      if (nom === "bibliotheque_decouverte") return { data: cours };
+      assert.fail(`Appel élève inattendu : ${nom}`);
+    },
     from(table: string) {
       return {
         insert() { assert.fail(`Écriture avec les droits élève : ${table}`); },
@@ -29,7 +36,7 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
         order() { return this; },
         async limit() { return { data: [] }; },
         async maybeSingle() { return { data: proprietaire ? { id } : null }; },
-        async single() { return { data: table === "profiles" ? { role: "student", level_id: 1 } : { name: "3e" } }; },
+        async single() { return { data: table === "profiles" ? { role: "student", level_id: niveau } : { name: "3e" } }; },
       };
     },
   };
@@ -46,6 +53,11 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
     },
     async rpc(nom: string, params?: Record<string, unknown>) {
       appels.push(nom);
+      if (nom === "enregistrer_planning_tuteur") {
+        assert.equal(params?.p_student, "eleve-connecte");
+        champs.push(params ?? {});
+        return { data: [{ statut: statutAide, conversation: id }] };
+      }
       if (nom === "consume_school_courtesy_tokens") {
         assert.equal(params?.p_student, "eleve-connecte");
         assert.equal(params?.p_tokens, tokensCourtoisieEstimes("Salut, comment tu vas ?", "Salut ! Ça va, merci. Et toi ?"));
@@ -61,6 +73,7 @@ function parcours({ proprietaire = true, offre = "gratuit", echecQuestion = fals
     "next/navigation": { redirect: (url: string) => { throw new Redirection(url); } },
     "@/lib/supabase/server": { createClient: async () => session },
     "@/lib/supabase/admin": { createAdminClient: () => admin },
+    "@/lib/ia/aide-decouverte": aideDecouverte,
     "@/lib/ia/courtoisie": { reponseCourtoise, tokensCourtoisieEstimes },
     "@/lib/ia/planning-scolaire": { demandePlanningScolaire, formulerPlanningScolaire },
     "@/lib/ia/planning-scolaire-serveur": { lirePlanningTuteur: async () => assert.fail("La demande de test ne porte pas sur le planning.") },
@@ -169,4 +182,31 @@ test("une salutation ne dépasse pas le solde et conserve l'ancien mode si aucun
   await assert.rejects(ancien.envoyer("", "Salut, comment tu vas ?"), /info=/);
   assert.deepEqual(ancien.appels, ["consume_school_courtesy_tokens"]);
   assert.equal(tokensCourtoisieEstimes("abcd", "abcde"), 3);
+});
+
+
+test("une aide Gratuit au niveau autorisé est écrite et décomptée une fois, sans appel au modèle", async () => {
+  const p = parcours({ niveau: 5, cours: [{ id: "id-du-cours-test", titre: "Les bases pour le BEPC · Les notions au programme", matiere: "Mathématiques" }] });
+  await assert.rejects(p.envoyer("", "C’est quoi les exposants ?"), { message: `/eleve/tuteur?c=${id}` });
+  assert.match(String(p.champs[0].p_reponse), /3³/);
+  assert.ok(Number(p.champs[0].p_tokens) > 0);
+  assert.deepEqual(p.appels, ["current_tier", "bibliotheque_decouverte", "enregistrer_planning_tuteur"]);
+});
+test("un élève d'une autre classe ou sans le cours ne reçoit pas l'aide de ce cours", async () => {
+  for (const opts of [{ niveau: 1, cours: [{ id: "autre", titre: "Les bases pour le BEPC · Les notions au programme", matiere: "Mathématiques" }] }, { niveau: 5, cours: [] }]) {
+    const p = parcours(opts);
+    await assert.rejects(p.envoyer("", "C’est quoi les exposants ?"), /tuteur\?c=/);
+    assert.ok(!p.appels.includes("enregistrer_planning_tuteur"));
+  }
+});
+test("un quota atteint ne provoque pas de bascule vers un appel payant", async () => {
+  const p = parcours({ cours: [{ id: "d18ed2b9-232f-4b99-b514-fbcfc528413f" }], statutAide: "limit" });
+  await assert.rejects(p.envoyer("", "Explique la subordination"), /quota=atteint/);
+  assert.deepEqual(p.appels, ["current_tier", "bibliotheque_decouverte", "enregistrer_planning_tuteur"]);
+});
+test("Standard conserve le chemin existant même sur une notion de découverte", async () => {
+  const p=parcours({ offre: "standard", cours: [{ id: "d18ed2b9-232f-4b99-b514-fbcfc528413f" }] });
+  await assert.rejects(p.envoyer("", "Explique la subordination"), /tuteur\?c=/);
+  assert.ok(p.appels.includes("tuteur"));
+  assert.ok(!p.appels.includes("bibliotheque_decouverte"));
 });
