@@ -8,6 +8,7 @@ import { OPERATEURS } from "@/lib/parrainage";
 import {
   annulerCommission,
   enregistrerReglagesGeneraux,
+  enregistrerMoyensRetrait,
   enregistrerTauxOffre,
   modifierParrain,
   traiterRetrait,
@@ -141,6 +142,22 @@ export default async function Parrainage({
         </section>
       )}
 
+      {Array.isArray(config?.withdrawal_operators) && (
+        <section className="tdb-panneau">
+          <h3>Moyens de retrait</h3>
+          <p className="tdb-note">Coche les opérateurs proposés pour les nouvelles demandes. Les demandes déjà envoyées et les comptes enregistrés restent inchangés.</p>
+          <form action={enregistrerMoyensRetrait} className="parr-form">
+            {Object.entries(OPERATEURS).map(([code, nom]) => (
+              <label className="couv-case" key={code}>
+                <input type="checkbox" name="withdrawal_operator" value={code} defaultChecked={config.withdrawal_operators.includes(code)} />
+                <span>{nom}</span>
+              </label>
+            ))}
+            <button className="btn btn-primaire">Enregistrer les moyens de retrait</button>
+          </form>
+        </section>
+      )}
+
       <section className="tdb-panneau">
         <h3>Commissions et réduction par offre</h3>
         <p className="tdb-note">Si une commission fixe est indiquée (plus de 0), elle remplace le pourcentage. Le taux spécial d’un parrain passe avant tout.</p>
@@ -196,7 +213,7 @@ export default async function Parrainage({
                 <form action={traiterRetrait} className="parr-decision">
                   <input type="hidden" name="id" value={r.id} />
                   <input name="note" placeholder="Référence de l’envoi ou motif" maxLength={200} />
-                  <button name="decision" value="paid" className="btn btn-primaire">Argent envoyé</button>
+                  <button name="decision" value="paid" className="btn btn-primaire">Marquer comme payé</button>
                   <button name="decision" value="rejected" className="btn btn-verre">Refuser</button>
                 </form>
               </li>

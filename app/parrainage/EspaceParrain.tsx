@@ -4,7 +4,7 @@ import { ArrowDownToLine, CreditCard, Gift, History, Share2, Wallet } from "luci
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { codeDuParrain, OPERATEURS, peutRecevoirArgent, soldeDuParrain } from "@/lib/parrainage";
-import { aliasFilleul, etatInvitation } from "@/lib/parrainage-affichage";
+import { aliasFilleul, etatInvitation, statutRetrait } from "@/lib/parrainage-affichage";
 import CopierLien from "./CopierLien";
 import { convertirEnAbonnement, demanderRetrait, enregistrerCompteRetrait, rendreSoldeReserve } from "./actions";
 import "./parrainage.css";
@@ -67,7 +67,7 @@ export default async function EspaceParrain({
   }
 
   const code = await codeDuParrain(profil.id, profil.full_name);
-  const [{ data: parrain }, { data: reglages }, solde, { count: invites, data: invitesRecents }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraitsRefuses }, { data: reserves }] =
+  const [{ data: parrain }, { data: reglages }, solde, { count: invites, data: invitesRecents }, { data: commissions }, { data: plans }, { data: enfants }, { data: retraitEnCours }, { data: versements }, { data: retraits }, { data: reserves }] =
     await Promise.all([
       admin.from("referrers").select("custom_pct, payout_operator, payout_phone, payout_name, active").eq("user_id", profil.id).single(),
       admin.from("referral_settings").select("tier, commission_pct, commission_fixed_xof, invitee_discount_pct, promo_pct, promo_debut, promo_fin").eq("eligible", true).order("tier"),
@@ -98,13 +98,17 @@ export default async function EspaceParrain({
         .limit(30),
       admin
         .from("referral_withdrawals")
-        .select("id, amount_xof, created_at, processed_at")
+        .select("id, amount_xof, operator, status, created_at")
         .eq("referrer_id", profil.id)
-        .eq("status", "rejected")
         .order("created_at", { ascending: false })
-        .limit(10),
+        .limit(30),
       admin.from("payments").select("id, credit_xof").eq("parent_id", profil.id).eq("status", "pending").gt("credit_xof", 0),
     ]);
+  const { data: moyensRetrait } = config.retraits_ouverts
+    ? await admin.from("referral_config").select("withdrawal_operators").eq("singleton", true).maybeSingle()
+    : { data: null };
+  const operateursDisponibles = Object.entries(OPERATEURS).filter(([code]) => moyensRetrait?.withdrawal_operators?.includes(code));
+  const compteDisponible = operateursDisponibles.some(([code]) => code === parrain?.payout_operator);
   const compteComplet = Boolean(parrain?.payout_operator && parrain?.payout_phone && parrain?.payout_name);
 
   const site = process.env.SITE_URL || "https://ecoleivoirienne.online";
@@ -151,17 +155,7 @@ export default async function EspaceParrain({
       neutre: Boolean(v.annule_le),
       barre: Boolean(v.annule_le),
     })),
-    ...(retraitEnCours
-      ? [{ cle: "rq", date: retraitEnCours.created_at, libelle: "Retrait demandé", detail: "En cours de traitement, montant réservé", montant: -retraitEnCours.amount_xof }]
-      : []),
-    ...(retraitsRefuses ?? []).map((w) => ({
-      cle: `w${w.id}`,
-      date: w.processed_at ?? w.created_at,
-      libelle: "Retrait refusé",
-      detail: "Le montant est revenu sur ton solde",
-      montant: w.amount_xof,
-      neutre: true,
-    })),
+
   ]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 30);
@@ -227,15 +221,17 @@ export default async function EspaceParrain({
           </p>
         ) : (
           <>
+            {!operateursDisponibles.length && <p className="parrain-note">Aucun moyen de retrait n’est disponible pour le moment.</p>}
+            {operateursDisponibles.length > 0 && (
             <form action={enregistrerCompteRetrait} className="parrain-form">
               {champEspace}
               <p className="parrain-sous-titre">Ton compte de retrait</p>
               <div className="parrain-ligne">
                 <label className="parrain-champ">
                   <span>Opérateur</span>
-                  <select name="operator" defaultValue={parrain?.payout_operator ?? ""} required>
+                  <select name="operator" defaultValue={compteDisponible ? parrain?.payout_operator ?? "" : ""} required>
                     <option value="" disabled>Choisir</option>
-                    {Object.entries(OPERATEURS).map(([v, n]) => (
+                    {operateursDisponibles.map(([v, n]) => (
                       <option key={v} value={v}>{n}</option>
                     ))}
                   </select>
@@ -251,13 +247,14 @@ export default async function EspaceParrain({
               </label>
               <button className="parrain-bouton parrain-bouton-clair">Enregistrer le compte</button>
             </form>
+            )}
 
             {retraitEnCours ? (
               <p className="parrain-ok">
                 Retrait en cours : {fcfa(retraitEnCours.amount_xof)} demandés, {fcfa(retraitEnCours.net_xof)} seront envoyés
                 sur {OPERATEURS[retraitEnCours.operator] ?? retraitEnCours.operator}.
               </p>
-            ) : compteComplet ? (
+            ) : compteComplet && compteDisponible ? (
               <form action={demanderRetrait} className="parrain-form">
                 {champEspace}
                 <p className="parrain-sous-titre">Demander un retrait</p>
@@ -281,9 +278,9 @@ export default async function EspaceParrain({
                   Demander le retrait
                 </button>
               </form>
-            ) : (
-              <p className="parrain-note">Enregistre ton compte de retrait pour pouvoir retirer.</p>
-            )}
+            ) : operateursDisponibles.length ? (
+              <p className="parrain-note">{compteComplet ? "Ton opérateur enregistré n’est plus disponible. Choisis un autre moyen de retrait." : "Enregistre ton compte de retrait pour pouvoir retirer."}</p>
+            ) : null}
           </>
         )}
       </section>
@@ -329,7 +326,7 @@ export default async function EspaceParrain({
       </section>
 
       <section id="parrain-historique" className="parrain-carte parrain-ancre" aria-labelledby="parrain-historique-titre">
-        <h2 id="parrain-historique-titre"><History size={18} aria-hidden="true" /> Historique des gains et retraits</h2>
+        <h2 id="parrain-historique-titre"><History size={18} aria-hidden="true" /> Activité du portefeuille</h2>
         {releve.length === 0 ? (
           <p className="parrain-note">Aucun mouvement pour l’instant. Partage ton lien pour gagner ta première commission.</p>
         ) : (
@@ -353,6 +350,23 @@ export default async function EspaceParrain({
           Les commissions sont calculées sur les paiements confirmés. Les inscriptions d’une même famille ne comptent pas.{" "}
           {conversionScolaire && <Link href={role === "student" ? "/eleve/offres" : "/parent/offres"}>Voir les offres</Link>}
         </p>
+      </section>
+      <section className="parrain-carte" aria-labelledby="parrain-historique-retraits-titre">
+        <h2 id="parrain-historique-retraits-titre"><ArrowDownToLine size={18} aria-hidden="true" /> Historique des retraits</h2>
+        {retraits?.length ? (
+          <ul className="parrain-liste parrain-releve">
+            {retraits.map((r) => {
+              const etat = statutRetrait(r.status);
+              return (
+                <li key={r.id}>
+                  <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleDateString("fr-FR", { timeZone: "Africa/Abidjan" })}</time>
+                  <div><b>{etat.libelle}</b><em>{OPERATEURS[r.operator] ?? "Mobile Money"} · {etat.detail}</em></div>
+                  <strong>{fcfa(r.amount_xof)}</strong>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="parrain-note">Tu n’as pas encore demandé de retrait.</p>}
       </section>
       <section className="parrain-carte" aria-labelledby="parrain-filleuls-titre">
         <h2 id="parrain-filleuls-titre"><Gift size={18} aria-hidden="true" /> Inscriptions via mon lien</h2>

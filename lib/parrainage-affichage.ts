@@ -14,3 +14,12 @@ export function etatInvitation(c?: CommissionInvite, maintenant = Date.now()) {
   if (!Number.isFinite(date) || date > maintenant) return { libelle: "Paiement confirmé", classe: "is-disponible", montant: null };
   return { libelle: "Commission disponible", classe: "is-disponible", montant: c.amount_xof };
 }
+
+export function statutRetrait(statut: string): { libelle: string; detail: string } {
+  switch (statut) {
+    case "requested": return { libelle: "En attente", detail: "Demande reçue" };
+    case "paid": return { libelle: "Payé", detail: "Argent envoyé" };
+    case "rejected": return { libelle: "Refusé", detail: "Montant rendu au solde" };
+    default: return { libelle: "Statut indisponible", detail: "Consulte ton espace plus tard" };
+  }
+}

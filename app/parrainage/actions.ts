@@ -35,7 +35,11 @@ export async function enregistrerCompteRetrait(formData: FormData) {
   const operateur = String(formData.get("operator") ?? "");
   const telephone = normaliserTelephone(String(formData.get("phone") ?? ""));
   const titulaire = String(formData.get("holder") ?? "").trim().replace(/\s+/g, " ");
-  if (!(operateur in OPERATEURS)) retour("erreur", "Choisis ton opérateur Mobile Money.");
+  if (!Object.hasOwn(OPERATEURS, operateur)) retour("erreur", "Choisis ton opérateur Mobile Money.");
+  const { data: reglages } = await createAdminClient()
+    .from("referral_config").select("withdrawal_operators").eq("singleton", true).maybeSingle();
+  if (!reglages?.withdrawal_operators?.includes(operateur))
+    retour("erreur", "Ce moyen de retrait n’est plus proposé. Choisis un opérateur disponible.");
   if (!telephone) retour("erreur", "Écris le numéro Mobile Money à 10 chiffres, par exemple 07 00 00 00 00.");
   if (titulaire.length < 2 || titulaire.length > 80) retour("erreur", "Écris le nom du titulaire du compte.");
 
@@ -64,6 +68,7 @@ export async function demanderRetrait(formData: FormData) {
     retour("erreur", "La demande n’a pas abouti. Réessaie plus tard.");
   }
   const messages: Record<string, string> = {
+    OPERATOR_DISABLED: "Ce moyen de retrait n’est plus proposé. Choisis un opérateur disponible.",
     NO_ACCOUNT: "Enregistre d’abord ton compte de retrait.",
     BELOW_MINIMUM: "Ce montant est sous le minimum de retrait.",
     ALREADY_OPEN: "Tu as déjà une demande de retrait en cours de traitement.",
