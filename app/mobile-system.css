@@ -24,6 +24,22 @@
   outline-offset: 3px;
 }
 .lei-mobile-nav { display: none; }
+/* Respecter les autres thèmes réglés dans l’administration. */
+html[data-theme="ivoire-emeraude"] .student-app.lei-app .student-sidebar {
+  background: var(--lei-forest);
+  border-color: color-mix(in srgb, var(--lei-gold) 43%, transparent);
+}
+html[data-theme="ivoire-emeraude"] .student-app.lei-app .student-brand {
+  border-bottom-color: color-mix(in srgb, var(--lei-gold) 58%, transparent);
+}
+html[data-theme="ivoire-emeraude"] .student-app.lei-app .student-new-chat:is(:hover, .is-active) {
+  border-color: var(--lei-gold);
+  background: color-mix(in srgb, var(--lei-gold) 18%, var(--lei-forest));
+}
+html[data-theme="ivoire-emeraude"] .student-app.lei-app .student-sidebar a:focus-visible {
+  outline-color: #fff;
+}
+
 
 .lei-home { width: min(100%, 72rem); margin-inline: auto; }
 .lei-home-top {
