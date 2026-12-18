@@ -8,7 +8,6 @@ import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
 import { creerTuteurClasse } from "./tuteur-classe";
 import type { Motif, Notion, Programme } from "./perimetre";
-import type { SpecialisteScolaire } from "./orientation-scolaire";
 import type { DemandeIA, Depot } from "./types";
 
 function creerDepot(): Depot {
@@ -130,7 +129,7 @@ async function bloquer(usageId: string) {
 
 const niveauxOffre: Record<string, number | undefined> = { gratuit: 0, standard: 1, premium: 2 };
 
-async function specialisteAccessible(utilisateurId: string, agentId: SpecialisteScolaire): Promise<boolean> {
+async function specialisteAccessible(utilisateurId: string, agentId: string): Promise<boolean> {
   const admin = createAdminClient();
   const [agent, offre] = await Promise.all([
     admin.from("ai_agents").select("min_tier").eq("id", agentId)
@@ -145,7 +144,18 @@ async function specialisteAccessible(utilisateurId: string, agentId: Specialiste
 
 // Réponse limitée aux leçons validées du programme, pour tous les tuteurs spécialisés.
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
-  return creerTuteur({ executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible })(demande);
+  return creerTuteur({
+    executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible,
+    decompterCourtoisie: async (utilisateurId, agentId, tokens) => {
+      if (!(await specialisteAccessible(utilisateurId, agentId))) return "inaccessible";
+      const { data, error } = await createAdminClient().rpc("consume_school_courtesy_tokens", {
+        p_student: utilisateurId, p_tokens: tokens,
+      });
+      if (error) { console.error("[courtoisie] décompte indisponible", error.code); return "inaccessible"; }
+      if (data === "ok" || data === "legacy") return "ok";
+      return data === "limit" ? "limit" : "inaccessible";
+    },
+  })(demande);
 }
 
 export type Mission = { agentId: string | null; mission: string | null };
