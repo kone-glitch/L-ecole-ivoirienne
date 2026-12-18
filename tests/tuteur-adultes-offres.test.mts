@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
 const migration = readFileSync(new URL("../supabase/migrations/20270308_tuteur_adultes_offres.sql",import.meta.url),"utf8");
+const athenaMineurs = readFileSync(new URL("../supabase/migrations/20270310_athena_mineurs.sql",import.meta.url),"utf8");
+const fondation = readFileSync(new URL("../supabase/migrations/20270101_lei_intelligence_fondation.sql",import.meta.url),"utf8");
 const U = "00000000-0000-4000-8000-000000000001";
 const fixture = `
 create role anon; create role authenticated; create role service_role;
@@ -92,4 +94,40 @@ test("LEI Spécial : uniquement matière payée et leçon validée ; expiration 
   assert.equal(await reserve(d,"athena","adulte",1),"arret");
   assert.equal((await one(d,`select has_function_privilege('authenticated','public.ai_reserve_budget(text,text,uuid,integer,integer,text,integer)','EXECUTE') as ok`)).ok,false);
  } finally { await d.close(); }
+});
+
+test("ATHENA seule : accord parent lié et actif, modèle approuvé et leçon de la classe", async () => {
+  const d=await prep();
+  const P="00000000-0000-4000-8000-000000000002";
+  const Q="00000000-0000-4000-8000-000000000003";
+  try {
+    await cmd(d,`alter table public.profiles add column parent_id uuid;
+      alter table public.ai_budget_control add column consent_version smallint default 1;
+      create table public.ai_parental_consents(student_id uuid,parent_id uuid,version smallint,revoked_at timestamptz);
+      insert into public.profiles(id,role) values ('${P}','parent'), ('${Q}','parent');
+      update public.profiles set birth_date=null, parent_id='${P}', tier='standard' where id='${U}';
+      drop function public.ai_has_parental_consent(uuid);`);
+    await cmd(d,fondation.slice(fondation.indexOf("create function public.ai_has_parental_consent("),
+      fondation.indexOf("create function public.ai_set_parental_consent(")));
+    await cmd(d,athenaMineurs);
+    // Le contrôle ne contacte jamais le fournisseur sans une réservation autorisée.
+    assert.equal((await route(d,1)).fallback_model,null);
+    assert.equal(await reserve(d,"athena","verifie",null,"controle"),"accord_parental");
+    await cmd(d,`insert into public.ai_parental_consents values ('${U}','${Q}',1,null)`);
+    assert.equal(await reserve(d,"athena","verifie",1),"accord_parental");
+    await cmd(d,`update public.ai_parental_consents set parent_id='${P}'`);
+    assert.equal((await route(d,1)).verified_adult,false);
+    assert.equal(await reserve(d,"athena","adulte",1),"modele_interdit");
+    assert.equal(await reserve(d,"newton","verifie",1),"agent_inactif");
+    assert.equal(await reserve(d,"athena","verifie",null),"perimetre_requis");
+    for (const id of [3,4,5]) assert.equal(await reserve(d,"athena","verifie",id),"modele_interdit");
+    await cmd(d,"update public.ai_models set minors_verified=false where id='verifie'");
+    assert.equal(await reserve(d,"athena","verifie",1),"modele_interdit");
+    await cmd(d,"update public.ai_models set minors_verified=true where id='verifie'");
+    assert.equal(await reserve(d,"athena","verifie",1),"ok");
+    assert.equal(await reserve(d,"victor","verifie",1),"ok"); // Le régime des concours n'est pas retouché.
+    await cmd(d,"update public.ai_parental_consents set revoked_at=now()");
+    assert.equal(await reserve(d,"athena","verifie",1),"accord_parental");
+    assert.equal(await reserve(d,"athena","verifie",null,"controle"),"accord_parental");
+  } finally { await d.close(); }
 });
