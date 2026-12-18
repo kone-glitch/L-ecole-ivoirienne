@@ -15,7 +15,7 @@ export default async function Page({
   const queryPlan = planId ? `?plan=${planId}` : "";
   return (
     <PageAuth
-      titre="Content de te revoir"
+      titre={retour === "/parent" ? "Connexion à l’espace parent" : "Content de te revoir"}
       intro="Connecte-toi pour retrouver ton tuteur, tes cours et ton suivi, avec ton numéro de téléphone, ton identifiant ou ton email."
       pied={
         <>
@@ -27,6 +27,7 @@ export default async function Page({
       }
     >
       <h2 className="font-display text-xl font-bold leading-tight">Connexion</h2>
+      {retour === "/parent" ? <p className="mt-2 text-sm text-slate-700">Utilise les identifiants de ton compte parent. L’espace élève et l’espace parent ont des comptes distincts.</p> : null}
       {erreur ? (
         <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p>
       ) : null}

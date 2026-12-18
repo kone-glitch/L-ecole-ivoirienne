@@ -1,0 +1,91 @@
+.lei-offres-page {
+  --lei-offre-vert: #0b4f3a;
+  --lei-offre-or: #c8a24a;
+  --lei-offre-fond: #f7f7f4;
+  --lei-offre-bordure: #e5e5df;
+  min-width: 0;
+  background: var(--lei-offre-fond);
+  color: #1a1d1b;
+}
+.lei-offres-conteneur { width: 100%; max-width: 68rem; padding-inline: 1rem; margin-inline: auto; }
+.lei-offres-entete {
+  padding: .45rem 0 1.35rem;
+  background: var(--lei-offre-vert);
+  color: #fff;
+  border-bottom: 2px solid var(--lei-offre-or);
+}
+.lei-offres-entete h1 { font-size: clamp(1.7rem, 5vw, 2.35rem); line-height: 1.12; font-weight: 750; margin: .5rem 0 .35rem; }
+.lei-offres-entete p { color: #e2eee8; font-size: .95rem; }
+.lei-offres-retour, .lei-offres-lien { width: fit-content; display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; font-size: .875rem; font-weight: 650; }
+.lei-offres-retour { color: inherit; }
+.lei-offres-lien { color: var(--lei-offre-vert); text-decoration: underline; text-underline-offset: .2em; }
+.lei-offres-corps { display: grid; gap: 1.1rem; padding-block: 1rem max(4.5rem, env(safe-area-inset-bottom)); }
+.lei-offres-bandeaux:empty { display: none; }
+.lei-offres-bandeaux > div { margin-bottom: .6rem; }
+.lei-offres-bandeaux > :last-child { margin-bottom: 0; }
+.lei-offres-carte {
+  min-width: 0;
+  border: 1px solid var(--lei-offre-bordure);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 2px 8px #1a1d1b08;
+  padding: 1rem;
+}
+.lei-offres-abonnement-ligne, .lei-offres-carte-entete { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.lei-offres-abonnement-ligne > span { flex: 1; font-weight: 700; }
+.lei-offres-abonnement-ligne svg, .lei-offres-confiance svg { color: var(--lei-offre-vert); flex: none; }
+.lei-offres-abonnement p { color: #5f6662; margin-top: .6rem; font-size: .875rem; }
+.lei-offres-badge { border-radius: 100px; padding: .22rem .55rem; white-space: nowrap; background: #e8f4ed; color: #0b4f3a; font-size: .75rem; font-weight: 700; }
+.lei-offres-badge-or { background: #f8eecf; color: #493606; }
+.lei-offres-comparaison { display: grid; gap: .55rem; margin-bottom: .85rem; }
+.lei-offres-comparaison h2, .lei-offres-historique h2 { font-size: 1.25rem; font-weight: 750; }
+.lei-offres-periodes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .25rem;
+  margin: 0;
+  min-width: 0;
+  padding: .2rem;
+  border: 1px solid var(--lei-offre-bordure);
+  background: #fff;
+  border-radius: 13px;
+}
+.lei-offres-periode { min-width: 0; cursor: pointer; }
+.lei-offres-periode span { display: grid; place-items: center; min-height: 44px; padding: 0 .125rem; border-radius: 9px; font-size: .86rem; font-weight: 700; }
+.lei-offres-periode input:checked + span { background: var(--lei-offre-vert); color: #fff; }
+.lei-offres-page :where(a,button):focus-visible, .lei-offres-periode input:focus-visible + span { outline: 2px solid var(--lei-offre-or); outline-offset: 3px; }
+.lei-offres-grille { display: grid; gap: .75rem; }
+.lei-offres-formule { display: flex; flex-direction: column; }
+.lei-offres-formule-standard { border-color: var(--lei-offre-or); }
+.lei-offres-carte-entete { justify-content: space-between; align-items: flex-start; }
+.lei-offres-carte-entete h3 { font-size: 1.2rem; font-weight: 750; }
+.lei-offres-carte-entete p, .lei-offres-indisponible, .lei-offres-prix span, .lei-offres-confiance p, .lei-offres-historique li p { color: #5f6662; font-size: .875rem; }
+.lei-offres-actuelle { display: flex; gap: .3rem; align-items: center; margin-top: .55rem; color: #15803d; font-size: .8rem; font-weight: 700; }
+.lei-offres-prix { margin-block: .75rem; display: grid; gap: .35rem; }
+.lei-offres-prix strong, .lei-offres-prix span { display: block; }
+.lei-offres-prix strong { font-size: 1.65rem; line-height: 1.25; font-weight: 750; font-variant-numeric: tabular-nums; }
+.lei-offres-avantages { display: grid; gap: .4rem; margin: 0; list-style: none; padding: 0; font-size: .9rem; }
+.lei-offres-avantages li { display: flex; align-items: flex-start; gap: .45rem; }
+.lei-offres-avantages svg { color: var(--lei-offre-vert); flex: none; margin-top: .15rem; }
+.lei-offres-actions { margin-top: auto; display: grid; gap: .45rem; padding-top: 1rem; }
+.lei-offres-bouton { width: 100%; min-height: 44px; padding: .5rem .75rem; border-radius: 10px; background: var(--lei-offre-vert); color: #fff; font-weight: 700; cursor: pointer; }
+.lei-offres-bouton:hover { background: #063e2c; }
+.lei-offres-confiance { display: flex; align-items: flex-start; gap: .65rem; }
+.lei-offres-confiance strong { color: #1a1d1b; }
+.lei-offres-historique ul { list-style: none; padding: 0; }
+.lei-offres-historique li { display: flex; justify-content: space-between; align-items: center; gap: .65rem; padding-block: .7rem; font-size: .875rem; border-bottom: 1px solid var(--lei-offre-bordure); }
+.lei-offres-historique li:last-child { border: 0; padding-bottom: 0; }
+.lei-offres-paiement-montant { text-align: right; flex: none; }
+.lei-offres-historique [data-statut="success"] { color: #15803d; }
+.lei-offres-historique [data-statut="pending"] { color: #c2410c; }
+.lei-offres-historique [data-statut="failed"] { color: #b91c1c; }
+.lei-offres-alerte { padding: .7rem .8rem; border-radius: 12px; margin-bottom: .55rem; background: #fff0e4; color: #9a3412; font-size: .875rem; }
+.lei-offres-erreur { background: #fef2f2; color: #b91c1c; }
+.lei-offres-info { background: #f0fdf4; color: #15803d; }
+.lei-offres-legaux { display: flex; flex-wrap: wrap; gap: 0 .85rem; color: #5f6662; font-size: .8rem; }
+.lei-offres-legaux a { display: inline-flex; min-height: 44px; align-items: center; }
+@media (min-width: 48rem) {
+  .lei-offres-conteneur { padding-inline: 1.5rem; }
+  .lei-offres-grille { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1rem; }
+  .lei-offres-comparaison { grid-template-columns: 1fr minmax(16rem, 22rem); align-items: center; }
+}

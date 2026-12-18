@@ -1,0 +1,125 @@
+.parentApp {
+  --parent-foret: #0b4f3a;
+  --parent-or: #c8a24a;
+  --parent-ivoire: #f7f7f4;
+  --parent-encre: #1a1d1b;
+  --parent-discret: #5f6662;
+  --parent-bordure: #e5e5df;
+  min-width: 0;
+  color: var(--parent-encre);
+  padding: 0 0 1rem;
+}
+.parentApp a:focus-visible, .parentApp button:focus-visible,
+.parentApp input:focus-visible, .parentApp select:focus-visible, .parentApp summary:focus-visible {
+  outline: 3px solid var(--parent-foret);
+  outline-offset: 2px;
+}
+.entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  border-bottom: 2px solid var(--parent-or);
+  border-radius: 16px 16px 0 0;
+  color: #fff;
+  background: var(--parent-foret);
+}
+.entete h1 { font-size: clamp(1.3rem, 5vw, 1.7rem); font-weight: 750; line-height: 1.2; }
+.marque { margin-bottom: .25rem; font-size: .75rem; color: #f4e7c4; }
+.accueil { display: grid; gap: .8rem; min-width: 0; padding: .8rem 0 1.1rem; }
+.intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .45rem 1rem; }
+.intro h2 { font-size: clamp(1.15rem, 4.5vw, 1.45rem); font-weight: 750; overflow-wrap: anywhere; }
+.intro p, .identite p, .carte p { color: var(--parent-discret); font-size: .875rem; }
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border-radius: 12px;
+  background: var(--parent-foret);
+  color: white;
+  font-size: .85rem;
+  font-weight: 650;
+}
+.enfants {
+  display: flex;
+  gap: .5rem;
+  margin: 0 -.125rem;
+  padding: .125rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.enfants a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  max-width: 85%;
+  padding: .5rem .8rem;
+  border-radius: 999px;
+  border: 1px solid var(--parent-bordure);
+  background: #fff;
+  color: var(--parent-foret);
+  font-size: .85rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.enfants a[aria-current] { background: var(--parent-foret); border-color: var(--parent-foret); color: #fff; }
+.identite, .carte {
+  min-width: 0;
+  padding: .9rem;
+  border-radius: 16px;
+  border: 1px solid var(--parent-bordure);
+  background: #fff;
+  box-shadow: 0 2px 5px #1a1d1b06;
+  overflow-wrap: anywhere;
+}
+.identite { display: flex; align-items: center; gap: .75rem; }
+.identite strong { display: block; }
+.icone {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #e9f2ed;
+  color: var(--parent-foret);
+}
+.indicateurs { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.carte { display: flex; flex-direction: column; align-items: flex-start; gap: .45rem; }
+.carteTitre { display: flex; gap: .5rem; align-items: center; color: var(--parent-foret); }
+.carteTitre svg { flex: none; }
+.carteTitre h3 { color: var(--parent-encre); font-size: .95rem; font-weight: 750; }
+.valeur { font-size: 1.45rem; line-height: 1.12; color: var(--parent-foret); font-variant-numeric: tabular-nums; }
+.progression { width: 100%; height: .55rem; accent-color: var(--parent-foret); -webkit-appearance: none; appearance: none; border: 0; }
+.progression::-webkit-progress-bar { border-radius: 999px; background: #e9f2ed; }
+.progression::-webkit-progress-value { border-radius: 999px; background: var(--parent-foret); }
+.progression::-moz-progress-bar { border-radius: 999px; background: var(--parent-foret); }
+.badge {
+  padding: .2rem .6rem;
+  border: 1px solid #ddc58a;
+  border-radius: 999px;
+  background: #faf1d8;
+  color: #684a0a;
+  font-size: .85rem;
+  font-weight: 750;
+}
+.carte p.expire { color: #b91c1c; }
+.carte p.rappel { color: #c2410c; }
+.parentApp :global(.parent-child-card), .parentApp :global(.parent-form-card) {
+  background: #fff;
+  border-color: var(--parent-bordure);
+  border-radius: 16px;
+  box-shadow: 0 2px 5px #1a1d1b06;
+}
+.parentApp :global(.parent-child-link), .parentApp :global(.parent-button),
+.parentApp :global(.parent-child-reset) summary, .gestion input, .gestion select { min-height: 44px; }
+.parentApp :global(.parent-button-primary) { background: var(--parent-foret); color: #fff; }
+.gestion, .parrainage { margin-top: 1rem; }
+@media (min-width: 700px) {
+  .indicateurs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .entete { padding: 1.15rem 1.4rem; border-radius: 16px; }
+}
