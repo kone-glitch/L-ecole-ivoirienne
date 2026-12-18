@@ -214,3 +214,31 @@ a.lei-path-card:hover { border-color: #97b2a5; }
 }
 
 .lei-app .font-display { font-family: var(--font-lei-inter), system-ui, sans-serif; }
+
+/* Accueil élève : la maquette reste une navigation, pas un choix de classe. */
+.lei-home-maquette .lei-home-brand-copy { display: grid; gap: 2px; line-height: 1.15; }
+.lei-home-maquette .lei-home-brand-copy small { font-size: .69rem; font-weight: 550; color: #e2efe8; }
+.lei-home-maquette .lei-flag { width: 24px; height: 17px; }
+.lei-home-maquette .lei-home-hello {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start;
+}
+.lei-home-maquette h1 { margin: 0 0 9px; font-size: clamp(1.55rem, 6.1vw, 2.2rem); }
+.lei-home-maquette .lei-home-profile {
+  display: grid; width: 49px; height: 49px; place-items: center; border-radius: 50%;
+  color: var(--lei-forest); background: #e7f1ea; border: 1px solid #d2e2d9;
+}
+.lei-home-maquette .lei-home-profile:hover { background: #dceae3; }
+.lei-home-maquette .lei-home-quick { margin-top: 14px; }
+.lei-home-maquette .lei-path-current {
+  border-color: var(--lei-forest); background: #fcfdfa;
+}
+.lei-home-maquette .lei-path-notice-label { display: flex; align-items: center; gap: 6px; }
+.lei-home-maquette .lei-path-notice-label .lei-coming-soon { min-height: 21px; font-size: .65rem; padding: 2px 6px; }
+.lei-home-maquette .lei-path-notice .lei-path-copy > .lei-path-notice-label { overflow: visible; }
+.lei-home-maquette .lei-path-copy > span { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .lei-home-maquette .lei-home-content { gap: 17px; padding-block: 17px; }
+  .lei-home-maquette .lei-home-quick { display: none; } /* Onglets dédiés toujours visibles sur mobile. */
+  .lei-home-maquette .lei-path-card { min-height: 65px; padding: 9px; }
+  .lei-home-maquette .lei-subject-rail { padding-bottom: 5px; }
+}

@@ -108,8 +108,67 @@
 .lei-tutor-quota h2 { font-weight:750; }
 .lei-tutor-quota .lei-tutor-tool { margin-top:.45rem; }
 @media (max-width:760px) {
-  .lei-tutor { min-height:calc(100dvh - var(--lei-mobile-nav-height,70px) - env(safe-area-inset-bottom) - 1.5rem); }
-  .lei-tutor-header { padding-inline-start:3.35rem; gap:.5rem; }
+  /* L’écran du tuteur a son propre retour; la navigation élève reste en bas. */
+  .student-app.lei-app:has(.lei-tutor) .student-menu-toggle { display:none; }
+  .student-app.lei-app .student-workspace:has(.lei-tutor) {
+    padding-top:env(safe-area-inset-top,0px);
+  }
+
+  .lei-tutor {
+    min-height:calc(100dvh - var(--lei-mobile-nav-height,70px) - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - 1.2rem);
+    gap:.55rem;
+  }
+  .lei-tutor-header {
+    top:env(safe-area-inset-top,0px);
+    grid-template-columns:44px minmax(0,1fr) 44px; gap:.55rem;
+    padding:.42rem 0;
+    border-color:var(--lei-tutor-line); border-radius:0;
+    background:var(--lei-tutor-paper); box-shadow:none;
+  }
+  .lei-tutor-header-copy { text-align:center; }
+  .lei-tutor-header h1 { color:var(--lei-tutor-text); font-size:1.05rem; }
+  .lei-tutor-header p { color:var(--lei-tutor-secondary); font-size:.75rem; margin-top:.1rem; }
+  .lei-tutor-header .lei-tutor-back { color:var(--lei-tutor-green); border-color:transparent; border-radius:50%; }
+  .lei-tutor-header .lei-tutor-back:focus-visible { outline-color:var(--lei-tutor-green); }
+  .lei-tutor-header .student-chat-brand-card {
+    border-color:var(--lei-tutor-line); border-radius:50%;
+  }
+
+  .lei-tutor-tools { align-items:center; flex-wrap:nowrap; gap:.5rem; margin-bottom:.2rem; }
+  .lei-tutor-tools [aria-label="Portefeuille de tokens"],
+  .lei-tutor-tools .lei-tutor-legacy { flex:0 1 auto; min-width:0; padding:.36rem .55rem; }
+  .lei-tutor-tools [aria-label="Portefeuille de tokens"] p { line-height:1.25; }
+  .lei-tutor-actions { flex:0 0 auto; flex-wrap:nowrap; margin-inline-start:auto; }
+  .lei-tutor-actions .lei-tutor-tool { width:44px; min-width:44px; padding:0; border-radius:50%; }
+  .lei-tutor-actions .lei-tutor-tool > span, .lei-tutor .lei-tutor-send-label {
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden;
+    clip-path:inset(50%); white-space:nowrap;
+  }
+  .lei-tutor-thread { gap:.65rem; }
+  .lei-tutor-question,.lei-tutor-answer { padding:.65rem .75rem; }
+  .lei-tutor-answer { max-width:calc(100% - 32px - .45rem); }
+
+  .lei-tutor-welcome { padding:.8rem .85rem; }
+  .lei-tutor-dock { padding:.52rem; }
+  .lei-tutor-input-row {
+    align-items:center; gap:.45rem; padding:.25rem .3rem .25rem 0;
+    border:1px solid var(--lei-tutor-line); border-radius:16px; background:#fff;
+  }
+  .lei-tutor-input-row:focus-within { border-color:var(--lei-tutor-green); }
+  .lei-tutor-input {
+    min-height:44px; max-height:10rem; resize:none; border:0; border-radius:14px 0 0 14px;
+    padding:.55rem .65rem;
+  }
+  .lei-tutor-input:focus-visible { outline-offset:-2px; }
+  .lei-tutor[data-conversation=false] .lei-tutor-input {
+    min-height:clamp(7rem, 23dvh, 13rem); max-height:16rem;
+  }
+  .lei-tutor[data-conversation=false] .lei-tutor-input-row { align-items:end; }
+  .lei-tutor .student-button.student-compose-submit { padding:0; border-radius:50%; }
+  .lei-tutor-photo {
+    border:0; border-radius:12px;
+    background:linear-gradient(100deg,#0B4F3A 18%,#705419 100%);
+  }
 }
 @media (max-width:365px) {
   .lei-tutor-photo { font-size:.76rem; }

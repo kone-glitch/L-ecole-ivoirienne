@@ -18,10 +18,10 @@ export default function BoutonEnvoyer({ nom, avatar, desactive = false }: { nom:
         type="submit"
         disabled={pending || desactive}
         aria-busy={pending}
-        className="student-button student-button-primary student-compose-submit shrink-0 disabled:cursor-not-allowed aria-busy:cursor-wait disabled:opacity-70"
+        className="student-button student-compose-submit shrink-0 disabled:cursor-not-allowed aria-busy:cursor-wait disabled:opacity-70"
       >
         {pending ? <LoaderCircle size={17} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Send size={17} aria-hidden="true" />}
-        <span aria-live="polite">{pending ? "Préparation…" : "Envoyer"}</span>
+        <span className="lei-tutor-send-label" aria-live="polite">{pending ? "Préparation…" : "Envoyer"}</span>
       </button>
     </div>
   );
