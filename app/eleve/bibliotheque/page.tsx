@@ -29,6 +29,7 @@ export default async function Page({
   searchParams: Promise<{ ressource?: string; matiere?: string; type?: string; q?: string; vue?: string }>;
 }) {
   const { ressource, matiere: matiereParam, type: typeParam, q: qParam, vue } = await searchParams;
+  const annales = typeParam === "annale";
   const ressourceSelectionnee = ressource && /^[0-9a-f-]{36}$/i.test(ressource) ? ressource : undefined;
   const cheminBibliotheque = ressourceSelectionnee
     ? `/eleve/bibliotheque?ressource=${ressourceSelectionnee}#ressource-${ressourceSelectionnee}`
@@ -78,11 +79,13 @@ export default async function Page({
           </Link>
           <h1>Bibliothèque</h1>
         </header>
-        <OngletsBibliotheque actif="cours" />
+        <OngletsBibliotheque actif={annales ? "annales" : "cours"} />
         {ressourceSelectionnee && !indisponible && !leconsDecouverte.some((l: { id: string }) => l.id === ressourceSelectionnee) && (
           <p className="student-library-empty" role="status">Ce document n'est pas disponible dans ta classe ou ton offre.</p>
         )}
-        <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />
+        {annales ? (
+          <p className="student-empty-state">Les annales sont disponibles dans les offres donnant accès à la bibliothèque. <Link href="/eleve/offres" className="student-inline-link">Voir les offres</Link></p>
+        ) : <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />}
       </main>
     );
   }
@@ -106,6 +109,7 @@ export default async function Page({
     .limit(300);
   if (matiereFiltre) requete = requete.eq("subject_id", matiereFiltre);
   if (typeFiltre) requete = requete.eq("type", typeFiltre);
+  else if (!ressourceSelectionnee) requete = requete.neq("type", "annale");
   if (recherche) {
     // Les caractères spéciaux de motif sont neutralisés avant la recherche
     requete = requete.ilike("title", `%${recherche.replace(/[\\%_]/g, (c) => "\\" + c)}%`);
@@ -176,7 +180,7 @@ export default async function Page({
         <p>Cours, fiches, annales et corrigés de ta classe{niveaux?.[0] ? ` : ${niveaux[0].name}` : ""}.</p>
         {!general && matieres.length ? <p>LEI Spécial : {matieres.map((m) => m.name).join(", ")}.</p> : null}
       </header>
-      <OngletsBibliotheque actif="cours" />
+      <OngletsBibliotheque actif={annales ? "annales" : "cours"} />
       <form className="student-library-filters" role="search" action="/eleve/bibliotheque">
         <label className="student-library-search">
           <Search size={17} aria-hidden="true" />
@@ -206,7 +210,7 @@ export default async function Page({
           <Link href="/eleve/bibliotheque" className="student-inline-link">Tout afficher</Link>
         )}
       </form>
-      {decouverte && <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />}
+      {decouverte && !annales && <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />}
       {ressourceSelectionnee && contenus && !contenus.some((c) => c.id === ressourceSelectionnee) && !leconsDecouverte.some((l: { id: string }) => l.id === ressourceSelectionnee) ? (
         <p className="student-library-empty" role="status">Ce document n’est pas disponible dans ta classe.</p>
       ) : null}

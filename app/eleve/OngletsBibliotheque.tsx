@@ -1,7 +1,8 @@
 import Link from "next/link";
 
 const ONGLETS = [
-  { id: "cours", nom: "Cours et fiches", href: "/eleve/bibliotheque" },
+  { id: "cours", nom: "Cours", href: "/eleve/bibliotheque" },
+  { id: "annales", nom: "Annales", href: "/eleve/bibliotheque?type=annale" },
   { id: "quiz", nom: "Quiz et sujets", href: "/eleve/bibliotheque?vue=quiz" },
   { id: "telechargements", nom: "Mes téléchargements", href: "/eleve/telechargements" },
 ] as const;
