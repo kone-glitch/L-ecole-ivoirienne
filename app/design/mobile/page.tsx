@@ -40,7 +40,7 @@ export default async function ApercuMobile({ searchParams }: { searchParams: Pro
           {vues.map(([id, nom]) => <Link key={id} href={"/design/mobile?vue="+id} aria-current={onglet === id ? "page" : undefined}>{nom}</Link>)}
         </nav>
       </header>
-      {onglet === "accueil" ? <AccueilEleve niveau="3e" prenom="Kouassi" revision={{id:"exemple",title:"Théorème de Thalès"}}
+      {onglet === "accueil" ? <AccueilEleve niveau="3e" parcours="bepc" prenom="Kouassi" revision={{id:"exemple",title:"Théorème de Thalès"}}
         matieres={["Maths","Physique-Chimie","SVT","Français","Histoire-Géo","Anglais"].map((nom,i)=>({id:i+1,name:nom,court:nom}))} /> : null}
       {onglet === "tuteur" ? (
         <section className="lei-tutor" data-conversation="true">
