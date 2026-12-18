@@ -169,6 +169,30 @@ export async function reglerAvatarAgent(formData: FormData) {
   retour(`${data.name} : avatar enregistré.`, true);
 }
 
+export async function reglerModelesAdultesScolaires(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const scope = String(formData.get("scope") ?? "");
+  const principal = String(formData.get("primary_model") ?? "") || null;
+  const secours = String(formData.get("fallback_model") ?? "") || null;
+  if (!["standard","premium","special_standard","special_premium"].includes(scope))
+    retour("Offre scolaire inconnue.");
+  if (principal && secours === principal) retour("Le modèle de secours doit être différent du modèle principal.");
+  const admin = createAdminClient();
+  const ids = [principal,secours].filter((id): id is string => id !== null);
+  if (ids.length) {
+    const {data, error} = await admin.from("ai_models").select("id").in("id",ids).eq("enabled",true);
+    if (error || data?.length !== ids.length) retour("Choisis seulement des modèles autorisés.");
+  }
+  const {data,error} = await admin.from("ai_school_adult_models")
+    .update({primary_model:principal,fallback_model:secours}).eq("scope",scope).select("scope").maybeSingle();
+  if (error || !data) retour("Le réglage scolaire pour les adultes n’a pas pu être enregistré.");
+  await logAdminAction({
+    actorId:acces.userId, action:"ai.school_adult.models.updated", resourceType:"ai_school_adult_models",
+    resourceId:scope, details:{primary_model:principal,fallback_model:secours},
+  });
+  retour("Modèles des adultes vérifiés enregistrés pour cette offre scolaire.",true);
+}
+
 export async function reglerModelesOffre(formData: FormData) {
   const acces = await requirePrincipalAdmin();
   const offre = String(formData.get("tier") ?? "");
@@ -272,7 +296,7 @@ export async function reglerModele(formData: FormData) {
   const mineurs = formData.get("minors_verified") === "on";
   const note = String(formData.get("terms_note") ?? "").trim().slice(0, 500);
   if (mineurs && note.length < 10)
-    retour("Indique où tu as vérifié que les conditions acceptent un public mineur (lien et date).");
+    retour("Indique le justificatif et la date confirmant que les conditions acceptent les mineurs. Le lien est facultatif.");
 
   const { data, error } = await createAdminClient()
     .from("ai_models")

@@ -34,14 +34,12 @@ export async function verifierMajeur(formData: FormData) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId))
     retour("Compte introuvable.");
 
-  const { data, error } = await createAdminClient()
-    .from("profiles")
-    .update({ adult_verified_at: verifier ? new Date().toISOString() : null })
-    .eq("id", userId)
-    .eq("role", "student")
-    .select("id")
-    .maybeSingle();
-  if (error || !data) retour("La vérification d’âge n’a pas pu être enregistrée.");
+  const { data, error } = await createAdminClient().rpc("ai_admin_set_student_adult", {
+    p_user: userId, p_verified: verifier,
+  });
+  if (error || data !== true) retour(verifier
+    ? "Impossible de confirmer la majorité. Le compte doit être scolaire et avoir une date de naissance valide correspondant à 18 ans ou plus."
+    : "La vérification d’âge n’a pas pu être retirée.");
 
   await logAdminAction({
     actorId: acces.userId,
