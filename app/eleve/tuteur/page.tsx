@@ -5,6 +5,7 @@ import { totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
 import PortefeuilleTokens from "./PortefeuilleTokens";
+import SignalerReponse from "./SignalerReponse";
 import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import QuotaUtilise from "../QuotaUtilise";
 import { poserQuestion } from "./actions";
@@ -151,6 +152,7 @@ export default async function Page({
                     ) : (
                       <span className="text-slate-600">Téléchargement : offre Standard ou Premium</span>
                     )}
+                    {c && m.role === "assistant" ? <SignalerReponse conversation={c} reponse={String(m.id)} /> : null}
                   </div>
                 </div>
               </div>
@@ -221,4 +223,3 @@ export default async function Page({
     </main>
   );
 }
-
