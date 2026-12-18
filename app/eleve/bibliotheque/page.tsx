@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import BibliothequeEleve from "../BibliothequeEleve";
 import OngletsBibliotheque from "../OngletsBibliotheque";
 import QuizEtSujets from "./QuizEtSujets";
-import { matieresSpeciales, offresAvec } from "@/lib/classe-examens";
+import { matieresSpeciales } from "@/lib/classe-examens";
+import DecouverteBibliotheque from "../DecouverteBibliotheque";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ProgrammeLecon } from "@/lib/lecons";
@@ -59,11 +60,15 @@ export default async function Page({
       </main>
     );
 
-  // L'offre Gratuit n'ouvre pas la bibliothèque. La base applique la même règle.
+  // La lecture gratuite passe uniquement par la sélection Découverte.
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
   const general = offre === "standard" || offre === "premium";
   // LEI Spécial : les documents des matières payées, au niveau payé, et seulement elles. La base applique la même règle.
   const speciales = offre === "premium" ? [] : (await matieresSpeciales(user.id, "bibliotheque")).toutes;
+  const decouverte = offre === "gratuit" ? await supabase.rpc("bibliotheque_decouverte") : null;
+  const leconsDecouverte = decouverte?.data ?? [];
+  const indisponible = Boolean(decouverte?.error);
+  if (decouverte?.error) console.error("[bibliotheque-decouverte]", decouverte.error.code);
   if (!general && !speciales.length) {
     return (
       <main className="student-library-page">
@@ -74,15 +79,10 @@ export default async function Page({
           <h1>Bibliothèque</h1>
         </header>
         <OngletsBibliotheque actif="cours" />
-        <div className="student-empty-state" role="status">
-          <p>
-            <strong>Réservé aux offres {await offresAvec("bibliotheque")}.</strong>
-          </p>
-          <p>La bibliothèque n’est pas comprise dans ton abonnement. Ton tuteur reste disponible.</p>
-          <p>
-            <Link href="/eleve/offres" className="student-button student-button-primary">Voir les abonnements</Link>
-          </p>
-        </div>
+        {ressourceSelectionnee && !indisponible && !leconsDecouverte.some((l: { id: string }) => l.id === ressourceSelectionnee) && (
+          <p className="student-library-empty" role="status">Ce document n'est pas disponible dans ta classe ou ton offre.</p>
+        )}
+        <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />
       </main>
     );
   }
@@ -206,7 +206,8 @@ export default async function Page({
           <Link href="/eleve/bibliotheque" className="student-inline-link">Tout afficher</Link>
         )}
       </form>
-      {ressourceSelectionnee && contenus && !contenus.some((c) => c.id === ressourceSelectionnee) ? (
+      {decouverte && <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />}
+      {ressourceSelectionnee && contenus && !contenus.some((c) => c.id === ressourceSelectionnee) && !leconsDecouverte.some((l: { id: string }) => l.id === ressourceSelectionnee) ? (
         <p className="student-library-empty" role="status">Ce document n’est pas disponible dans ta classe.</p>
       ) : null}
       {erreurContenus || erreurNiveaux ? (

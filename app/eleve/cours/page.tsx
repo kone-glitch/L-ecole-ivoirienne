@@ -8,6 +8,7 @@ import BoutonCopie from "../telechargements/BoutonCopie";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { nomLeconClassee } from "@/lib/lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
+import { InvitationBibliotheque } from "../DecouverteBibliotheque";
 
 export default async function Page({
   searchParams,
@@ -38,6 +39,28 @@ export default async function Page({
   // Un élève ouvre seulement les documents de sa classe. La base applique la même règle.
   const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, level_id, subject_id, subjects(name)").eq("id", id ?? "");
   const { data: contenu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
+
+  if (!contenu && moi?.role === "student" && moi.level_id && id
+    && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    const { data: lecon } = await supabase.rpc("bibliotheque_decouverte", { p_ressource: id }).maybeSingle<{
+      titre: string; matiere: string; body: string | null;
+    }>();
+    if (lecon?.body) {
+      return (
+        <main className="student-course-page mx-auto max-w-2xl px-6 py-10">
+          <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline print:hidden">← Bibliothèque</Link>
+          <header className="my-4">
+            <p>Découverte gratuite · {lecon.matiere}</p>
+            <h1 className="text-2xl font-bold">{lecon.titre}</h1>
+          </header>
+          <article className="student-document-card mb-6 whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:hidden">
+            {lecon.body}
+          </article>
+          <InvitationBibliotheque />
+        </main>
+      );
+    }
+  }
 
   if (!contenu) {
     return (

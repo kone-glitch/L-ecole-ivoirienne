@@ -1,0 +1,39 @@
+import Link from "next/link";
+
+export type LeconDecouverte = { id: string; titre: string; matiere: string };
+
+export function InvitationBibliotheque() {
+  return (
+    <aside className="student-empty-state print:hidden" aria-label="Abonnements">
+      <p><strong>Envie de continuer à réviser ?</strong></p>
+      <p>Découvre les offres Standard et Premium pour accéder à plus de cours, à des fiches détaillées et à des séries d’exercices.</p>
+      <p><Link href="/eleve/offres" className="student-button student-button-primary">Voir les abonnements</Link></p>
+    </aside>
+  );
+}
+
+export default function DecouverteBibliotheque({ lecons, indisponible }: {
+  lecons: LeconDecouverte[];
+  indisponible: boolean;
+}) {
+  return (
+    <section aria-labelledby="bibliotheque-decouverte">
+      <h2 id="bibliotheque-decouverte">Découverte gratuite</h2>
+      {indisponible ? (
+        <p role="alert">Les leçons de découverte n’ont pas pu être chargées. Recharge la page pour réessayer.</p>
+      ) : lecons.length ? (
+        <ul className="grid gap-3 py-4 sm:grid-cols-2 lg:grid-cols-3">
+          {lecons.map((lecon) => (
+            <li key={lecon.id} className="student-document-card rounded-lg border p-4">
+              <p>{lecon.matiere}</p>
+              <Link id={`ressource-${lecon.id}`} href={`/eleve/cours?id=${lecon.id}`} className="student-inline-link font-semibold">
+                {lecon.titre}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p>Aucune leçon de découverte n’est encore disponible pour ta classe.</p>}
+      <InvitationBibliotheque />
+    </section>
+  );
+}
