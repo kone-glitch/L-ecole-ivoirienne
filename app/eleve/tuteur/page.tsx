@@ -95,16 +95,7 @@ export default async function Page({
   return (
     <main className={`student-tutor-page mx-auto max-w-3xl${conversationCommencee ? " student-chat-in-progress" : ""}`}>
       <div className="student-chat-brand-heading student-tutor-brand-heading">
-        <header className="student-page-header">
-          <div className="student-chat-intro">
-            <span className="student-page-eyebrow">Besoin d’aide ?</span>
-            <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
-            <p className="text-sm text-slate-700">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
-          </div>
-          <div className="student-tutor-identity student-chat-intro" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
-            <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
-            <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
-          </div>
+        <div>
           {portefeuille.statut !== "ancien" ? (
             <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null}
               detail={portefeuille.statut === "actif" ? `Renouvelé à minuit, heure d’Abidjan${equivalentsPortefeuille === null ? "" : ` · Consommés : ${equivalentsPortefeuille}`}` : undefined} />
@@ -115,31 +106,33 @@ export default async function Page({
             {equivalents !== null ? <span>{equivalents}</span> : null}
             <span className="text-xs text-slate-600">Sans effet sur ton quota de questions</span>
           </p>}
-          <div className="flex flex-wrap gap-2">
-            {c && messages && messages.length > 0 ? (
-              <a
-                href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
-                download
-                className="student-button student-button-secondary"
-                title="Enregistrer cette conversation sur ton appareil"
-              >
-                <Download size={17} aria-hidden="true" /> Télécharger
-              </a>
-            ) : null}
-            <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
-              <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
-            </Link>
-          </div>
-        </header>
+        </div>
         <LogoEcoleChat />
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {c && messages && messages.length > 0 ? (
+          <a
+            href={`/eleve/tuteur/telecharger?c=${encodeURIComponent(c)}`}
+            download
+            className="student-button student-button-secondary"
+            title="Enregistrer cette conversation sur ton appareil"
+          >
+            <Download size={17} aria-hidden="true" /> Télécharger
+          </a>
+        ) : null}
+        <Link href="/eleve/tuteur" className="student-button student-button-secondary student-start-over">
+          <MessageCirclePlus size={17} aria-hidden="true" /> Nouvelle conversation
+        </Link>
       </div>
 
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
       {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
-      <div className={`mb-6 flex flex-col gap-4${conversationCommencee ? "" : " student-chat-intro"}`}>
-        {messages && messages.length > 0 ? (
-          messages.map((m) =>
+      {conversationCommencee || quotaAtteint ? <h1 className="sr-only">Ton tuteur</h1> : null}
+
+      {conversationCommencee && messages ? (
+        <div className="mb-6 flex flex-col gap-4" aria-label="Conversation avec le tuteur">
+          {messages.map((m) =>
             m.role === "user" ? (
               <div
                 key={m.id}
@@ -166,18 +159,9 @@ export default async function Page({
                 </div>
               </div>
             )
-          )
-        ) : (
-          <div className="verre p-6">
-            <p className="font-bold">Par quoi veux-tu commencer ?</p>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
-              <li>Demande une explication : « Explique-moi le théorème de Thalès ».</li>
-              <li>Recopie un exercice que tu n'arrives pas à faire.</li>
-              <li>Réponds à l'exercice proposé : le tuteur le corrige.</li>
-            </ul>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      ) : null}
 
       {quotaAtteint ? (
         <section className="verre-fort flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" role="status">
@@ -191,6 +175,27 @@ export default async function Page({
         </section>
       ) : (
         <form action={poserQuestion} className="student-composer verre-fort sticky bottom-3 flex flex-col gap-3 p-3">
+          {!conversationCommencee ? (
+            <div className="student-chat-intro student-composer-welcome">
+              <div className="student-chat-welcome">
+                <span className="student-page-eyebrow">Besoin d’aide ?</span>
+                <h1 className="font-display text-3xl font-extrabold leading-tight">Ton tuteur</h1>
+                <p className="student-tutor-welcome-copy">Explications, exemples et exercices corrigés, au niveau de ta classe.</p>
+              </div>
+              <div className="student-tutor-identity student-home-tutor-identity" aria-label={`Tuteur attribué : ${tuteur.nom}`}>
+                <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
+                <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
+              </div>
+              <div className="student-chat-suggestions">
+                <p className="font-bold">Par quoi veux-tu commencer ?</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-700">
+                  <li>Demande une explication : « Explique-moi le théorème de Thalès ».</li>
+                  <li>Recopie un exercice que tu n'arrives pas à faire.</li>
+                  <li>Réponds à l'exercice proposé : le tuteur le corrige.</li>
+                </ul>
+              </div>
+            </div>
+          ) : null}
           <input type="hidden" name="c" value={c ?? ""} />
           <label htmlFor="student-question" className="sr-only">
             Ta question ou ta réponse à l’exercice
@@ -198,7 +203,6 @@ export default async function Page({
           <textarea
             id="student-question"
             name="question"
-            data-student-chat-draft
             rows={2}
             maxLength={600}
             required
