@@ -4,6 +4,7 @@ import { matieresSpeciales } from "@/lib/classe-examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { creerOpenRouter } from "./openrouter";
+import { creerExecuteurPilote, echecModeleLocal, estElevePilote, MODELE_PILOTE, programmePilote } from "./pilote-local";
 import { consigneAgent } from "./regles";
 import { creerRouteur } from "./routeur";
 import { creerTuteur } from "./tuteur";
@@ -147,8 +148,21 @@ async function specialisteAccessible(utilisateurId: string, agentId: string): Pr
 
 // Réponse limitée aux leçons validées du programme, pour tous les tuteurs spécialisés.
 export function repondreEleve(demande: Parameters<ReturnType<typeof creerTuteur>>[0]) {
+  const pilote = estElevePilote(process.env, demande.utilisateurId);
+  if (pilote && (demande.agentId !== "athena" || demande.texteJoint?.trim()))
+    return Promise.resolve({ statut: "erreur" as const, code: "pilote_indisponible" });
   return creerTuteur({
-    executer: executerAgent, programmeDe, noterRefus, bloquer, specialisteAccessible,
+    executer: pilote ? creerExecuteurPilote({
+      env: process.env,
+      depot: creerDepot(),
+      accordRequis: async () => {
+        const { data, error } = await createAdminClient().from("ai_budget_control")
+          .select("parental_consent_required").eq("singleton", true).maybeSingle();
+        return !error && data?.parental_consent_required === true;
+      },
+    }) : executerAgent,
+    programmeDe: pilote ? async (id) => programmePilote(await programmeDe(id)) : programmeDe,
+    noterRefus, bloquer, specialisteAccessible: pilote ? undefined : specialisteAccessible,
     lireReferences: async (utilisateurId, { notion, niveauId }, question) => {
       const db = createAdminClient();
       const requete = notion.titre + " " + question.slice(0, 350);
@@ -236,7 +250,9 @@ export function repondreClasse(demande: Parameters<ReturnType<typeof creerTuteur
 export function executerAgent(demande: DemandeIA) {
   return creerRouteur({
     depot: creerDepot(),
-    fournisseur: creerOpenRouter(process.env.OPENROUTER_API_KEY),
+    fournisseur: (d) => d.modele.id === MODELE_PILOTE
+      ? Promise.resolve(echecModeleLocal("modele_interdit"))
+      : creerOpenRouter(process.env.OPENROUTER_API_KEY)(d),
     consigne: consigneAgent,
   })(demande);
 }

@@ -722,3 +722,103 @@ test("LEI Spécial : 10 questions en Standard, 20 en Premium, sans toucher à l'
   for (const role of ["anon", "authenticated"])
     assert.equal((await lire(`select has_function_privilege('${role}', 'questions_par_jour(uuid)', 'execute') p`))[0].p, false);
 });
+
+const { creerExecuteurPilote, estElevePilote, MODELE_PILOTE, programmePilote } = await import("../lib/ia/pilote-local.ts");
+
+const ENV_PILOTE = {
+  NODE_ENV: "development",
+  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+  LEI_PILOTE_ELEVE: ELEVE,
+};
+
+async function activerPiloteFictif() {
+  await activer();
+  await db.exec(`
+    insert into ai_models(id, name, provider, input_usd_per_m, output_usd_per_m,
+      context_length, max_input_tokens, enabled, minors_verified, terms_note, prices_checked_at)
+    values ('${MODELE_PILOTE}', 'Pilote local fictif', 'local', 0, 0, 4096, 3500, true, true,
+      'Fixture de test isolée : aucune attestation pour la production', current_date);
+    update ai_tier_models set primary_model = '${MODELE_PILOTE}' where tier = 'gratuit';
+    update ai_budget_control set parental_consent_required = true;
+  `);
+}
+
+function tuteurPilote(appel?: typeof fetch) {
+  return creerTuteur({
+    executer: creerExecuteurPilote({
+      env: ENV_PILOTE, depot: depot(), appel,
+      accordRequis: async () => (await lire("select parental_consent_required ok from ai_budget_control"))[0].ok,
+    }),
+    programmeDe: async () => programmePilote({
+      niveau: "Troisième", niveauId: 5, matieres: [1, 2], notions: [
+        THALES, { id: 3, matiereId: 2, matiere: "Physique-Chimie", titre: "Lentilles", mots: ["lentilles"] },
+      ],
+      autres: [{ id: 4, matiereId: 1, matiere: "Mathématiques", titre: "Intégrales", mots: ["intégrale"] }],
+    }),
+    noterRefus: async () => {},
+    bloquer: async (id) => { await lire("select ai_block_answer($1)", [id]); },
+  });
+}
+
+const QUESTION_PILOTE = {
+  utilisateurId: ELEVE, agentId: "athena",
+  question: "Dans le triangle ABC, D est sur AB, E sur AC et DE est parallèle à BC. AD=3 cm, AB=5 cm, AC=10 cm. Calcule AE avec le théorème de Thalès.",
+};
+
+test("Qwen pilote : aucun réseau hors compte, serveur local et matières prévus", async () => {
+  assert.ok(estElevePilote(ENV_PILOTE, ELEVE));
+  for (const env of [
+    { ...ENV_PILOTE, NODE_ENV: "production" }, { ...ENV_PILOTE, VERCEL: "1" },
+    { ...ENV_PILOTE, NEXT_PUBLIC_SUPABASE_URL: "https://exemple.supabase.co" },
+    { ...ENV_PILOTE, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321@example.com" },
+  ]) assert.equal(estElevePilote(env, ELEVE), false);
+  assert.equal(estElevePilote(ENV_PILOTE, AUTRE), false);
+  assert.equal(programmePilote({ niveau: "Terminale", niveauId: 11, matieres: [1], notions: [THALES], autres: [] }), null);
+  await activerPiloteFictif();
+  let appels = 0;
+  const pilote = tuteurPilote(async () => { appels++; throw new Error("Appel interdit"); });
+  assert.equal((await pilote({ ...QUESTION_PILOTE, question: "Explique les lentilles." })).statut, "refus");
+  assert.equal((await pilote({ ...QUESTION_PILOTE, question: "Calcule une intégrale." })).statut, "refus");
+  assert.deepEqual(await pilote({ ...QUESTION_PILOTE, agentId: "victor" }), { statut: "erreur", code: "pilote_indisponible" });
+  assert.deepEqual(await pilote(QUESTION_PILOTE), { statut: "erreur", code: "accord_parental" });
+  assert.equal(await accord(PARENT, true), "ok");
+  await db.exec("update ai_budget_control set parental_consent_required = false");
+  assert.deepEqual(await pilote(QUESTION_PILOTE), { statut: "erreur", code: "pilote_indisponible" });
+  assert.equal(appels, 0);
+});
+
+test("Qwen pilote : réponse contrôlée à coût nul et aucun secours cloud", async () => {
+  await activerPiloteFictif();
+  assert.equal(await accord(PARENT, true), "ok");
+  const envois: any[] = [];
+  const pilote = tuteurPilote(async (url, init) => {
+    assert.equal(url, "http://127.0.0.1:11434/v1/chat/completions");
+    assert.equal(init?.redirect, "error");
+    envois.push(JSON.parse(String(init?.body)));
+    return envois.length === 1 ? succes(0, "Par Thalès : AE = 6 cm.") : succes(0, "CONFORME");
+  });
+  const reponse = await pilote(QUESTION_PILOTE);
+  assert.equal(reponse.statut, "reponse");
+  assert.equal(envois.length, 2);
+  assert.ok(envois.every(a => a.model === "qwen3:4b-instruct-2507-q4_K_M"));
+  assert.equal(Number((await lire("select sum(cost_usd) cout from ai_usage"))[0].cout), 0);
+  let echec = 0;
+  const indisponible = tuteurPilote(async () => { echec++; return new Response(null, {status: 503}); });
+  assert.deepEqual(await indisponible(QUESTION_PILOTE), { statut: "erreur", code: "modele_local_indisponible" });
+  assert.equal(echec, 1);
+  const tronque = tuteurPilote(async () => Response.json({
+    choices: [{ finish_reason: "length", message: { content: "Réponse incomplète" } }],
+    usage: { prompt_tokens: 20, completion_tokens: 12 },
+  }));
+  assert.deepEqual(await tronque(QUESTION_PILOTE), { statut: "erreur", code: "modele_local_invalide" });
+});
+
+test("Qwen pilote : validation sur le vrai moteur local", { skip: process.env.LEI_TEST_QWEN !== "1" }, async () => {
+  await activerPiloteFictif();
+  assert.equal(await accord(PARENT, true), "ok");
+  const reponse = await tuteurPilote()(QUESTION_PILOTE);
+  assert.equal(reponse.statut, "reponse", JSON.stringify(reponse));
+  if (reponse.statut === "reponse") assert.match(reponse.texte.replace(/\\[,!; ]|\\text\s*\{|[{}$]/g, " "), /\b6\s*cm\b/i);
+  assert.equal(await accord(PARENT, false), "ok");
+  assert.deepEqual(await tuteurPilote()(QUESTION_PILOTE), { statut: "erreur", code: "accord_parental" });
+});
