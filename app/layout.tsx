@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./mobile-system.css";
 
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
@@ -33,6 +34,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#0B4F3A",
 };
 
 export default async function RootLayout({
@@ -59,6 +61,3 @@ export default async function RootLayout({
     </html>
   );
 }
-
-
-

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { seDeconnecter } from "./actions";
 import NavApp from "./NavApp";
+import NavMobile from "./NavMobile";
 import NavEleve from "./eleve/NavEleve";
 import InstallerApplication from "./InstallerApplication";
 
@@ -40,17 +41,18 @@ export default async function CoqueApp({
 
   if (variant === "eleve") {
     return (
-      <div className="student-app">
+      <div className="student-app lei-app">
         <NavEleve liens={liens} nom={prenom} conversations={conversationsRecentes} />
         <div className="student-workspace">
           {children}
         </div>
+        {user ? <NavMobile espace="eleve" /> : null}
       </div>
     );
   }
 
   return (
-    <div className="parent-app mx-auto max-w-6xl px-3 pb-12 pt-3 sm:px-5">
+    <div className="parent-app lei-app mx-auto max-w-6xl px-3 pb-12 pt-3 sm:px-5">
       {user ? (
         <header className="parent-app-header verre-nav mb-6 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden">
           <Link href={accueil} className="flex items-center gap-3">
@@ -68,7 +70,7 @@ export default async function CoqueApp({
       ) : null}
       {user ? <InstallerApplication placement="parent" /> : null}
       {children}
+      {user ? <NavMobile espace="parent" /> : null}
     </div>
   );
 }
-

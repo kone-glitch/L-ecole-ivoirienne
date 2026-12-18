@@ -1,0 +1,117 @@
+.lei-tutor {
+  --lei-tutor-green: #0B4F3A;
+  --lei-tutor-gold: #C8A24A;
+  --lei-tutor-paper: #F7F7F4;
+  --lei-tutor-line: #E5E5DF;
+  --lei-tutor-text: #1A1D1B;
+  --lei-tutor-secondary: #5F6662;
+  display:flex; flex-direction:column; gap:.75rem;
+  width:min(100%, 50rem); min-width:0; min-height:calc(100dvh - 3rem);
+  margin-inline:auto; color:var(--lei-tutor-text); background:var(--lei-tutor-paper);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.lei-tutor :is(a,button,textarea,select):focus-visible { outline:2px solid var(--lei-tutor-green); outline-offset:3px; }
+.lei-tutor-header {
+  position:sticky; top:max(.25rem,env(safe-area-inset-top)); z-index:20;
+  display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:.7rem;
+  padding:.65rem .85rem; border-bottom:2px solid var(--lei-tutor-gold); border-radius:16px 16px 12px 12px;
+  background:var(--lei-tutor-green); color:white; box-shadow:0 4px 12px #0b4f3a1c;
+}
+.lei-tutor-header-copy { min-width:0; }
+.lei-tutor-header h1 { margin:0; font-size:clamp(1.05rem,4.25vw,1.4rem); font-weight:750; line-height:1.2; color:white; }
+.lei-tutor-header p { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:.2rem 0 0; font-size:.79rem; color:#f1f7f3; }
+.lei-tutor-back, .lei-tutor-dialog-close { display:inline-grid; place-items:center; width:44px; height:44px; border-radius:12px; }
+.lei-tutor-back { color:white; border:1px solid #ffffff65; }
+.lei-tutor-header .lei-tutor-back:focus-visible { outline-color:white; }
+.lei-tutor-header .student-chat-brand-card {
+  width:44px; height:44px; min-height:0; padding:.25rem; border:1px solid #ffffff60; border-radius:12px; background:#fff;
+}
+.lei-tutor-header .student-chat-brand-card img { max-height:34px; width:auto; }
+.lei-tutor-tools { display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.lei-tutor-legacy { margin:0; padding:.55rem .65rem; border:1px solid var(--lei-tutor-line); border-radius:12px; background:white; font-size:.8rem; }
+.lei-tutor-legacy small { display:block; color:var(--lei-tutor-secondary); }
+.lei-tutor-actions { display:flex; flex-wrap:wrap; gap:.3rem; }
+.lei-tutor-tool { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:44px; padding:.35rem .6rem; border:1px solid var(--lei-tutor-line); border-radius:12px; background:white; color:var(--lei-tutor-green); font-size:.78rem; font-weight:650; }
+.lei-tutor-tool:hover,.lei-tutor-back:hover { text-decoration:underline; }
+.lei-tutor-thread { list-style:none; display:flex; flex-direction:column; gap:1rem; padding:0; margin:0 0 .5rem; }
+.lei-tutor-question,.lei-tutor-answer { min-width:0; max-width:min(100%,38rem); border-radius:16px; border:1px solid var(--lei-tutor-line); padding:.8rem .9rem; line-height:1.6; overflow-wrap:anywhere; box-shadow:0 2px 7px #1a1d1b09; }
+.lei-tutor-question { align-self:flex-end; max-width:86%; background:#e9f3ec; border-color:#c9dfd1; border-bottom-right-radius:6px; }
+.lei-tutor-answer-row { display:flex; align-items:flex-start; gap:.45rem; min-width:0; }
+.lei-tutor-answer { background:white; border-bottom-left-radius:6px; }
+.lei-tutor .lei-tutor-thread-avatar { width:32px; height:32px; margin-top:.2rem; }
+.lei-tutor-message-label { color:var(--lei-tutor-green); font-size:.73rem; font-weight:750; margin:0 0 .35rem; }
+.lei-tutor-question .lei-tutor-message-label { text-align:right; }
+.lei-tutor-answer h3 { margin:.75rem 0 .2rem; color:var(--lei-tutor-green); font-size:1rem; }
+.lei-tutor-answer ol { counter-reset:list-item; }
+.lei-tutor-answer ol li::marker { color:var(--lei-tutor-green); font-weight:750; }
+.lei-tutor :is(.katex-display,pre) { max-width:100%; overflow:auto; }
+.lei-tutor-answer-download { display:inline-flex; min-height:44px; align-items:center; color:var(--lei-tutor-green); font-size:.78rem; text-decoration:underline; }
+.lei-tutor-answer-note { margin:.65rem 0 0; color:var(--lei-tutor-secondary); font-size:.72rem; }
+.lei-tutor-composer {
+  display:flex; flex-direction:column; margin-top:auto;
+  min-width:0; border-radius:16px; border:1px solid var(--lei-tutor-line); background:white;
+  box-shadow:0 2px 12px #1a1d1b0a;
+}
+.lei-tutor[data-conversation=true] .lei-tutor-composer {
+  position:sticky; bottom:calc(var(--lei-mobile-nav-height,0px) + env(safe-area-inset-bottom) + .35rem); z-index:15;
+}
+.lei-tutor-welcome { padding:1rem; border-bottom:1px solid var(--lei-tutor-line); }
+.lei-tutor-composer:has([aria-busy=true]) .lei-tutor-welcome { display:none; }
+.lei-tutor-welcome h2 { margin:.4rem 0; font-size:clamp(1.3rem,6vw,1.75rem); color:var(--lei-tutor-text); font-weight:750; }
+.lei-tutor-welcome > p { margin:0 0 .75rem; color:var(--lei-tutor-secondary); font-size:.94rem; line-height:1.5; }
+.lei-tutor-level,.lei-tutor-inline-badge { display:inline-flex; width:fit-content; border-radius:999px; background:#f6ebcd; color:#5b4415; padding:.2rem .5rem; font-size:.72rem; font-weight:750; }
+.lei-tutor-identity { display:flex; align-items:center; gap:.5rem; color:var(--lei-tutor-green); font-size:.84rem; }
+.lei-tutor-identity small { display:block; color:var(--lei-tutor-secondary); }
+.lei-tutor-dock { display:grid; min-width:0; gap:.45rem; padding:.65rem; }
+.lei-tutor-input-row { position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.45rem; }
+.lei-tutor-input {
+  resize:vertical; width:100%; min-width:0; min-height:48px; max-height:8rem;
+  padding:.58rem .65rem; border:1px solid #bdc6c0; border-radius:12px; background:white; color:var(--lei-tutor-text);
+  font-size:1rem; line-height:1.35;
+}
+.lei-tutor-input::placeholder { color:var(--lei-tutor-secondary); }
+.lei-tutor .student-compose-submit-wrap { display:block; }
+.lei-tutor .student-button.student-compose-submit {
+  display:inline-flex; align-items:center; justify-content:center; min-width:44px; min-height:44px; gap:.35rem;
+  padding:.4rem .65rem; border:1px solid var(--lei-tutor-green); border-radius:12px;
+  background:var(--lei-tutor-green); color:white; font-size:.81rem;
+}
+.lei-tutor .student-button.student-compose-submit:hover:not(:disabled) { background:#084533; }
+.lei-tutor .student-typing-indicator {
+  position:absolute; z-index:2; left:.15rem; bottom:calc(100% + .3rem); padding:.28rem .45rem;
+  border:1px solid var(--lei-tutor-line); border-radius:10px; background:white; color:var(--lei-tutor-green);
+}
+.lei-tutor-photo, .lei-tutor-whatsapp {
+  display:flex; align-items:center; justify-content:center; min-height:44px; gap:.4rem; padding:.4rem .55rem;
+  border:1px solid #497753; border-radius:12px; text-align:center; font-size:.82rem; font-weight:700; color:white;
+  background:linear-gradient(100deg,#0B4F3A 20%,#605321 100%); cursor:pointer;
+}
+.lei-tutor-photo > svg,.lei-tutor-whatsapp > svg { flex:none; }
+.lei-tutor-photo-badge {
+  margin-left:.1rem; padding:.18rem .42rem; border-radius:999px; border:1px solid var(--lei-tutor-gold);
+  background:#f6ebcd; color:#503a13; font-size:.68rem; line-height:1.2;
+}
+.lei-tutor-photo-dialog {
+  position:fixed; inset:0; margin:auto; width:min(calc(100% - 2rem),27rem); max-height:calc(100dvh - 2rem); overflow:auto;
+  border:1px solid var(--lei-tutor-line); border-radius:16px; padding:1rem; background:white; color:var(--lei-tutor-text); box-shadow:0 18px 54px #0b302652;
+}
+.lei-tutor-photo-dialog::backdrop { background:#102c25aa; }
+.lei-tutor-dialog-top { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; }
+.lei-tutor-dialog-top h2 { margin:.4rem 0; color:var(--lei-tutor-green); font-size:1.2rem; font-weight:750; }
+.lei-tutor-dialog-close { flex:none; border:1px solid var(--lei-tutor-line); color:var(--lei-tutor-green); }
+.lei-tutor-photo-dialog p { margin:.5rem 0; font-size:.9rem; line-height:1.55; }
+.lei-tutor-photo-dialog .lei-tutor-dialog-note { font-size:.8rem; color:var(--lei-tutor-secondary); }
+.lei-tutor-whatsapp { margin-top:.75rem; background:var(--lei-tutor-green); }
+.lei-tutor-alert,.lei-tutor-quota {
+  padding:.8rem; border:1px solid #e5c499; border-radius:16px; background:#fffaf1; color:#502e10;
+}
+.lei-tutor-quota h2 { font-weight:750; }
+.lei-tutor-quota .lei-tutor-tool { margin-top:.45rem; }
+@media (max-width:760px) {
+  .lei-tutor { min-height:calc(100dvh - var(--lei-mobile-nav-height,70px) - env(safe-area-inset-bottom) - 1.5rem); }
+  .lei-tutor-header { padding-inline-start:3.35rem; gap:.5rem; }
+}
+@media (max-width:365px) {
+  .lei-tutor-photo { font-size:.76rem; }
+  .lei-tutor-header { gap:.35rem; }
+}

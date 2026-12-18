@@ -1,0 +1,185 @@
+/* Fondations de l’interface des espaces connectés. Le site public garde son thème. */
+.lei-app {
+  --lei-forest: #0b4f3a;
+  --lei-gold: #c8a24a;
+  --lei-bg: #f7f7f4;
+  --lei-card: #fff;
+  --lei-border: #e5e5df;
+  --lei-text: #1a1d1b;
+  --lei-muted: #5f6662;
+  --lei-success: #15803d;
+  --lei-warn: #c2410c;
+  --lei-expired: #b91c1c;
+  --lei-radius: 16px;
+  --lei-shadow: 0 3px 12px rgb(26 29 27 / 4%);
+  --lei-mobile-nav-height: 0px;
+  background: var(--lei-bg);
+  color: var(--lei-text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.lei-app:focus-within { scroll-padding-bottom: calc(var(--lei-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 12px); }
+.lei-app :is(.lei-home, .lei-mobile-nav, .lei-parcours-info) :is(button, a):focus-visible {
+  outline: 3px solid #0b4f3a;
+  outline-offset: 3px;
+}
+.lei-mobile-nav { display: none; }
+
+.lei-home { width: min(100%, 72rem); margin-inline: auto; }
+.lei-home-top {
+  color: #fff;
+  background: var(--lei-forest);
+  border-bottom: 3px solid var(--lei-gold);
+  border-radius: var(--lei-radius);
+}
+.lei-home-top-inner { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 62px; padding-inline: 16px; }
+.lei-home-brand { min-width: 0; display: inline-flex; align-items: center; gap: 9px; font-weight: 750; letter-spacing: -.025em; min-height: 44px; color: inherit; }
+.lei-home-brand > span:not(.lei-flag) { min-width: 0; }
+.lei-home-logo { width: 33px; height: 33px; object-fit: contain; border-radius: 8px; background: #fff; }
+.lei-flag { width: 19px; height: 13px; flex: 0 0 auto; border: 1px solid rgb(255 255 255 / 65%); border-radius: 3px;
+  background: linear-gradient(90deg,#f77f00 0 33.33%,#fff 33.33% 66.66%,#009e60 66.66%); }
+.lei-home-bell {
+  display: grid; place-items: center; width: 44px; height: 44px; min-width: 44px; flex: 0 0 auto;
+  color: #fff; border: 1px solid rgb(255 255 255 / 26%); border-radius: 13px;
+}
+.lei-home-top :is(a, button):focus-visible { outline-color: #f2d58e; }
+.lei-home-content { display: grid; gap: 23px; padding-block: 23px; }
+.lei-home-welcome { min-width: 0; }
+.lei-level,
+.lei-coming-soon { display: inline-flex; align-items: center; width: fit-content; min-height: 25px;
+  border-radius: 100px; padding: 3px 9px; font-size: .74rem; font-weight: 700; }
+.lei-level { background: #e7f1ea; color: var(--lei-forest); }
+.lei-coming-soon { background: #f8eed2; color: #59430c; white-space: nowrap; }
+.lei-home h1, .lei-parcours-info h1 {
+  color: var(--lei-text); margin: 10px 0 14px; line-height: 1.16; letter-spacing: -.045em;
+  font-size: clamp(1.55rem, 5.2vw, 2.55rem); font-weight: 770;
+}
+.lei-home h2 {
+  color: var(--lei-text); margin: 0 0 9px; font-size: 1.08rem; line-height: 1.3; font-weight: 750; letter-spacing: -.02em;
+}
+.lei-home-section { min-width: 0; }
+.lei-home-quick { display: flex; align-items: stretch; flex-wrap: wrap; gap: 9px; }
+.lei-home-primary, .lei-home-secondary, .lei-home-inline {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; max-width: 100%; padding: 8px 11px; border-radius: 12px;
+  color: var(--lei-forest); font-size: .86rem; font-weight: 700; line-height: 1.24;
+}
+.lei-home-primary { color: #fff; background: var(--lei-forest); border: 1px solid var(--lei-forest); }
+.lei-home-primary:hover { background: #083f2e; }
+.lei-home-secondary { background: var(--lei-card); border: 1px solid var(--lei-border); }
+.lei-home-secondary:hover, .lei-home-inline:hover { background: #e7f1ea; }
+.lei-home-inline { text-align: left; justify-content: flex-start; }
+.lei-home-inline svg, .lei-home-primary svg, .lei-home-secondary svg { flex: 0 0 auto; }
+.lei-path-list { display: grid; gap: 8px; }
+.lei-path-card {
+  display: grid; grid-template-columns: 43px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 74px;
+  text-decoration: none; color: var(--lei-text); padding: 12px;
+  border: 1px solid var(--lei-border); border-radius: var(--lei-radius);
+  box-shadow: var(--lei-shadow); background: var(--lei-card);
+}
+a.lei-path-card:hover { border-color: #97b2a5; }
+.lei-home-tile {
+  display: grid; place-items: center; width: 43px; height: 43px; border-radius: 13px;
+  background: #e7f1ea; color: var(--lei-forest);
+}
+.lei-home-tile.is-gold { background: #f8eed2; color: #674e16; }
+.lei-path-copy { display: grid; min-width: 0; gap: 3px; }
+.lei-path-copy strong, .lei-path-copy > span {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lei-path-copy strong { font-weight: 750; font-size: .95rem; line-height: 1.25; }
+.lei-path-copy > span { font-size: .8125rem; line-height: 1.35; color: var(--lei-muted); }
+.lei-path-arrow { color: var(--lei-forest); }
+.lei-path-closed { row-gap: 4px; }
+.lei-path-closed > .lei-home-inline { grid-column: 2 / -1; justify-self: start; padding-inline: 0.35rem; }
+.lei-subject-rail {
+  display: flex; align-items: center; gap: 7px; overflow-x: auto; overscroll-behavior-inline: contain;
+  scrollbar-width: thin; scrollbar-color: #b5c7be transparent; padding: 4px 3px 7px;
+}
+.lei-subject-rail button {
+  flex: 0 0 auto; min-height: 44px; border-radius: 999px; padding-inline: 13px;
+  border: 1px solid var(--lei-border); color: var(--lei-forest); background: #fff;
+  font-size: .84rem; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+.lei-subject-rail button[aria-pressed="true"] { color: #fff; background: var(--lei-forest); border-color: var(--lei-forest); }
+.lei-home-note, .lei-family-panel, .lei-parcours-info {
+  width: min(calc(100% - 30px), 64rem); margin: 10px auto; padding: 16px;
+  background: var(--lei-card); border: 1px solid var(--lei-border); border-radius: var(--lei-radius);
+}
+.lei-home-note { color: var(--lei-warn); }
+.lei-parcours-info { max-width: 42rem; display: grid; justify-items: start; gap: 10px; }
+.lei-parcours-info p:not(.lei-level) { color: var(--lei-muted); }
+.lei-parcours-info h1 { margin: 0; }
+
+@media (min-width: 761px) {
+  .lei-home-content { grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr); align-items: start; column-gap: 22px; }
+  .lei-home-welcome { grid-column: 1 / -1; }
+  .lei-home-parcours { grid-column: 1; grid-row: 2 / span 2; }
+  .lei-home-matieres { grid-column: 2; }
+  .lei-home-reprise { grid-column: 2; }
+}
+@media (max-width: 760px) {
+  .lei-app { --lei-mobile-nav-height: 70px; }
+  .student-app.lei-app .student-workspace,
+  .parent-app.lei-app { padding-bottom: calc(var(--lei-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 16px); }
+  .student-app.lei-app:has(.lei-accueil-page) { position: relative; }
+  .student-app.lei-app .student-workspace:has(.lei-accueil-page) { padding-top: 0; padding-inline: 0; }
+  .student-app.lei-app:has(.lei-accueil-page) .student-menu-toggle {
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 9px); left: max(10px, env(safe-area-inset-left, 0px));
+    width: 44px; height: 44px; color: #fff; background: var(--lei-forest);
+    border-color: rgb(255 255 255 / 25%); box-shadow: none;
+  }
+  .lei-home-top { padding-top: env(safe-area-inset-top, 0px); border-radius: 0; }
+  .lei-home-top-inner { padding-inline: calc(62px + env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px)); }
+  .lei-home-brand { font-size: clamp(.94rem, 4.25vw, 1.16rem); gap: 7px; }
+  .lei-home-logo { width: 28px; height: 28px; }
+  .lei-home-content { padding-inline: max(14px, env(safe-area-inset-left, 0px)) max(14px, env(safe-area-inset-right, 0px)); }
+  .lei-mobile-nav {
+    position: fixed; inset: auto 0 0; z-index: 62; display: flex; align-items: stretch;
+    min-height: calc(var(--lei-mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    padding: 4px max(6px, env(safe-area-inset-right, 0px)) calc(4px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    background: #fff; border-top: 1px solid var(--lei-border); box-shadow: 0 -3px 20px rgb(26 29 27 / 6%);
+  }
+  .lei-mobile-tab {
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; flex: 1 1 0;
+    min-width: 44px; min-height: 58px; color: var(--lei-muted); font-size: .66rem; font-weight: 650; white-space: nowrap;
+    border-radius: 10px; text-decoration: none;
+  }
+  .lei-mobile-tab-icon { display: grid; width: 44px; height: 29px; border-radius: 18px; place-items: center; }
+  .lei-mobile-tab.is-active { color: var(--lei-forest); font-weight: 800; }
+  .lei-mobile-tab.is-active .lei-mobile-tab-icon { background: #e7f1ea; }
+  .lei-mobile-nav .lei-mobile-tab:focus-visible { outline-offset: -3px; }
+}
+@media (max-width: 365px) {
+  .lei-home-top-inner { padding-right: max(8px, env(safe-area-inset-right, 0px)); }
+  .lei-home-logo { display: none; }
+  .lei-path-card { gap: 8px; }
+}
+@media print { .lei-mobile-nav { display: none !important; } }
+
+.lei-maquette { width: min(100%, 70rem); margin-inline: auto; padding-inline: 12px; min-height: 100dvh; }
+.lei-demo-menu { padding: 12px 0; }
+.lei-demo-menu p { font-size: .79rem; color: var(--lei-muted); }
+.lei-demo-menu nav { display: flex; flex-wrap: wrap; gap: 5px; }
+.lei-demo-menu a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: 9px; border-radius: 9px; font-size: .82rem; font-weight: 700; color: var(--lei-forest); }
+.lei-demo-menu a[aria-current] { color: white; background: var(--lei-forest); }
+.lei-demo-parent { max-width: 35rem; margin-inline: auto; }
+.lei-demo-parent h1 { font-size: 1.65rem; font-weight: 750; }
+.lei-demo-parent-cards { display: grid; gap: 9px; margin-top: 14px; }
+.lei-demo-parent-cards .lei-path-card { grid-template-columns: minmax(0,1fr) auto; }
+.lei-demo-parent-cards :is(select,progress) { width: 100%; accent-color: var(--lei-forest); }
+.lei-demo-parent-cards select { min-height: 44px; border: 1px solid var(--lei-border); border-radius: 8px; padding-inline: 8px; }
+.lei-demo-parent-cards progress { margin-block: 3px; }
+.lei-maquette .lei-tutor-header { padding-inline-start: .85rem; }
+.lei-maquette .lei-home-top-inner { padding-inline: 12px; }
+@media(max-width:760px) {
+  .lei-maquette { padding-bottom: calc(var(--lei-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 15px); }
+}
+
+@media (max-width: 760px) {
+  .student-app.lei-app .student-workspace:has(.lei-tutor),
+  .student-app.lei-app .student-workspace:has(.lei-offres-page) {
+    padding-top: max(4px, env(safe-area-inset-top, 0px));
+  }
+  .student-app.lei-app .lei-offres-entete .lei-offres-conteneur { padding-inline-start: 56px; }
+}
