@@ -16,6 +16,7 @@ export type PaiementSasPay = {
   amount: number;
   currency: "XOF";
   status: "pending" | "success" | "failed";
+  transactionId?: string;
 };
 
 export type MoyenPaiementSasPay = {
@@ -284,6 +285,7 @@ export async function creerSessionSasPay(p: {
   amount: number;
   customerName: string;
   customerEmail: string;
+  usage?: "examen" | "examen_parent";
 }): Promise<{ sessionId: string; checkoutUrl: string }> {
   if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
     throw new Error("SASPAY_PARAMETRES_INVALIDES");
@@ -292,7 +294,9 @@ export async function creerSessionSasPay(p: {
 
   const config = configuration();
   const site = origineSite();
-  const retour = new URL(`/paiement/retour?p=${encodeURIComponent(p.paymentId)}`, site).toString();
+  const chemin = p.usage === "examen_parent" ? "/parent/examens/paiement-retour"
+    : p.usage === "examen" ? "/eleve/examens/paiement-retour" : "/paiement/retour";
+  const retour = new URL(`${chemin}?p=${encodeURIComponent(p.paymentId)}`, site).toString();
   const session = await requete(`${config.base}/api/v1/checkout-sessions/`, {
     method: "POST",
     headers: headers(config),
@@ -300,7 +304,7 @@ export async function creerSessionSasPay(p: {
       amount: p.amount.toFixed(2),
       currency: "XOF",
       country: "CI",
-      description: "Abonnement L’École Ivoirienne",
+      description: p.usage ? "Inscription à un examen L’École Ivoirienne" : "Abonnement L’École Ivoirienne",
       customer_email: p.customerEmail.trim().slice(0, 254),
       customer_name: p.customerName.trim().slice(0, 120),
       return_url: retour,
@@ -399,7 +403,7 @@ export async function confirmerSessionSasPay(sessionId: string, paymentIdAttendu
     }
     throw new Error("SASPAY_TRANSACTION_INVALIDE");
   }
-  return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "success" };
+  return { sessionId, paymentId: paymentIdAttendu, amount, currency: "XOF", status: "success", transactionId: statut.transaction_id };
 }
 
 export function signatureWebhookSasPayValide(input: {

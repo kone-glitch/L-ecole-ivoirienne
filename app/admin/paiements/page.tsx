@@ -91,6 +91,7 @@ export default async function Paiements({
           <p className="admin-eyebrow">VENTES</p>
           <h2>Paiements</h2>
           <p>Seul un paiement confirmé par le prestataire active un abonnement.</p>
+          <Link href="/admin/paiements/examens" className="pay-reverifier">Paiements des grands examens</Link>
         </div>
       </header>
 

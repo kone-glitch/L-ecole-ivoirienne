@@ -35,14 +35,16 @@ export default function FormulaireQuiz({
   niveaux: Choix[];
   matieres: Choix[];
   liens: LienMatiere[];
-  quiz?: { id: string; title: string; lecon: string; lecon_no?: number | null; level_id: number; subject_id: number; offre: string; duree: number | null; giga: boolean; sujet: string; texte: string };
+  quiz?: { id: string; title: string; lecon: string; lecon_no?: number | null; level_id: number; subject_id: number; offre: string; duree: number | null; giga: boolean; devoir: boolean; chrono: number | null; ouvre: string | null; ferme: string | null; sujet: string; texte: string };
 }) {
   const [etat, action, enCours] = useActionState(enregistrerQuiz, { erreurs: [] });
   // Champs contrôlés : rien n'est effacé quand le serveur signale une erreur.
   const [titre, setTitre] = useState(quiz?.title ?? "");
   const [lecon, setLecon] = useState(quiz?.lecon ?? "");
   const [offre, setOffre] = useState(quiz?.offre ?? "standard");
-  const [genre, setGenre] = useState(quiz?.giga ? "giga" : quiz?.duree ? "examen" : "quiz");
+  const [genre, setGenre] = useState(quiz?.giga ? "giga" : quiz?.duree ? "examen" : quiz?.devoir ? "devoir" : "quiz");
+  const chronometre = genre === "examen" || genre === "giga";
+  const [chrono, setChrono] = useState(!quiz || Boolean(quiz.chrono));
   const [duree, setDuree] = useState(String(quiz?.duree ?? 60));
   const [texte, setTexte] = useState(quiz?.texte ?? "");
   const [sujet, setSujet] = useState(quiz?.sujet ?? "");
@@ -69,10 +71,10 @@ export default function FormulaireQuiz({
           onChange={(e) => setTitre(e.target.value)}
           required
           maxLength={120}
-          placeholder={genre === "quiz" ? "Ex : Théorème de Thalès" : "Ex : Examen blanc n° 1"}
+          placeholder={!chronometre ? "Ex : Théorème de Thalès" : "Ex : Examen blanc n° 1"}
           className="rounded border p-3 font-normal"
         />
-        {genre !== "quiz" ? (
+        {chronometre ? (
           <span className="font-normal text-slate-600">Ne citez ni leçon ni chapitre : les élèves voient ce titre avant l’épreuve.</span>
         ) : null}
       </label>
@@ -91,6 +93,7 @@ export default function FormulaireQuiz({
         Type
         <select name="genre" value={genre} onChange={(e) => setGenre(e.target.value)} className="rounded border p-3 font-normal">
           <option value="quiz">Quiz, sans limite de temps</option>
+          <option value="devoir">Devoir (QCM), coefficient 2</option>
           <option value="examen">Examen blanc chronométré</option>
           <option value="giga">Giga examen, copie sur WhatsApp</option>
         </select>
@@ -102,7 +105,7 @@ export default function FormulaireQuiz({
           <option value="premium">Sujet Premium : Premium et Spécial</option>
         </select>
       </label>
-      {genre === "quiz" ? (
+      {!chronometre ? (
         <div className="grid gap-1 text-sm font-semibold sm:col-span-2">
           <label className="grid gap-1">
           Leçon (facultatif)
@@ -115,7 +118,7 @@ export default function FormulaireQuiz({
             className="rounded border p-3 font-normal"
           />
           </label>
-          <span className="font-normal text-slate-600">Les élèves la voient sous le titre du quiz.</span>
+          <span className="font-normal text-slate-600">Les élèves la voient sous le titre.</span>
           <label className="grid gap-1">
           <span>Numéro de leçon (facultatif)</span>
           <input name="lecon_no" type="number" min={1} max={200} step={1} defaultValue={quiz?.lecon_no ?? ""}
@@ -137,6 +140,21 @@ export default function FormulaireQuiz({
           />
         </label>
       )}
+      {genre === "quiz" ? <div className="grid gap-3 sm:col-span-2">
+        <label className="flex gap-2"><input name="chrono_actif" type="checkbox" checked={chrono} onChange={(e)=>setChrono(e.target.checked)} /> Quiz chronométré, note sur 10</label>
+        {chrono ? <>
+          <label className="grid gap-1">Durée en minutes
+            <input name="chrono_minutes" type="number" min={1} max={120} required defaultValue={quiz?.chrono ? quiz.chrono/60 : 10} className="rounded border p-2" />
+          </label>
+          <label className="grid gap-1">Ouverture (facultatif, heure d’Abidjan)
+            <input name="quiz_ouvre" type="datetime-local" defaultValue={quiz?.chrono && quiz.ouvre ? new Date(quiz.ouvre).toISOString().slice(0,16) : ""} className="rounded border p-2" />
+          </label>
+          <label className="grid gap-1">Fermeture (facultatif, heure d’Abidjan)
+            <input name="quiz_ferme" type="datetime-local" defaultValue={quiz?.chrono && quiz.ferme ? new Date(quiz.ferme).toISOString().slice(0,16) : ""} className="rounded border p-2" />
+          </label>
+          <p className="text-sm">Pour une question à réponse courte, écrivez chaque réponse acceptée sur une ligne commençant par <b>~</b>. Les majuscules et espaces ne changent pas le résultat. Ajoutez séparément les variantes avec ou sans accent si vous souhaitez les accepter.</p>
+        </> : null}
+      </div> : null}
       {genre === "giga" ? (
         <label className="grid gap-1 text-sm font-semibold sm:col-span-2">
           Sujet complet
@@ -167,7 +185,7 @@ export default function FormulaireQuiz({
         {genre !== "quiz" ? (
           <p className="mt-1">
             Pour un vrai sujet, ouvrez chaque exercice avec <b>=</b>, puis écrivez l’énoncé commun. Mettez <b>+</b> devant
-            les points d’une question (1 point sans indication). Il faut au moins 10 questions pour déverrouiller l’examen.
+            les points d’une question (1 point sans indication). {genre === "examen" ? "Il faut au moins 10 questions pour déverrouiller l’examen." : "Le devoir est corrigé automatiquement selon ce barème."}
           </p>
         ) : null}
         <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded border bg-white p-3">{genre === "quiz" ? MODELE : MODELE_EXAMEN}</pre>

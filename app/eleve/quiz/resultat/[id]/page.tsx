@@ -7,7 +7,7 @@ import { dureeLisible } from "@/lib/examens";
 import { appreciation, notionsARevoir, type LigneResultat } from "@/lib/quiz";
 import Maths from "../../../tuteur/Maths";
 import { accesQuiz } from "../../acces";
-import { bilanLisible, note, type BilanCopie } from "@/lib/suivi-quiz";
+import { bilanLisible, note, type BilanCopie, type TypeNote } from "@/lib/suivi-quiz";
 import Exercice from "../../Exercice";
 import BoutonCopie from "../../../telechargements/BoutonCopie";
 import { copieDe } from "@/lib/copie-eleve";
@@ -18,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/eleve/quiz");
   const { data: essai } = await supabase
     .from("quiz_attempts")
-    .select("quiz_id, quiz_title, score, total, detail, bilan, examen, duree_secondes, created_at, visible_le")
+    .select("quiz_id, quiz_title, score, total, detail, bilan, examen, categorie_note, quiz_chrono_session_id, duree_secondes, created_at, visible_le")
     .eq("id", id)
     .eq("student_id", userId)
     .maybeSingle();
@@ -27,6 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { data: quiz } = essai.quiz_id && !essai.examen
     ? await supabase.from("quiz").select("lecon, lecon_no, subjects(name)").eq("id", essai.quiz_id).maybeSingle()
     : { data: null };
+  const devoir = (essai.categorie_note as TypeNote) === "devoir";
   const matiere = ([quiz?.subjects].flat()[0] as { name?: string } | undefined)?.name;
   const detail = (essai.detail ?? []) as LigneResultat[];
   const copie = await copieDe(supabase, userId, id);
@@ -43,8 +44,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
 
   return (
     <main className="quiz-page">
-      <Link href={essai.examen ? "/eleve/examens" : "/eleve/quiz"} className="student-inline-link">
-        <ArrowLeft size={16} aria-hidden="true" /> {essai.examen ? "Tous les examens blancs" : "Tous les quiz"}
+      <Link href={essai.examen ? "/eleve/examens" : devoir ? "/eleve/quiz?type=devoirs" : "/eleve/quiz"} className="student-inline-link">
+        <ArrowLeft size={16} aria-hidden="true" /> {essai.examen ? "Tous les examens blancs" : devoir ? "Tous les devoirs" : "Tous les quiz"}
       </Link>
       <h1 className="quiz-titre">{essai.quiz_title}</h1>
       {essai.examen && essai.duree_secondes ? (
@@ -61,6 +62,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {bilan ? <p>{bilanLisible(bilan)}</p> : null}
         </div>
       </section>
+
+      <Link href="/eleve/quiz/resultats" className="student-inline-link">Voir ma moyenne et mon carnet de notes</Link>
 
       {notions.length > 0 ? (
         <section className="quiz-carte">
@@ -89,7 +92,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </p>
       ) : null}
       <div className="quiz-actions">
-        {essai.quiz_id && !essai.examen ? (
+        {essai.quiz_id && !essai.examen && !essai.quiz_chrono_session_id ? (
           <Link href={`/eleve/quiz/${essai.quiz_id}`} className="student-button student-button-primary">
             Recommencer
           </Link>
@@ -97,7 +100,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {copie ? (
           <>
             <Link href={`/eleve/tuteur?copie=${id}`} className={`student-button ${essai.examen ? "student-button-primary" : "student-button-secondary"}`}>
-              {essai.examen ? "M’expliquer tout l’examen" : "M’expliquer ce quiz"}
+              {essai.examen ? "M’expliquer tout l’examen" : devoir ? "M’expliquer ce devoir" : "M’expliquer ce quiz"}
             </Link>
             <BoutonCopie
               id={id}
@@ -127,8 +130,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               <div className="quiz-enonce">
                 <Maths texte={l.question} />
               </div>
+              {l.ecrite ? <p className="quiz-enonce">Ta réponse : {l.reponse_saisie || "sans réponse"}</p> : null}
               <ul className="quiz-corrige">
-                {l.choix.map((choix, n) => (
+                {(l.ecrite ? l.choix.slice(0, 1) : l.choix).map((choix, n) => (
                   <li key={n} className={n === l.correct ? "est-juste" : n === l.choisi ? "est-faux" : ""}>
                     <span>
                       <Maths texte={choix} />

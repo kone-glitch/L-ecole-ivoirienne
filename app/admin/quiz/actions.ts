@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminPermission } from "@/lib/admin-access";
+import { requireAdminPermission, requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { citeLecon, lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lienWhatsAppExamen } from "@/lib/examen-whatsapp";
+import { examenCheckoutDisponible } from "@/lib/paiement-examens";
 import { lireNumeroLecon } from "@/lib/lecons";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -29,8 +31,13 @@ export async function enregistrerQuiz(
   const matiere = Number(formData.get("subject_id"));
   // Examen blanc : durée obligatoire. Quiz : pas de durée.
   const examen = formData.get("genre") === "examen";
+  const devoir = formData.get("genre") === "devoir";
   const giga = formData.get("genre") === "giga";
   const duree = examen || giga ? Number(formData.get("duree")) : null;
+  const chronoActive = !examen && !giga && !devoir && formData.get("chrono_actif") === "on";
+  const chrono = chronoActive ? Number(formData.get("chrono_minutes")) * 60 : null;
+  const ouvreQuiz = chronoActive ? dateSaisie(formData.get("quiz_ouvre")) : null;
+  const fermeQuiz = chronoActive ? dateSaisie(formData.get("quiz_ferme")) : null;
   // Un examen n'a jamais de leçon : la base l'efface aussi.
   const lecon = duree === null ? String(formData.get("lecon") ?? "").replace(/\s+/g, " ").trim() : "";
   const numero = duree === null ? lireNumeroLecon(formData.get("lecon_no")) : null;
@@ -38,6 +45,12 @@ export async function enregistrerQuiz(
   // Giga examen : un sujet écrit, composé sur feuille. Pas de questions à cocher.
   const sujet = giga ? String(formData.get("sujet") ?? "").replace(/\r\n?/g, "\n").trim() : null;
   const { questions, erreurs } = giga ? { questions: [], erreurs: [] as string[] } : lireQuiz(texte, duree === null ? QUESTIONS_MIN : 1);
+  if (chrono !== null && (!Number.isSafeInteger(chrono) || chrono < 60 || chrono > 7200))
+    erreurs.push("Le chrono du quiz doit durer entre 1 et 120 minutes.");
+  if (ouvreQuiz === undefined || fermeQuiz === undefined || (ouvreQuiz && fermeQuiz && fermeQuiz <= ouvreQuiz))
+    erreurs.push("Vérifiez les horaires d’ouverture et de fermeture du quiz.");
+  if (!chronoActive && questions.some((q) => q.variantes?.length))
+    erreurs.push("Les réponses écrites sont réservées aux quiz chronométrés.");
   if (sujet !== null && (sujet.length < 20 || sujet.length > 20000))
     erreurs.push("Le sujet doit contenir entre 20 et 20 000 caractères.");
   if (titre.length < 3 || titre.length > 120) erreurs.unshift("Le titre doit contenir entre 3 et 120 caractères.");
@@ -52,7 +65,7 @@ export async function enregistrerQuiz(
   if (!erreurs.length && !(await matiereDeLaClasse(niveau, matiere))) erreurs.push("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (erreurs.length) return { erreurs: erreurs.slice(0, 12) };
 
-  const { data, error } = await createAdminClient().rpc("quiz_enregistrer", {
+  const { data, error } = await createAdminClient().rpc("quiz_enregistrer_chrono", {
     p_id: UUID.test(id) ? id : null,
     p_title: titre,
     p_level: niveau,
@@ -62,27 +75,21 @@ export async function enregistrerQuiz(
     p_giga: giga,
     p_sujet: sujet,
     p_offre: formData.get("offre") === "premium" ? "premium" : "standard",
+    p_devoir: devoir, p_lecon: lecon || null, p_lecon_no: numero ?? null,
+    p_chrono: chrono, p_ouvre: ouvreQuiz ?? null, p_ferme: fermeQuiz ?? null,
   });
+  if (error?.message.includes("Ce quiz a déjà commencé")) return { erreurs: ["Des élèves ont commencé ce quiz. Créez un nouveau quiz au lieu de modifier celui-ci."] };
+  if (error?.message.includes("Type verrouillé")) return { erreurs: ["Le type d’une épreuve publiée ou déjà notée ne peut pas changer. Créez un nouvel élément."] };
   if (error?.message.includes("Examen lancé")) return { erreurs: ["Cet examen est lancé. Arrêtez-le avant de le modifier."] };
   if (error || !data) return { erreurs: ["Le quiz n’a pas pu être enregistré. Réessayez."] };
-  const { data: avecLecon, error: erreurLecon } =
-    duree === null
-      ? await createAdminClient().from("quiz").update({ lecon: lecon || null, lecon_no: numero }).eq("id", data).select("id").maybeSingle()
-      : { data: true, error: null };
   await logAdminAction({
     actorId: acces.userId,
     action: id ? "quiz.updated" : "quiz.created",
     resourceType: "quiz",
     resourceId: data,
-    details: { title: titre, questions: questions.length, duree_minutes: duree, giga },
+    details: { title: titre, questions: questions.length, duree_minutes: duree, giga, devoir },
   });
   if (duree) redirect(`/admin/quiz/${data}`);
-  if (erreurLecon || !avecLecon) {
-    // Le quiz existe déjà : on ouvre sa modification, pour qu'un nouvel essai ne le crée pas en double.
-    revalidatePath("/admin/quiz");
-    revalidatePath("/eleve", "layout");
-    redirect(`/admin/quiz?id=${data}&erreur=${encodeURIComponent("Le quiz est enregistré, mais pas la leçon. Vérifiez le champ « Leçon », puis enregistrez de nouveau.")}`);
-  }
   retour(id ? "Modifications enregistrées." : "Enregistré et verrouillé. Déverrouillez-le quand vous voulez.", true);
 }
 
@@ -95,7 +102,8 @@ const REFUS: Record<string, string> = {
 };
 
 /** Les liens copiés depuis WhatsApp portent souvent une suite « ?mode=… », inutile. */
-const lienPropre = (formData: FormData) => String(formData.get("lien") ?? "").trim().split("?")[0].replace(/\/$/, "");
+const saisieWhatsApp = (formData: FormData) =>
+  String(formData.get("numero") ?? formData.get("lien") ?? "").trim();
 
 /** Côte d'Ivoire : même heure que UTC toute l'année. */
 function dateSaisie(valeur: FormDataEntryValue | null): string | null | undefined {
@@ -116,12 +124,17 @@ export async function lancerExamen(_: { erreur: string }, formData: FormData): P
   if (ouvre === undefined || ferme === undefined) return { erreur: "Une des dates n’est pas valable." };
   if (communique.length > 1500) return { erreur: "Le communiqué est trop long (1 500 caractères maximum)." };
   if (citeLecon(communique)) return { erreur: "Le communiqué ne doit pas citer de leçon ni de chapitre : les élèves ne doivent pas savoir ce qui est au programme." };
-  const lien = lienPropre(formData);
+  const saisie = saisieWhatsApp(formData);
   const admin = createAdminClient();
   // Un examen enregistré avant cette règle peut encore citer une leçon dans son titre.
-  const { data: examen, error: erreurTitre } = await admin.from("quiz").select("title").eq("id", id).maybeSingle();
+  const { data: examen, error: erreurTitre } = await admin.from("quiz").select("title, prix_unitaire_xof, giga, lien_groupe").eq("id", id).maybeSingle();
   if (erreurTitre) return { erreur: "L’examen n’a pas pu être lancé. Réessayez." };
   if (!examen) return { erreur: REFUS.introuvable };
+  const lien = examen.giga ? lienWhatsAppExamen(saisie || examen.lien_groupe || "") : null;
+  if (examen.giga && !lien) return { erreur: "Entrez un numéro ivoirien de 10 chiffres." };
+  if (examen.prix_unitaire_xof != null && !examenCheckoutDisponible(examen.prix_unitaire_xof)) {
+    return { erreur: "Le paiement au tarif prévu n’est pas disponible. Vérifiez le tarif et la configuration avant de lancer l’examen." };
+  }
   if (citeLecon(examen.title)) return { erreur: "Le titre de cet examen cite une leçon ou un chapitre. Changez-le avec « Modifier le sujet », puis déverrouillez l’examen." };
   const { data, error } = await admin.rpc("examen_lancer", {
     p_id: id,
@@ -196,9 +209,16 @@ export async function changerLien(_: Retour, formData: FormData): Promise<Retour
   const acces = await requireAdminPermission("content:manage");
   const id = String(formData.get("id") ?? "");
   if (!UUID.test(id)) return { erreur: REFUS.introuvable, ok: "" };
-  const { data, error } = await createAdminClient()
+  const admin = createAdminClient();
+  const saisie = saisieWhatsApp(formData);
+  const { data: examen } = await admin.from("quiz").select("lien_groupe").eq("id",id).eq("giga",true).maybeSingle();
+  if (!examen) return { erreur: REFUS.introuvable, ok: "" };
+  if (!saisie && examen.lien_groupe) return { erreur: "", ok: "Lien actuel conservé." };
+  const lien = lienWhatsAppExamen(saisie);
+  if (!lien) return { erreur: "Entrez un numéro ivoirien de 10 chiffres.", ok: "" };
+  const { data, error } = await admin
     .from("quiz")
-    .update({ lien_groupe: lienPropre(formData) })
+    .update({ lien_groupe: lien })
     .eq("id", id)
     .eq("giga", true)
     .select("id")
@@ -241,4 +261,43 @@ export async function publierClassement(formData: FormData) {
   await logAdminAction({ actorId: acces.userId, action: "examen.ranking.updated", resourceType: "quiz", resourceId: id, details: { publier } });
   revalidatePath("/eleve", "layout");
   revalidatePath(`/admin/quiz/${id}`);
+}
+
+export async function programmerPaiementGrand(formData: FormData) {
+  const acces = await requireAdminPermission("content:manage");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) retour(REFUS.introuvable);
+  const base = `/admin/quiz/${id}`;
+  const ouvre = dateSaisie(formData.get("ouvre"));
+  const ferme = dateSaisie(formData.get("ferme"));
+  const fin = dateSaisie(formData.get("fin_paiements"));
+  if (ouvre === undefined || ferme === undefined || fin === undefined) redirect(`${base}?reglages=erreur`);
+  const verrouille = formData.get("verrouille") === "on";
+  const { data, error } = await createAdminClient().rpc("examen_paiement_programmer", {
+    p_id: id, p_ouvre: ouvre, p_ferme: ferme, p_fin: fin, p_verrouille: verrouille,
+  });
+  if (error || data !== true) redirect(`${base}?reglages=erreur`);
+  await logAdminAction({ actorId: acces.userId, action: "examen.payment.schedule", resourceType: "quiz",
+    resourceId: id, details: { ouvre, ferme, fin, verrouille } });
+  revalidatePath(base);
+  revalidatePath("/eleve/examens");
+  revalidatePath("/parent/examens");
+  redirect(`${base}?reglages=ok`);
+}
+
+export async function modifierTarifGrand(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) retour(REFUS.introuvable);
+  const base = `/admin/quiz/${id}`;
+  const tarif = Number(formData.get("tarif"));
+  if (tarif !== 200 && tarif !== 250) redirect(`${base}?reglages=tarif-erreur`);
+  const { data, error } = await createAdminClient().rpc("examen_tarif_administrer", { p_quiz: id, p_tarif: tarif });
+  if (error || data !== true) redirect(`${base}?reglages=tarif-erreur`);
+  await logAdminAction({ actorId: acces.userId, action: "examen.payment.price", resourceType: "quiz",
+    resourceId: id, details: { tarif } });
+  revalidatePath(base);
+  revalidatePath("/eleve/examens", "layout");
+  revalidatePath("/parent/examens");
+  redirect(`${base}?reglages=tarif`);
 }

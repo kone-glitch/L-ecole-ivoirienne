@@ -119,7 +119,9 @@ export default async function Page({
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Utilisateurs et abonnements</h1></header>
+      <header className="mb-6"><h1 className="font-display text-3xl font-bold leading-tight">Utilisateurs et abonnements</h1>
+        <Link href="/admin/eleves" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-emerald-800 underline">Élèves par classe</Link>
+      </header>
 
       {erreur && <p className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p className="mb-4 rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}

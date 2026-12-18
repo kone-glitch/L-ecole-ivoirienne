@@ -8,6 +8,7 @@ const LIENS = [
   { href: "/parent/devoirs", nom: "Devoirs" },
   { href: "/parent/resultats", nom: "Carnet de notes" },
   { href: "/parent/offres", nom: "Offres" },
+  { href: "/parent/examens", nom: "Grands examens" },
   { href: "/parent/historique", nom: "Historique" },
   { href: "/parent/parrainage", nom: "Inviter et gagner" },
   { href: "/parent/parametres", nom: "Paramètres" },

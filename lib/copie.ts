@@ -18,9 +18,14 @@ export function texteCopie(c: Copie): string {
     lignes.push(
       [
         `Question ${i + 1} : ${l.question}`,
-        ...l.choix.map((choix, n) => `${lettre(n)}. ${choix}`),
-        `Bonne réponse : ${lettre(l.correct)}`,
-        `Réponse de l'élève : ${l.choisi === null ? "aucune" : lettre(l.choisi)}`,
+        ...(l.ecrite ? [
+          `Bonne réponse : ${l.choix[l.correct] ?? ""}`,
+          `Réponse saisie par l’élève (texte) : ${l.reponse_saisie ? JSON.stringify(l.reponse_saisie) : "aucune"}`,
+        ] : [
+          ...l.choix.map((choix, n) => `${lettre(n)}. ${choix}`),
+          `Bonne réponse : ${lettre(l.correct)}`,
+          `Réponse de l'élève : ${l.choisi === null ? "aucune" : lettre(l.choisi)}`,
+        ]),
         ...(l.explication ? [`Corrigé : ${l.explication}`] : []),
       ].join("\n"),
     );
@@ -68,8 +73,11 @@ export function fichierCopie(c: Copie, date: string): string {
       const marque = n === l.correct ? ` <em>Bonne réponse${n === l.choisi ? " (la tienne)" : ""}</em>` : n === l.choisi ? " <em>Ta réponse</em>" : "";
       return `<li class="${n === l.correct ? "juste" : n === l.choisi ? "faux" : ""}">${riche(texte)}${marque}</li>`;
     });
+    const reponses = l.ecrite
+      ? `<p>Bonne réponse : ${riche(l.choix[l.correct] ?? "")}</p>${l.reponse_saisie ? `<p>Ta réponse : ${echapper(l.reponse_saisie)}</p>` : ""}`
+      : `<ul>${choix.join("")}</ul>`;
     return (
-      `${exercice}<section><h3>Question ${i + 1}</h3><p><b>${riche(l.question)}</b></p><ul>${choix.join("")}</ul>` +
+      `${exercice}<section><h3>Question ${i + 1}</h3><p><b>${riche(l.question)}</b></p>${reponses}` +
       `${l.choisi === null ? "<p>Tu n’avais pas répondu.</p>" : ""}${l.explication ? `<p><b>Pourquoi ?</b> ${riche(l.explication)}</p>` : ""}</section>`
     );
   });

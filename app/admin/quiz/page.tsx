@@ -24,7 +24,7 @@ export default async function Page({
   const admin = createAdminClient();
   let requete = admin
     .from("quiz")
-    .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, giga, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
+    .select("id, title, lecon, lecon_no, level_id, subject_id, published, offre, duree_minutes, giga, devoir, chrono_secondes, sujet, ouvre_le, ferme_le, levels(name), subjects(name), quiz_questions(count)")
     .order("created_at", { ascending: false })
     .limit(300);
   if (classe) requete = requete.eq("level_id", classe);
@@ -40,7 +40,7 @@ export default async function Page({
   const { data: questions } = choisi
     ? await admin
         .from("quiz_questions")
-        .select("question, choices, correct_index, explanation, notion, points, exercice")
+        .select("question, choices, correct_index, explanation, notion, points, exercice, variantes_ecrites")
         .eq("quiz_id", choisi.id)
         .order("position")
     : { data: null };
@@ -54,14 +54,16 @@ export default async function Page({
       // Les points ne sont écrits que s'ils diffèrent de la valeur par défaut.
       points: Number(q.points) === 1 ? undefined : Number(q.points),
       exercice: q.exercice ?? undefined,
+      variantes: Array.isArray(q.variantes_ecrites) ? q.variantes_ecrites as string[] : undefined,
     })),
   );
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
       <header className="mb-6">
-        <h1 className="font-display text-3xl font-bold leading-tight">Quiz et examens blancs</h1>
+        <h1 className="font-display text-3xl font-bold leading-tight">Quiz, devoirs et examens</h1>
         <p className="mt-1 text-slate-600">Tout est enregistré verrouillé : les élèves de la classe voient le titre avec un cadenas. Vous déverrouillez à tout moment.</p>
+        <Link href="/admin/quiz/redige" className="mr-4 mt-2 inline-block text-sm text-emerald-700 underline">Examens blancs rédigés</Link>
         <Link href="/admin/classements" className="mt-2 inline-block text-sm text-emerald-700 underline">Listes de classe et classements</Link>
       </header>
       {erreur && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
@@ -80,7 +82,7 @@ export default async function Page({
           liens={liens ?? []}
           quiz={
             choisi
-              ? { id: choisi.id, title: choisi.title, lecon: choisi.lecon ?? "", lecon_no: choisi.lecon_no, level_id: choisi.level_id, subject_id: choisi.subject_id, offre: choisi.offre, duree: choisi.duree_minutes, giga: choisi.giga, sujet: choisi.sujet ?? "", texte }
+              ? { id: choisi.id, title: choisi.title, lecon: choisi.lecon ?? "", lecon_no: choisi.lecon_no, level_id: choisi.level_id, subject_id: choisi.subject_id, offre: choisi.offre, duree: choisi.duree_minutes, giga: choisi.giga, devoir: choisi.devoir, chrono: choisi.chrono_secondes, ouvre: choisi.ouvre_le, ferme: choisi.ferme_le, sujet: choisi.sujet ?? "", texte }
               : undefined
           }
         />
@@ -106,7 +108,7 @@ export default async function Page({
                     <p className="font-medium">{q.title}</p>
                     {!q.duree_minutes && nomLecon(q.lecon_no, q.lecon) ? <p className="break-words text-sm text-slate-700">{nomLecon(q.lecon_no, q.lecon)}</p> : null}
                     <p className="text-sm text-slate-600">
-                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
+                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : q.devoir ? "Devoir (QCM)" : q.chrono_secondes ? "Quiz chronométré" : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
                       {!q.published ? "Verrouillé" : q.duree_minutes ? ETATS[etatExamen(q.ouvre_le, q.ferme_le)] : "Déverrouillé"}
                     </p>
                   </div>

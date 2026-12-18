@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, type FormEvent } from "react";
 import { changerLien, enregistrerNotes } from "../actions";
+import NumeroWhatsApp from "./NumeroWhatsApp";
 
 const VIDE = { erreur: "", ok: "" };
 type Etat = typeof VIDE;
@@ -23,10 +24,7 @@ export function ChangerLien({ id, lien }: { id: string; lien: string }) {
   return (
     <form onSubmit={envoyer(action)}>
       <input type="hidden" name="id" value={id} />
-      <label className="grid gap-1 text-sm font-semibold">
-        Lien WhatsApp actuel
-        <input type="url" name="lien" required defaultValue={lien} className="rounded border p-3 font-normal" />
-      </label>
+      <NumeroWhatsApp lien={lien} champ="rounded border p-3 font-normal" />
       <button disabled={enCours} className="mt-2 rounded bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60">
         {enCours ? "Enregistrement…" : "Changer le lien"}
       </button>
