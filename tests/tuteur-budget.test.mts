@@ -36,3 +36,8 @@ test("un refus du budget ne déclenche aucun secours payant", async () => {
     /TROP_DE_DEMANDES/,
   );
 });
+
+test("distingue le solde de l’élève du budget de la plateforme", async () => {
+  await assert.rejects(repondreAvecBudget("Une question", [], async () => "u",
+    async () => ({ statut: "erreur", code: "quota_portefeuille" })), /TOKENS_INSUFFISANTS/);
+});

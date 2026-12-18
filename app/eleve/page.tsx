@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
+import PortefeuilleTokens from "./tuteur/PortefeuilleTokens";
+import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import QuotaUtilise from "./QuotaUtilise";
 import CodeFamille from "./CodeFamille";
 import { poserQuestion } from "./tuteur/actions";
@@ -34,7 +36,7 @@ export default async function Page({
   const { data: niveau } = await supabase.from("levels").select("name").eq("id", moi.level_id).single();
   const etat = await etatAbonnement(user.id);
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: limites }, { data: usage }, tuteur] = await Promise.all([
+  const [{ data: limites }, { data: usage }, tuteur, portefeuille] = await Promise.all([
     supabase.from("tier_limits").select("ai_questions_per_day").eq("tier", etat.offre).single(),
     supabase
       .from("usage_daily")
@@ -43,11 +45,13 @@ export default async function Page({
       .eq("day", aujourdhui)
       .maybeSingle(),
     identiteTuteur(),
+    lirePortefeuilleTuteur(user.id),
   ]);
 
   const utilisees = usage?.ai_questions ?? 0;
   const limite = limites?.ai_questions_per_day ?? null;
-  const quotaAtteint = quota === "atteint" || (limite !== null && utilisees >= limite);
+  const quotaAtteint = portefeuille.statut === "actif" ? portefeuille.solde === 0
+    : portefeuille.statut === "ancien" && (quota === "atteint" || (limite !== null && utilisees >= limite));
   const prenom = (moi.full_name ?? "").split(" ")[0];
   const afficherCodeFamille = outil === "code-famille" && !moi.parent_id;
 
@@ -59,6 +63,7 @@ export default async function Page({
             <span className="student-chat-level">{niveau?.name ?? "Espace élève"}</span>
             <h1>Bonjour{prenom ? ` ${prenom}` : ""}</h1>
             <h2>Que veux-tu apprendre aujourd’hui ?</h2>
+            {portefeuille.statut !== "ancien" ? <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null} /> : null}
             <p>Écris ta question ou recopie ton exercice. Le tuteur te répond au niveau de ta classe.</p>
           </div>
           <LogoEcoleChat />
@@ -84,13 +89,13 @@ export default async function Page({
           />
           {quotaAtteint ? (
             <p id="student-quota-alert" className="student-chat-quota-alert" role="status">
-              <strong>Ton quota quotidien est atteint.</strong> Tu peux continuer à préparer ta question, puis
+              <strong>{portefeuille.statut === "actif" ? "Tu n’as plus de tokens aujourd’hui. Ton solde se renouvelle à minuit, heure d’Abidjan." : "Ton quota quotidien est atteint."}</strong> Tu peux continuer à préparer ta question, puis
               <a href="/eleve/offres">voir les abonnements</a> ou revenir demain.
             </p>
           ) : null}
           <div className="student-chat-compose-footer">
-            <QuotaUtilise utilisees={utilisees} limite={limite} />
-            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={quotaAtteint} />
+            {portefeuille.statut === "ancien" ? <QuotaUtilise utilisees={utilisees} limite={limite} /> : null}
+            <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={quotaAtteint || portefeuille.statut === "indisponible"} />
           </div>
         </form>
 

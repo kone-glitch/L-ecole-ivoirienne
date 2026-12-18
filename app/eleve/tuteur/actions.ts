@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import { demanderIA } from "@/lib/gemini";
 import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
@@ -72,10 +73,19 @@ export async function poserQuestion(formData: FormData) {
     );
   }
 
-  // Limite de questions selon l'offre
+  // Le portefeuille remplace le quota individuel uniquement pour les offres réglées.
   const admin = createAdminClient();
   let gratuit = false;
-  if (conversationId && estPetitMot(question)) {
+  const portefeuille = await lirePortefeuilleTuteur(user.id);
+  if (portefeuille.statut === "indisponible") retour(conversationId, "Ton solde de tokens est momentanément indisponible. Réessaie dans un instant.");
+  const avecPortefeuille = portefeuille.statut === "actif";
+  if (avecPortefeuille) {
+    if (portefeuille.solde === 0) retour(conversationId, "Ton solde de tokens se renouvelle à minuit, heure d’Abidjan.");
+    const { data: statut } = await admin.rpc("consume_school_wallet_exchange", { p_student: user.id });
+    if (statut === "global_limit") retour(conversationId, "Le tuteur est très sollicité aujourd’hui. Réessaie plus tard.");
+    if (statut !== "ok") retour(conversationId, "Le tuteur est momentanément indisponible. Réessaie dans un instant.");
+  }
+  if (!avecPortefeuille && conversationId && estPetitMot(question)) {
     // Réservation atomique en base. Si elle échoue, le message suit le décompte normal :
     // jamais de petit mot gratuit non compté.
     const { data: reserve, error: erreurReserve } = await admin.rpc("reserver_petit_mot", {
@@ -85,7 +95,7 @@ export async function poserQuestion(formData: FormData) {
     if (erreurReserve) console.error("[tuteur] Réservation du petit mot indisponible:", erreurReserve.code);
     gratuit = !erreurReserve && reserve === true;
   }
-  if (!gratuit) {
+  if (!avecPortefeuille && !gratuit) {
     const { data: statut } = await admin.rpc("consume_ai_question", { p_student: user.id });
     if (statut === "limit") retourQuota(conversationId);
     if (statut === "global_limit")
@@ -94,7 +104,7 @@ export async function poserQuestion(formData: FormData) {
   }
   // Rembourse seulement une question réellement décomptée
   const rembourser = async () => {
-    if (!gratuit) await admin.rpc("refund_ai_question", { p_student: user.id });
+    if (!avecPortefeuille && !gratuit) await admin.rpc("refund_ai_question", { p_student: user.id });
   };
 
 
@@ -231,18 +241,20 @@ export async function poserQuestion(formData: FormData) {
       : question;
 
   let reponse = "";
+  let usageReponse: string | undefined;
   try {
-    reponse = await demanderIA(consigne, demande, historique);
+    reponse = await demanderIA(consigne, demande, historique, (id) => { usageReponse = id; });
   } catch (e) {
     // L'IA a échoué : la question n'est pas décomptée
     await rembourser();
     const code = e instanceof Error ? e.message : "";
-    if (code === "CLE_ABSENTE") retour(conversationId, "Le tuteur est momentanément indisponible. Réessaie plus tard : ta question n'a pas été décomptée.");
+    if (code === "TOKENS_INSUFFISANTS") retour(conversationId, "Il te reste trop peu de tokens pour cette demande. Essaie une question plus courte dans une nouvelle conversation, ou attends minuit (heure d’Abidjan).");
+    if (code === "CLE_ABSENTE") retour(conversationId, "Le tuteur est momentanément indisponible. Réessaie plus tard.");
     if (code === "SURCHARGE")
-      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute : ta question n'a pas été décomptée.");
+      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute.");
     if (code === "TROP_DE_DEMANDES")
-      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute : ta question n'a pas été décomptée.");
-    retour(conversationId, "Le tuteur n'a pas pu répondre. Réessaie dans un instant : ta question n'a pas été décomptée.");
+      retour(conversationId, "Le tuteur est très sollicité en ce moment. Réessaie dans une minute.");
+    retour(conversationId, "Le tuteur n'a pas pu répondre. Réessaie dans un instant.");
   }
 
   const sources = Array.from(new Set(passages.map((p) => p.title)));
@@ -256,6 +268,10 @@ export async function poserQuestion(formData: FormData) {
   });
 
   if (erreurReponse) {
+    if (avecPortefeuille && usageReponse) {
+      const { error } = await admin.rpc("refund_school_wallet_reply", { p_user: user.id, p_usage: usageReponse });
+      if (error) console.error("[portefeuille] remboursement impossible", error.code);
+    }
     console.error("[tuteur] Enregistrement de la réponse impossible :", erreurReponse.code);
     await rembourser();
     retour(conversationId, "La réponse n’a pas pu être enregistrée. Réessaie dans un instant.");

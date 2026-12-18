@@ -18,6 +18,7 @@ const date = (d: string) =>
 type Limites = {
   tier: string;
   ai_questions_per_day: number;
+  school_tokens_per_day?: number | null;
   quizzes_per_day: number | null;
   max_children: number;
   can_download: boolean;
@@ -27,7 +28,9 @@ type Limites = {
 
 function decrire(l: Limites, role: "parent" | "eleve", bibliotheque: boolean): string[] {
   const lignes = [
-    `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
+    l.school_tokens_per_day != null
+      ? `${l.school_tokens_per_day.toLocaleString("fr-CI")} tokens par jour pour le tuteur scolaire`
+      : `${l.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(l.ai_questions_per_day)} messages question + réponse)`,
   ];
   if (role === "parent") {
     lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);

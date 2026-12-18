@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -53,6 +53,22 @@ export async function enregistrerLimites(formData: FormData) {
 
   revalidatePath("/admin/offres");
   retour(`Limites de l'offre ${offre} enregistrées.`, true);
+}
+
+export async function enregistrerTokensTuteur(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const offre = String(formData.get("tier") ?? "");
+  if (!OFFRES.includes(offre)) retour("Offre invalide.");
+  const brut = String(formData.get("school_tokens_per_day") ?? "").trim();
+  const plafond = brut === "" ? null : entier(brut, 1, 100000000);
+  if (brut !== "" && plafond === null) retour("Saisis un plafond de tokens positif, ou laisse le champ vide pour conserver le quota de questions.");
+  const { error } = await createAdminClient().from("tier_limits").update({ school_tokens_per_day: plafond }).eq("tier", offre);
+  if (error) retour("Le réglage des tokens n’a pas été enregistré.");
+  await logAdminAction({ actorId: acces.userId, action: "offer.school_tokens.updated", resourceType: "tier_limits", resourceId: offre });
+  revalidatePath("/admin/offres");
+  revalidatePath("/eleve");
+  revalidatePath("/eleve/tuteur");
+  retour(plafond === null ? "Quota de questions conservé." : "Crédit quotidien de tokens enregistré.", true);
 }
 
 // 200 FCFA est le minimum accepté au paiement.

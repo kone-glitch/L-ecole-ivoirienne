@@ -1,4 +1,4 @@
-﻿
+
 
 type Tour = { role: string; content: string };
 
@@ -67,8 +67,9 @@ export function nettoyer(texte: string): string {
 export async function demanderIA(
   _consigne: string,
   question: string,
-  historique: Tour[] = []
+  historique: Tour[] = [],
+  noterUsage?: (usageId: string) => void,
 ): Promise<string> {
   const { demanderIADepensee } = await import("./gemini-serveur");
-  return nettoyer(await demanderIADepensee(question, historique));
+  return nettoyer(await demanderIADepensee(question, historique, noterUsage));
 }

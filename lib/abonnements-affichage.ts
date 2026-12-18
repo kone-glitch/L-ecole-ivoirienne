@@ -1,6 +1,7 @@
 export type LimitesOffre = {
   tier: string;
   ai_questions_per_day: number;
+  school_tokens_per_day?: number | null;
   quizzes_per_day: number | null;
   max_children: number;
   can_download: boolean;
@@ -44,7 +45,9 @@ export function avantagesOffre(limites: LimitesOffre | null | undefined, bibliot
   if (!limites) return [];
 
   return [
-    `${limites.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(limites.ai_questions_per_day)} messages question + réponse)`,
+    limites.school_tokens_per_day != null
+      ? `${limites.school_tokens_per_day.toLocaleString("fr-CI")} tokens par jour pour le tuteur scolaire`
+      : `${limites.ai_questions_per_day} échanges au tuteur par jour (jusqu’à ${messagesEstimesPourEchanges(limites.ai_questions_per_day)} messages question + réponse)`,
     // N'afficher que des avantages réellement disponibles : les quiz ne sont pas encore
     // proposés et l'espace parent est le même pour toutes les offres.
     limites.tier === "gratuit" ? SANS_BIBLIOTHEQUE : accesDocuments(limites.can_download, bibliotheque),

@@ -55,7 +55,7 @@ export default async function Home() {
   ] = await Promise.all([
     supabase
       .from("tier_limits")
-      .select("tier, ai_questions_per_day, quizzes_per_day, max_children, can_download, detailed_ai, full_dashboard"),
+      .select("*"),
     supabase
       .from("resources")
       .select("id, title, type, exam_year, level_id, subject_id")

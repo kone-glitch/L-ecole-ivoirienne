@@ -17,6 +17,7 @@ export async function repondreAvecBudget(
   historique: Tour[],
   obtenirUtilisateur: () => Promise<string | null>,
   repondre: (demande: Demande) => Promise<ReponseTuteur>,
+  noterUsage?: (usageId: string) => void,
 ): Promise<string> {
   const utilisateurId = await obtenirUtilisateur();
   if (!utilisateurId || !demande.trim() || demande.length > 50000) throw new Error("IA_INDISPONIBLE");
@@ -42,8 +43,10 @@ export async function repondreAvecBudget(
     historique: messages,
   });
   if (resultat.statut === "erreur") {
+    if (resultat.code === "quota_portefeuille") throw new Error("TOKENS_INSUFFISANTS");
     if (/^(budget_|quota_)/.test(resultat.code)) throw new Error("TROP_DE_DEMANDES");
     throw new Error("IA_INDISPONIBLE");
   }
+  if (resultat.statut === "reponse" && resultat.usageId) noterUsage?.(resultat.usageId);
   return resultat.texte;
 }
