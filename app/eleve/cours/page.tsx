@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import LienQuizDuCours from "../quiz/LienQuizDuCours";
+import Contenu from "../tuteur/Contenu";
 import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
@@ -55,8 +56,8 @@ export default async function Page({
             <p>Découverte gratuite · {lecon.matiere}</p>
             <h1 className="text-2xl font-bold">{lecon.titre}</h1>
           </header>
-          <article className="student-document-card mb-6 whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:hidden">
-            {lecon.body}
+          <article className="student-document-card mb-6 min-w-0 break-words rounded-lg border bg-white p-5 leading-relaxed print:hidden">
+            <Contenu texte={lecon.body} />
           </article>
           <LienQuizDuCours id={id} supabase={supabase} />
           <InvitationBibliotheque />
