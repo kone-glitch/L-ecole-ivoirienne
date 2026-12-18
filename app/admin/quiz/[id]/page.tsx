@@ -7,7 +7,7 @@ import { elevesInscrits, notesClasse, suitLaMatiere, venuPourAutreChose } from "
 import { destinataires } from "@/lib/destinataires-examen";
 import { dateLisible, dureeLisible, etatExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publierClassement, publierQuiz, programmerPaiementGrand } from "../actions";
+import { publierClassement, publierQuiz, programmerPaiementGrand, modifierTarifGrand } from "../actions";
 import TableauClassement from "../../classements/TableauClassement";
 import EmailClasse from "./EmailClasse";
 import { ChangerLien, NotesGiga } from "./Giga";
@@ -112,6 +112,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {prix !== null ? <section className="mb-6 rounded-lg border p-4">
         <h2 className="font-semibold">Paiement à l’unité : {prix} FCFA</h2>
+        {acces.isPrincipal && !termine ? <form action={modifierTarifGrand} className="mt-3 flex flex-wrap gap-2">
+          <input type="hidden" name="id" value={examen.id} />
+          <label>Nouveau tarif <select name="tarif" defaultValue={prix} className="rounded border p-2">
+            <option value="200">200 FCFA</option><option value="250">250 FCFA</option>
+          </select></label>
+          <button className="rounded bg-emerald-900 px-3 py-2 text-white">Modifier le tarif</button>
+          <p className="w-full">Le nouveau prix s’applique seulement aux nouvelles commandes.</p>
+        </form> : null}
+        {reglages === "tarif" ? <p role="status">Tarif enregistré pour les nouvelles commandes.</p> : reglages === "tarif-erreur" ? <p role="alert">Le tarif n’a pas été modifié.</p> : null}
         <form action={programmerPaiementGrand} className="mt-3 grid gap-3">
           <input type="hidden" name="id" value={examen.id} />
           {examen.ouvre_le ? <>

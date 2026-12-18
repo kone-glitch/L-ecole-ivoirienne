@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAdminPermission } from "@/lib/admin-access";
+import { requireAdminPermission, requirePrincipalAdmin } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { citeLecon, lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { matiereDeLaClasse } from "@/lib/matieres-classe";
@@ -283,4 +283,21 @@ export async function programmerPaiementGrand(formData: FormData) {
   revalidatePath("/eleve/examens");
   revalidatePath("/parent/examens");
   redirect(`${base}?reglages=ok`);
+}
+
+export async function modifierTarifGrand(formData: FormData) {
+  const acces = await requirePrincipalAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) retour(REFUS.introuvable);
+  const base = `/admin/quiz/${id}`;
+  const tarif = Number(formData.get("tarif"));
+  if (tarif !== 200 && tarif !== 250) redirect(`${base}?reglages=tarif-erreur`);
+  const { data, error } = await createAdminClient().rpc("examen_tarif_administrer", { p_quiz: id, p_tarif: tarif });
+  if (error || data !== true) redirect(`${base}?reglages=tarif-erreur`);
+  await logAdminAction({ actorId: acces.userId, action: "examen.payment.price", resourceType: "quiz",
+    resourceId: id, details: { tarif } });
+  revalidatePath(base);
+  revalidatePath("/eleve/examens", "layout");
+  revalidatePath("/parent/examens");
+  redirect(`${base}?reglages=tarif`);
 }

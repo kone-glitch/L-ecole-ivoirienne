@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     <header className="parent-page-heading">
       <div>
         <h1 className="text-2xl font-bold">Grands examens</h1>
-        <p>Inscrivez votre enfant à un grand examen : 250 FCFA par nouvelle inscription.</p>
+        <p>Inscrivez votre enfant à un grand examen au tarif affiché.</p>
       </div>
       <Link className="parent-button parent-button-secondary" href={choisi ? `/parent/offres?enfant=${choisi.id}` : "/parent/offres"}>
         Gérer l’abonnement
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {enfants.map((e) => <Link key={e.id} href={`/parent/examens?enfant=${e.id}`} aria-current={e.id === choisi?.id ? "page" : undefined}>{e.full_name}</Link>)}
     </nav>}
     {paiement === "email" ? <p role="alert" className="my-4">Vérifiez l’adresse e-mail de votre compte pour recevoir le justificatif.</p> : null}
-    {paiement === "indisponible" ? <p role="alert" className="my-4">Le paiement n’a pas pu démarrer. Si un règlement est déjà en cours, ne payez pas une seconde fois.</p> : null}
+    {paiement === "indisponible" ? <p role="alert" className="my-4">Le paiement n’a pas pu démarrer. Vérifiez le montant et les horaires. Si un règlement est déjà en cours, ne payez pas une seconde fois.</p> : null}
     {erreurEnfants || error ? <p role="alert">Impossible de charger les examens pour le moment.</p>
       : !choisi ? <p>{enfants?.length ? "Sélectionnez l’un de vos enfants." : "Aucun enfant n’est lié à ce compte."}</p>
       : !epreuves.length ? <p>Aucun grand examen à régler pour le moment pour {choisi.full_name}.</p>
@@ -49,6 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             : <form action={payerExamenEnfant} className="mt-3">
               <input type="hidden" name="enfant" value={choisi.id} />
               <input type="hidden" name="examen" value={e.examen} />
+              <input type="hidden" name="tarifAffiche" value={e.montant} />
               <p>Épreuve à rendre avant {dateLisible(e.ferme)} pour tous les élèves.</p>
               <button className="parent-button parent-button-primary">
                 {e.etat === "mon_paiement" ? (e.paiements_ouverts ? `Retrouver mon règlement de ${e.montant} FCFA` : "Vérifier mon règlement") : `Régler ${e.montant} FCFA`}

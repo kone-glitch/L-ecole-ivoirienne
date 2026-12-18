@@ -93,14 +93,15 @@ export async function reconcilierExamensRecents(montant: number | null): Promise
   return res.filter((r) => r.status === "fulfilled" && r.value === "confirme").length;
 }
 
-export async function ouvrirPaiementExamen(input: { eleve: string; parent?: string; examen: string; email: string; nom: string }) {
+export async function ouvrirPaiementExamen(input: { eleve: string; parent?: string; examen: string; email: string; nom: string; tarifAffiche: number }) {
   const payeur = input.parent ?? input.eleve;
   if (!ID.test(input.examen) || !ID.test(input.eleve) || !ID.test(payeur) || !input.email) return null;
+  if (input.tarifAffiche !== 200 && input.tarifAffiche !== 250) return null;
   const admin = createAdminClient();
   const { data: tarif } = await admin.from("quiz").select("prix_unitaire_xof").eq("id", input.examen).maybeSingle();
   if (!tarif || !examenCheckoutDisponible(tarif.prix_unitaire_xof)) return null;
-  const { data, error } = await admin.rpc("examen_paiement_reserver", {
-    p_payeur: payeur, p_eleve: input.eleve, p_examen: input.examen, p_fournisseur: fournisseurExamen(),
+  const { data, error } = await admin.rpc("examen_paiement_reserver_prix", {
+    p_payeur: payeur, p_eleve: input.eleve, p_examen: input.examen, p_fournisseur: fournisseurExamen(), p_tarif_affiche: input.tarifAffiche,
   });
   const reservation = data?.[0];
   if (error || !reservation || !examenCheckoutDisponible(reservation.montant)) return null;

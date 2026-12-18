@@ -111,7 +111,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <section className="quiz-carte examen-communique" aria-label="Inscription à l’examen">
           <h2>{enCours ? "Règlement engagé" : `Inscription : ${prix} FCFA`}</h2>
           <p>Ce paiement concerne uniquement cet examen. Le sujet et, si nécessaire, le lien de dépôt deviennent accessibles à l’ouverture après confirmation.</p>
-          {paiement === "indisponible" ? <p role="alert">Le règlement n’a pas pu démarrer. Réessaie plus tard ; si tu as déjà payé, ne paie pas une seconde fois et contacte le support.</p> : null}
+          {paiement === "indisponible" ? <p role="alert">Le règlement n’a pas pu démarrer. Vérifie le montant et les horaires, puis réessaie ; si tu as déjà payé, ne paie pas une seconde fois et contacte le support.</p> : null}
           {paiement === "email" ? <p role="alert">Renseigne et confirme une adresse email dans ton compte pour recevoir le justificatif.</p> : null}
           {etat === "avenir" ? <p>Inscriptions à partir du {dateLisible(examen.ouvre_le)}.</p> : null}
           {paiementOuvert ? <p>Inscriptions jusqu’au {dateLisible(new Date(finPaiement).toISOString())}. Tous les élèves rendent leur copie avant la même heure.</p> : null}
@@ -119,6 +119,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             : enCours && moiPayeur && !paiementOuvert ? <Link href={`/eleve/examens/paiement-retour?p=${enCours.id}`}>Vérifier mon règlement de {enCours.montant_xof} FCFA</Link>
             : paiementOuvert && examenCheckoutDisponible(prix) ? <form action={payerExamen} className="quiz-actions">
             <input type="hidden" name="examen" value={examen.id} />
+            <input type="hidden" name="tarifAffiche" value={enCours?.montant_xof ?? prix} />
             <BoutonCorriger texte={enCours ? `Retrouver mon règlement de ${enCours.montant_xof} FCFA` : `Régler ${prix} FCFA`} attente="Vérification…" />
           </form> : etat === "avenir" ? null : <p>Les nouvelles inscriptions ne sont pas disponibles pour le moment.</p>}
         </section>

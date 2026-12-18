@@ -194,6 +194,28 @@ test("achat d’un examen : montant et référence exacts, classe, plage horaire
     await attacher(second.commande_id,id(52));
     assert.equal(await confirmer(second.commande_id,id(52),250,id(53)),true);
     assert.equal(await get(PREMIUM,q),true);
+    await db.exec(migration("20270313_examens_tarif_administrable"));
+    const tarif = async (examen: string, valeur: number) =>
+      (await row("select examen_tarif_administrer($1,$2) ok",[examen,valeur])).ok;
+    const reserverMontantVu = (payeur: string, eleve: string, examen: string, vu: number) =>
+      row("select * from examen_paiement_reserver_prix($1,$2,$3,'saspay',$4)",[payeur,eleve,examen,vu]);
+    const q2 = (await row("select quiz_enregistrer(null,'Grand tarif',1,1,'[]'::jsonb,180,true,'Un sujet fictif vraiment assez long.','premium') id")).id;
+    await run("select examen_lancer($1,$2,$3,'','https://wa.me/2250700000000')",[q2,dates.debut,dates.fin]);
+    assert.equal(await tarif(q2,201),false);
+    assert.equal(await tarif(classique,200),false);
+    assert.equal((await reserverMontantVu(PREMIUM,PREMIUM,q2,249)),undefined);
+    const avant = await reserverMontantVu(PARENT,GRATUIT,q2,250);
+    assert.equal(avant.montant,250);
+    assert.equal(await tarif(q2,200),true);
+    assert.equal(await tarif(q,200),true);
+    assert.equal(await get(GRATUIT,q),true,"un achat confirmé ne change pas de montant ni de droit");
+    assert.equal(await peutContinuer(avant.commande_id,PARENT),true,"la tentative antérieure reste valable");
+    assert.equal((await reserverMontantVu(PARENT,GRATUIT,q2,250)).commande_id,avant.commande_id);
+    assert.equal(await reserverMontantVu(PREMIUM,PREMIUM,q2,250),undefined,"pas de changement de montant sur page périmée");
+    assert.equal((await reserverMontantVu(PREMIUM,PREMIUM,q2,200)).montant,200,"nouvelle commande au montant affiché validé");
+    await attacher(avant.commande_id,id(54));
+    assert.equal(await confirmer(avant.commande_id,id(54),250,id(55)),true);
+    assert.equal(await get(GRATUIT,q2),true);
     // On déplace l'horloge de la fenêtre en test, pas le paiement ni l'édition.
     await run("update quiz set ouvre_le=now()-interval '4 hours', ferme_le=now()-interval '1 hour' where id=$1",[q]);
     assert.equal(await get(GRATUIT,q),false,"fermeture commune");
@@ -207,6 +229,8 @@ test("achat d’un examen : montant et référence exacts, classe, plage horaire
     await assert.rejects(reserver(PARENT,GRATUIT,grandParent),/permission denied/);
     await assert.rejects(catalogue(PARENT,GRATUIT),/permission denied/);
     await assert.rejects(run("select * from examen_paiements"),/permission denied/);
+    await assert.rejects(tarif(q2,200),/permission denied/);
+    await assert.rejects(reserverMontantVu(PREMIUM,PREMIUM,q2,200),/permission denied/);
     await db.exec("reset role");
   } finally { await db.close(); }
 });

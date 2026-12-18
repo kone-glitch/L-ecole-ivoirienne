@@ -57,7 +57,7 @@ export async function rendreCopie(session: string, donnees: FormData): Promise<v
   if (error) throw new Error("Correction impossible.");
 }
 
-/** Le serveur déduit l’élève et le prix ; le formulaire ne donne que l’identifiant de l’examen. */
+/** Le serveur déduit l’élève et le prix. Le tarif affiché sert seulement à détecter une page périmée. */
 export async function payerExamen(formData: FormData) {
   const { userId, supabase, niveauId } = await accesQuiz();
   const id = String(formData.get("examen") ?? "");
@@ -70,6 +70,6 @@ export async function payerExamen(formData: FormData) {
   if (!email || (domaine && email.toLowerCase().endsWith(`@${domaine}`))) {
     redirect(`/eleve/examens/${id}?paiement=email`);
   }
-  const url = await ouvrirPaiementExamen({ eleve: userId, examen: id, email, nom: "Élève École Ivoirienne" });
+  const url = await ouvrirPaiementExamen({ eleve: userId, examen: id, email, nom: "Élève École Ivoirienne", tarifAffiche: Number(formData.get("tarifAffiche")) });
   redirect(url ?? refuse);
 }

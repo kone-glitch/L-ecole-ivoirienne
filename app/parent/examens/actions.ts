@@ -16,7 +16,7 @@ export async function payerExamenEnfant(formData: FormData) {
   if (!user.email || !user.email_confirmed_at) redirect(`${retour}&paiement=email`);
   // La réservation revérifie ce lien côté base, avec verrou sur le profil de l’enfant.
   const url = await ouvrirPaiementExamen({
-    eleve: enfant, parent: user.id, examen, email: user.email, nom: profil.full_name ?? "Parent École Ivoirienne",
+    eleve: enfant, parent: user.id, examen, email: user.email, nom: profil.full_name ?? "Parent École Ivoirienne", tarifAffiche: Number(formData.get("tarifAffiche")),
   });
   redirect(url ?? `${retour}&paiement=indisponible`);
 }
