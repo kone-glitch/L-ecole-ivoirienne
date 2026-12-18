@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { conversionAffichage, texteEquivalences, totalTokensMesures } from "@/lib/tokens-tuteur";
+import { totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
 import PortefeuilleTokens from "./PortefeuilleTokens";
@@ -38,7 +38,7 @@ export default async function Page({
   const debutJour = `${aujourdhui}T00:00:00.000Z`;
   const finJour = new Date(Date.parse(debutJour) + 86_400_000).toISOString();
   const admin = createAdminClient();
-  const [{ data: lim }, { data: usage }, tokens, affichage, portefeuille, niveau] = await Promise.all([
+  const [{ data: lim }, { data: usage }, tokens, portefeuille, niveau] = await Promise.all([
     supabase
       .from("tier_limits")
       .select("can_download, ai_questions_per_day")
@@ -58,16 +58,12 @@ export default async function Page({
       .gte("created_at", debutJour)
       .lt("created_at", finJour)
       .limit(1000),
-    admin.from("ai_display_settings").select("*").eq("singleton", true).maybeSingle(),
     lirePortefeuilleTuteur(user.id),
     moi.level_id ? supabase.from("levels").select("name").eq("id", moi.level_id).maybeSingle() : null,
   ]);
   const totalTokens = tokens.error ? null : totalTokensMesures(tokens.data, tokens.count);
   const nombre = new Intl.NumberFormat("fr-CI");
   const nombreTokens = totalTokens === null ? null : nombre.format(totalTokens);
-  const conversion = conversionAffichage(affichage.error ? null : affichage.data);
-  const equivalents = texteEquivalences(totalTokens, conversion);
-  const equivalentsPortefeuille = portefeuille.statut === "actif" ? texteEquivalences(portefeuille.consommes, conversion) : null;
   const peutTelecharger = Boolean(lim?.can_download);
   const limite = lim?.ai_questions_per_day ?? null;
   const utilisees = usage?.ai_questions ?? 0;
@@ -100,12 +96,11 @@ export default async function Page({
         <div>
           {portefeuille.statut !== "ancien" ? (
             <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null}
-              detail={portefeuille.statut === "actif" ? `Renouvelé à minuit, heure d’Abidjan${equivalentsPortefeuille === null ? "" : ` · Consommés : ${equivalentsPortefeuille}`}` : undefined} />
+              consommes={portefeuille.statut === "actif" ? portefeuille.consommes : null} />
           ) : <p className="inline-flex w-fit flex-wrap items-baseline gap-x-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
             aria-live="polite">
             <span>Tokens mesurés aujourd’hui</span>
             <strong className="tabular-nums text-emerald-900">{nombreTokens ?? "Indisponible"}</strong>
-            {equivalents !== null ? <span>{equivalents}</span> : null}
             <span className="text-xs text-slate-600">Sans effet sur ton quota de questions</span>
           </p>}
         </div>

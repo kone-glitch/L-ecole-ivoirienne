@@ -2,8 +2,6 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
 import PortefeuilleTokens from "./tuteur/PortefeuilleTokens";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { conversionAffichage, texteEquivalences } from "@/lib/tokens-tuteur";
 import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import QuotaUtilise from "./QuotaUtilise";
 import CodeFamille from "./CodeFamille";
@@ -38,7 +36,7 @@ export default async function Page({
   const { data: niveau } = await supabase.from("levels").select("name").eq("id", moi.level_id).single();
   const etat = await etatAbonnement(user.id);
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: limites }, { data: usage }, tuteur, portefeuille, affichage] = await Promise.all([
+  const [{ data: limites }, { data: usage }, tuteur, portefeuille] = await Promise.all([
     supabase.from("tier_limits").select("ai_questions_per_day").eq("tier", etat.offre).single(),
     supabase
       .from("usage_daily")
@@ -48,12 +46,8 @@ export default async function Page({
       .maybeSingle(),
     identiteTuteur(),
     lirePortefeuilleTuteur(user.id),
-    createAdminClient().from("ai_display_settings").select("*").eq("singleton", true).maybeSingle(),
   ]);
 
-  const equivalents = portefeuille.statut === "actif"
-    ? texteEquivalences(portefeuille.consommes, conversionAffichage(affichage.error ? null : affichage.data))
-    : null;
   const utilisees = usage?.ai_questions ?? 0;
   const limite = limites?.ai_questions_per_day ?? null;
   const quotaAtteint = portefeuille.statut === "actif" ? portefeuille.solde === 0
@@ -66,7 +60,7 @@ export default async function Page({
       <section className="student-chat-stage">
         <div className="student-chat-brand-heading">
           <div>
-            {portefeuille.statut !== "ancien" ? <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null} detail={equivalents ? `Consommés : ${equivalents}` : undefined} /> : null}
+            {portefeuille.statut !== "ancien" ? <PortefeuilleTokens solde={portefeuille.statut === "actif" ? portefeuille.solde : null} plafond={portefeuille.statut === "actif" ? portefeuille.plafond : null} consommes={portefeuille.statut === "actif" ? portefeuille.consommes : null} /> : null}
           </div>
           <LogoEcoleChat />
         </div>
