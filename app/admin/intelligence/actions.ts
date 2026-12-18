@@ -152,16 +152,21 @@ export async function reglerModelesOffre(formData: FormData) {
   if (!["gratuit", "standard", "premium"].includes(offre) || !principal) retour("Choisis un modèle principal.");
   if (secours === principal) retour("Le modèle de secours doit être différent du modèle principal.");
 
-  // Ces modèles répondent aux élèves : ils doivent être autorisés et
-  // vérifiés pour un public mineur avant d'être enregistrés pour une offre.
+  // Les modèles répondant aux élèves doivent être autorisés. Un principal
+  // non vérifié pour les mineurs exige un secours marqué minors_verified.
   const ids = [principal, ...(secours ? [secours] : [])];
   const { data: modeles, error: erreurModeles } = await createAdminClient()
     .from("ai_models")
     .select("id, enabled, minors_verified")
     .in("id", ids);
   if (erreurModeles || modeles?.length !== ids.length) retour("Le modèle choisi est introuvable.");
-  const modeleBloque = (modeles ?? []).find((m) => !m.enabled || !m.minors_verified);
-  if (modeleBloque) retour("Chaque modèle d'une offre élève doit être autorisé et vérifié pour un public mineur.");
+  const modeleBloque = (modeles ?? []).find((m) => !m.enabled);
+  if (modeleBloque) retour("Chaque modèle d'une offre élève doit être autorisé.");
+  const principalModele = (modeles ?? []).find((m) => m.id === principal);
+  const secoursModele = secours ? (modeles ?? []).find((m) => m.id === secours) : null;
+  if (principalModele && !principalModele.minors_verified && !secoursModele?.minors_verified) {
+    retour("Un modèle réservé aux majeurs doit avoir un modèle de secours vérifié pour les élèves mineurs.");
+  }
 
   const { data, error } = await createAdminClient()
     .from("ai_tier_models")
