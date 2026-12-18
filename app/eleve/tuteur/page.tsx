@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { totalTokensMesures } from "@/lib/tokens-tuteur";
 import Link from "next/link";
 import { Download, MessageCirclePlus } from "lucide-react";
 import QuotaUtilise from "../QuotaUtilise";
@@ -29,7 +31,10 @@ export default async function Page({
 
   const { data: offre } = await supabase.rpc("current_tier", { p_user: user.id });
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [{ data: lim }, { data: usage }] = await Promise.all([
+  // Abidjan reste à UTC+0. Le compte vient de la session, jamais de l'URL.
+  const debutJour = `${aujourdhui}T00:00:00.000Z`;
+  const finJour = new Date(Date.parse(debutJour) + 86_400_000).toISOString();
+  const [{ data: lim }, { data: usage }, tokens] = await Promise.all([
     supabase
       .from("tier_limits")
       .select("can_download, ai_questions_per_day")
@@ -41,7 +46,18 @@ export default async function Page({
       .eq("student_id", user.id)
       .eq("day", aujourdhui)
       .maybeSingle(),
+    createAdminClient()
+      .from("ai_usage")
+      .select("input_tokens, output_tokens", { count: "exact" })
+      .eq("user_id", user.id)
+      .eq("envelope", "pedagogie")
+      .in("status", ["settled", "assumed"])
+      .gte("created_at", debutJour)
+      .lt("created_at", finJour)
+      .limit(1000),
   ]);
+  const totalTokens = tokens.error ? null : totalTokensMesures(tokens.data, tokens.count);
+  const nombreTokens = totalTokens === null ? null : new Intl.NumberFormat("fr-CI").format(totalTokens);
   const peutTelecharger = Boolean(lim?.can_download);
   const limite = lim?.ai_questions_per_day ?? null;
   const utilisees = usage?.ai_questions ?? 0;
@@ -78,6 +94,12 @@ export default async function Page({
             <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} />
             <span><strong>{tuteur.nom}</strong><small>{tuteur.fonction}</small></span>
           </div>
+          <p className="inline-flex w-fit flex-wrap items-baseline gap-x-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+            aria-live="polite">
+            <span>Tokens mesurés aujourd’hui</span>
+            <strong className="tabular-nums text-emerald-900">{nombreTokens ?? "Indisponible"}</strong>
+            <span className="text-xs text-slate-600">Sans effet sur ton quota de questions</span>
+          </p>
           <div className="flex flex-wrap gap-2">
             {c && messages && messages.length > 0 ? (
               <a
