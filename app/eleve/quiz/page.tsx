@@ -14,15 +14,16 @@ const ERREURS: Record<string, string> = {
   indisponible: "Ce quiz n’a pas pu être corrigé. Réessaie dans un instant.",
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
-  const { erreur } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; type?: string }> }) {
+  const { erreur, type } = await searchParams;
+  const devoirs = type === "devoirs";
   const { supabase, userId, niveauId, autorise, peut } = await accesQuiz();
 
   const entete = (
     <header className="student-page-header">
       <div>
         <span className="student-page-eyebrow">Entraîne-toi</span>
-        <h1 className="font-display text-3xl font-extrabold leading-tight">Quiz</h1>
+        <h1 className="font-display text-3xl font-extrabold leading-tight">{devoirs ? "Devoirs" : "Quiz"}</h1>
         <p>Réponds, vois ta note et découvre les points à revoir.</p>
       </div>
       <Link href="/eleve/quiz/resultats" className="student-button student-button-secondary">
@@ -38,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <p>
             <strong>Réservé aux offres {await offresAvec("quiz_examens")}.</strong>
           </p>
-          <p>Les quiz ne sont pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
+          <p>Les quiz et devoirs ne sont pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
           <Link href="/eleve/offres" className="student-button student-button-primary">
             Voir les abonnements
           </Link>
@@ -52,6 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
       .eq("level_id", niveauId ?? 0)
       .is("duree_minutes", null)
+      .eq("devoir", devoirs)
       .order("title"),
     supabase
       .from("quiz_attempts")
@@ -95,6 +97,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <main className="quiz-page">
       {entete}
+      <nav aria-label="Types d’entraînement" className="mb-4 flex flex-wrap gap-2">
+        <Link href="/eleve/quiz" aria-current={!devoirs ? "page" : undefined} className="student-button student-button-secondary">Quiz</Link>
+        <Link href="/eleve/quiz?type=devoirs" aria-current={devoirs ? "page" : undefined} className="student-button student-button-secondary">Devoirs</Link>
+      </nav>
       {erreur && ERREURS[erreur] ? (
         <p role="alert" className="quiz-alerte">
           {ERREURS[erreur]}
@@ -105,7 +111,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           Les quiz n’ont pas pu être chargés. Recharge la page.
         </p>
       ) : matieres.size === 0 ? (
-        <p className="student-empty-state">Aucun quiz pour ta classe pour l’instant.</p>
+        <p className="student-empty-state">{devoirs ? "Aucun devoir pour ta classe pour l’instant." : "Aucun quiz pour ta classe pour l’instant."}</p>
       ) : (
         [...matieres]
           .sort(([a], [b]) => estTerminaleD(niveau?.name)

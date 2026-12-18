@@ -29,6 +29,7 @@ export async function enregistrerQuiz(
   const matiere = Number(formData.get("subject_id"));
   // Examen blanc : durée obligatoire. Quiz : pas de durée.
   const examen = formData.get("genre") === "examen";
+  const devoir = formData.get("genre") === "devoir";
   const giga = formData.get("genre") === "giga";
   const duree = examen || giga ? Number(formData.get("duree")) : null;
   // Un examen n'a jamais de leçon : la base l'efface aussi.
@@ -52,7 +53,7 @@ export async function enregistrerQuiz(
   if (!erreurs.length && !(await matiereDeLaClasse(niveau, matiere))) erreurs.push("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (erreurs.length) return { erreurs: erreurs.slice(0, 12) };
 
-  const { data, error } = await createAdminClient().rpc("quiz_enregistrer", {
+  const { data, error } = await createAdminClient().rpc("quiz_enregistrer_avec_devoir", {
     p_id: UUID.test(id) ? id : null,
     p_title: titre,
     p_level: niveau,
@@ -62,27 +63,19 @@ export async function enregistrerQuiz(
     p_giga: giga,
     p_sujet: sujet,
     p_offre: formData.get("offre") === "premium" ? "premium" : "standard",
+    p_devoir: devoir, p_lecon: lecon || null, p_lecon_no: numero ?? null,
   });
+  if (error?.message.includes("Type verrouillé")) return { erreurs: ["Le type d’une épreuve publiée ou déjà notée ne peut pas changer. Créez un nouvel élément."] };
   if (error?.message.includes("Examen lancé")) return { erreurs: ["Cet examen est lancé. Arrêtez-le avant de le modifier."] };
   if (error || !data) return { erreurs: ["Le quiz n’a pas pu être enregistré. Réessayez."] };
-  const { data: avecLecon, error: erreurLecon } =
-    duree === null
-      ? await createAdminClient().from("quiz").update({ lecon: lecon || null, lecon_no: numero }).eq("id", data).select("id").maybeSingle()
-      : { data: true, error: null };
   await logAdminAction({
     actorId: acces.userId,
     action: id ? "quiz.updated" : "quiz.created",
     resourceType: "quiz",
     resourceId: data,
-    details: { title: titre, questions: questions.length, duree_minutes: duree, giga },
+    details: { title: titre, questions: questions.length, duree_minutes: duree, giga, devoir },
   });
   if (duree) redirect(`/admin/quiz/${data}`);
-  if (erreurLecon || !avecLecon) {
-    // Le quiz existe déjà : on ouvre sa modification, pour qu'un nouvel essai ne le crée pas en double.
-    revalidatePath("/admin/quiz");
-    revalidatePath("/eleve", "layout");
-    redirect(`/admin/quiz?id=${data}&erreur=${encodeURIComponent("Le quiz est enregistré, mais pas la leçon. Vérifiez le champ « Leçon », puis enregistrez de nouveau.")}`);
-  }
   retour(id ? "Modifications enregistrées." : "Enregistré et verrouillé. Déverrouillez-le quand vous voulez.", true);
 }
 

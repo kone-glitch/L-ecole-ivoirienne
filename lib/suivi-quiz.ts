@@ -13,13 +13,14 @@ export type Essai = {
   total: number;
   date: string;
   examen?: boolean;
+  categorie?: TypeNote;
   bilan?: BilanCopie | null;
 };
 
 export type NotionARevoir = { notion: string; matiere: string; erreurs: number };
 export type BilanMatiere = { matiere: string; quiz: number; moyenne: number; fausses: number; sautees: number; tendance: Tendance | null };
 
-const cle = (e: Essai) => e.quizId ?? `titre:${e.matiere}:${e.titre}`;
+const cle = (e: Essai) => e.quizId ?? `titre:${e.categorie ?? e.examen}:${e.matiere}:${e.titre}`;
 export const sur20 = (score: number, total: number) => (total > 0 ? (score / total) * 20 : 0);
 const arrondi = (n: number) => Math.round(n * 10) / 10;
 const moyenne = (essais: Essai[]) => arrondi(essais.reduce((s, e) => s + sur20(e.score, e.total), 0) / essais.length);
@@ -120,6 +121,7 @@ export type Epreuve = {
   fermeLe: string | null;
   /** Giga examen : date d'envoi des notes aux élèves. */
   notesLe: string | null;
+  devoir?: boolean;
 };
 
 /**
@@ -147,3 +149,33 @@ export function pasFaits(
 }
 
 export const note = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+
+export const COEFFICIENTS = { quiz: 1, devoir: 2, examen_blanc: 2, grand_examen: 3 } as const;
+export type TypeNote = keyof typeof COEFFICIENTS | "examen_non_classe";
+export const TYPES_NOTES = Object.keys(COEFFICIENTS) as (keyof typeof COEFFICIENTS)[];
+export const LIBELLES_NOTES: Record<TypeNote, string> = {
+  quiz: "Quiz", devoir: "Devoirs", examen_blanc: "Examens blancs",
+  grand_examen: "Grands examens", examen_non_classe: "Ancien examen non classé",
+};
+
+export function typeNote(e: Pick<Essai, "categorie" | "examen">): TypeNote {
+  if (e.categorie === "examen_non_classe" || TYPES_NOTES.some((type) => type === e.categorie)) return e.categorie!;
+  return e.examen ? "examen_non_classe" : "quiz";
+}
+
+/** Une moyenne par type, puis une pondération par type (pas par nombre de tentatives).
+ * Les catégories absentes et les anciennes notes sans type identifiable ne sont pas des zéros.
+ */
+export function bilanPondere(essais: Essai[]) {
+  const notes = derniersEssais(essais.filter((e) =>
+    Number.isFinite(e.score) && Number.isFinite(e.total) && e.total > 0 && e.score >= 0 && e.score <= e.total));
+  const categories = TYPES_NOTES.map((type) => {
+    const groupe = notes.filter((e) => typeNote(e) === type);
+    const moyenne = groupe.length ? groupe.reduce((s, e) => s + sur20(e.score, e.total), 0) / groupe.length : null;
+    return { type, coefficient: COEFFICIENTS[type], moyenne, nombre: groupe.length };
+  });
+  const prises = categories.filter((c) => c.moyenne !== null);
+  const moyenne = prises.length ? arrondi(prises.reduce((s, c) => s + c.moyenne! * c.coefficient, 0)
+    / prises.reduce((s, c) => s + c.coefficient, 0)) : null;
+  return { moyenne, categories, anciennesNonClassees: notes.filter((e) => typeNote(e) === "examen_non_classe").length };
+}

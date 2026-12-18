@@ -4,8 +4,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   bilan,
+  bilanPondere,
+  LIBELLES_NOTES,
+  typeNote,
+  type TypeNote,
   bilanLisible,
-  derniersEssais,
   erreursLisibles,
   note,
   notionsFragiles,
@@ -32,7 +35,7 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
   const [{ data: quiz, error }, { data: sessions, error: refus }, { data: offre, error: sansOffre }, speciales] = await Promise.all([
     admin
       .from("quiz")
-      .select("id, title, subject_id, offre, published, duree_minutes, giga, created_at, ouvre_le, ferme_le, classement_le, subjects(name)")
+      .select("id, title, subject_id, offre, published, duree_minutes, giga, devoir, created_at, ouvre_le, ferme_le, classement_le, subjects(name)")
       .eq("level_id", eleve.level_id ?? 0)
       .eq("published", true),
     admin.from("examen_sessions").select("quiz_id").eq("student_id", eleveId),
@@ -51,6 +54,7 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
       publie: q.published,
       examen: q.duree_minutes !== null,
       giga: q.giga,
+      devoir: q.devoir,
       creeLe: q.created_at,
       ouvreLe: q.ouvre_le,
       fermeLe: q.ferme_le,
@@ -73,11 +77,12 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
 
 function PasFaits({ liste, pour, devoirs }: { liste: Epreuve[] | null; pour: "eleve" | "parent"; devoirs?: boolean }) {
   const examens = liste?.filter((e) => e.examen).length ?? 0;
-  const quiz = (liste?.length ?? 0) - examens;
+  const devoirsRestants = liste?.filter((e) => e.devoir).length ?? 0;
+  const quiz = (liste?.length ?? 0) - examens - devoirsRestants;
   const reste = (liste?.length ?? 0) - PAS_FAITS_MAX;
   return (
     <section className="suivi-carte">
-      <h2>{devoirs ? "Quiz à faire et examens manqués" : "Pas faits"}</h2>
+      <h2>{devoirs ? "Devoirs, quiz et examens manqués" : "Pas faits"}</h2>
       {!liste ? (
         <p>Cette liste n’a pas pu être chargée.</p>
       ) : !liste.length ? (
@@ -87,6 +92,7 @@ function PasFaits({ liste, pour, devoirs }: { liste: Epreuve[] | null; pour: "el
           <p className="suivi-resume">
             {[
               examens ? `${examens} examen${examens > 1 ? "s" : ""} manqué${examens > 1 ? "s" : ""}` : "",
+              devoirsRestants ? `${devoirsRestants} devoir${devoirsRestants > 1 ? "s" : ""} à faire` : "",
               quiz ? `${quiz} quiz pas encore fait${quiz > 1 ? "s" : ""}` : "",
             ].filter(Boolean).join(", ")}
           </p>
@@ -95,7 +101,7 @@ function PasFaits({ liste, pour, devoirs }: { liste: Epreuve[] | null; pour: "el
               <li key={e.id}>
                 <div>
                   {pour === "eleve" && !e.examen ? <Link href={`/eleve/quiz/${e.id}`}>{e.titre}</Link> : <strong>{e.titre}</strong>}
-                  <small>{e.examen ? "Examen blanc" : "Quiz"} · {e.matiere}{e.examen && e.fermeLe ? ` · fermé le ${jour(e.fermeLe)}` : ""}</small>
+                  <small>{e.examen ? (e.giga ? "Grand examen" : "Examen blanc") : e.devoir ? "Devoir" : "Quiz"} · {e.matiere}{e.examen && e.fermeLe ? ` · fermé le ${jour(e.fermeLe)}` : ""}</small>
                 </div>
               </li>
             ))}
@@ -119,16 +125,18 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
   // Corrige d'abord les examens abandonnés dont le temps est écoulé (la page a déjà vérifié le lien avec l'élève).
   if (!devoirs) await createAdminClient().rpc("examen_cloturer", { p_student: eleveId });
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const page = (debut: number) => supabase
     .from("quiz_attempts")
-    .select("id, quiz_id, quiz_title, score, total, created_at, examen, bilan, subjects(name)")
+    .select("id, quiz_id, quiz_title, score, total, created_at, examen, categorie_note, bilan, subjects(name)")
     .eq("student_id", eleveId)
     .order("created_at", { ascending: false })
-    .limit(ESSAIS_MAX);
+    .order("id", { ascending: false })
+    .range(debut, debut + ESSAIS_MAX - 1);
+  const { data, error } = await page(0);
   if (error)
     return <p role="alert" className="suivi-vide">{devoirs ? "Les devoirs n’ont pas pu être chargés. Rechargez la page." : "Les résultats n’ont pas pu être chargés. Recharge la page."}</p>;
 
-  const essais: Essai[] = (data ?? []).map((e) => ({
+  const convertir = (e: NonNullable<typeof data>[number]): Essai => ({
     id: e.id,
     quizId: e.quiz_id,
     titre: e.quiz_title ?? "Quiz",
@@ -137,8 +145,10 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
     total: e.total,
     date: e.created_at,
     examen: e.examen,
+    categorie: e.categorie_note as TypeNote,
     bilan: e.bilan,
-  }));
+  });
+  const essais = (data ?? []).map(convertir);
   const manques = await epreuvesPasFaites(eleveId, essais);
   if (devoirs) return <div className="suivi"><PasFaits liste={manques} pour={pour} devoirs /></div>;
   if (essais.length === 0)
@@ -158,17 +168,30 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
   const ecarts = progres(essais);
   const sur20 = (e: Essai) => (e.score / e.total) * 20;
   const courbe = essais.filter((e) => e.total > 0).slice(0, 10).reverse();
-  const moyenneDe = (matiere: string, examen: boolean) => {
-    const liste = derniersEssais(essais).filter((e) => e.matiere === matiere && Boolean(e.examen) === examen && e.total > 0);
-    return liste.length ? `${note(liste.reduce((s, e) => s + sur20(e), 0) / liste.length)}` : "–";
-  };
+  // La limite d’affichage de l’historique ne doit pas tronquer la moyenne.
+  const notesCompletes = [...essais];
+  let complet = true;
+  for (let debut = ESSAIS_MAX, taille = essais.length; taille === ESSAIS_MAX; debut += ESSAIS_MAX) {
+    const suite = await page(debut);
+    if (suite.error || !suite.data) { complet = false; break; }
+    taille = suite.data.length;
+    notesCompletes.push(...suite.data.map(convertir));
+  }
+  const pondere = complet ? bilanPondere(notesCompletes) : null;
+  const matieres = new Map<string, Essai[]>();
+  for (const e of notesCompletes) {
+    if (!matieres.has(e.matiere)) matieres.set(e.matiere, []);
+    matieres.get(e.matiere)!.push(e);
+  }
+  const releves = [...matieres.entries()].sort(([a], [b]) => a.localeCompare(b, "fr"));
+  const afficher = (moyenne: number | null | undefined) => moyenne == null ? "—" : `${note(moyenne)}/20`;
 
   return (
     <div className="suivi">
       <dl className="suivi-chiffres">
         <div>
-          <dt>Moyenne</dt>
-          <dd>{note(b.moyenne ?? 0)}<small>/20</small></dd>
+          <dt>Moyenne générale</dt>
+          <dd>{afficher(pondere?.moyenne)}</dd>
         </div>
         <div>
           <dt>Épreuves</dt>
@@ -179,7 +202,18 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
           <dd>{b.essais}</dd>
         </div>
       </dl>
-      <p className="suivi-aide">La moyenne compte la dernière note de chaque quiz et de chaque examen blanc.</p>
+      {!complet ? <p role="alert">La moyenne complète n’a pas pu être chargée.</p> : null}
+      {pondere ? <section className="suivi-carte">
+        <h2>Moyennes par type d’épreuve</h2>
+        <dl className="suivi-chiffres">
+          {pondere.categories.map((c) => <div key={c.type}>
+            <dt>{LIBELLES_NOTES[c.type]} · coef. {c.coefficient}</dt>
+            <dd>{afficher(c.moyenne)}</dd>
+          </div>)}
+        </dl>
+        <p className="suivi-aide">La dernière note de chaque épreuve compte. Une catégorie sans note ne compte pas dans la moyenne générale.</p>
+        {pondere.anciennesNonClassees ? <p className="suivi-aide">Les anciens examens dont le type est inconnu restent dans l’historique, sans entrer dans la moyenne.</p> : null}
+      </section> : null}
 
       {courbe.length > 1 ? (
         <section className="suivi-carte">
@@ -218,35 +252,32 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
 
       <PasFaits liste={manques} pour={pour} />
 
-      <section className="suivi-carte">
+      {complet ? <section className="suivi-carte">
         <h2>Relevé par matière</h2>
         <div className="suivi-releve">
           <table>
             <thead>
-              <tr><th scope="col">Matière</th><th scope="col">Quiz</th><th scope="col">Examens</th><th scope="col">Moyenne</th></tr>
+              <tr><th scope="col">Matière</th>{Object.entries(LIBELLES_NOTES).filter(([k]) => k !== "examen_non_classe").map(([type, label]) => <th key={type} scope="col">{label}</th>)}<th scope="col">Moyenne</th></tr>
             </thead>
             <tbody>
-              {b.matieres.map((m) => (
-                <tr key={m.matiere}>
-                  <th scope="row">
-                    {m.matiere}
-                    {erreursLisibles(m) ? <small>{erreursLisibles(m)}</small> : null}
-                  </th>
-                  <td>{moyenneDe(m.matiere, false)}</td>
-                  <td>{moyenneDe(m.matiere, true)}</td>
-                  <td>
-                    <strong>{note(m.moyenne)}/20</strong>
-                    {m.tendance ? <small className={`est-${m.tendance}`}>{TENDANCES[m.tendance]}</small> : null}
+              {releves.map(([matiere, notes]) => {
+                const ligne = bilanPondere(notes);
+                const m = b.matieres.find((x) => x.matiere === matiere);
+                return <tr key={matiere}>
+                  <th scope="row">{matiere}{m && erreursLisibles(m) ? <small>{erreursLisibles(m)}</small> : null}</th>
+                  {ligne.categories.map((c) => <td key={c.type}>{afficher(c.moyenne)}</td>)}
+                  <td><strong>{afficher(ligne.moyenne)}</strong>
+                    {m?.tendance ? <small className={`est-${m.tendance}`}>{TENDANCES[m.tendance]}</small> : null}
                   </td>
-                </tr>
-              ))}
+                </tr>;
+              })}
             </tbody>
           </table>
         </div>
         <p className="suivi-aide">
           Les réponses fausses et sautées sont celles du dernier essai de chaque épreuve. « En hausse » ou « En baisse » compare les notes récentes aux notes d’avant.
         </p>
-      </section>
+      </section> : null}
 
       <section className="suivi-carte">
         <h2>Derniers résultats</h2>
@@ -257,7 +288,7 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
               <li key={e.id}>
                 <div>
                   {pour === "eleve" ? <Link href={`/eleve/quiz/resultat/${e.id}`}>{e.titre}</Link> : <strong>{e.titre}</strong>}
-                  <small>{e.examen ? "Examen blanc · " : ""}{e.matiere} · {jour(e.date)}</small>
+                  <small>{`${LIBELLES_NOTES[typeNote(e)]} · `}{e.matiere} · {jour(e.date)}</small>
                   {e.bilan ? <small>{bilanLisible(e.bilan)}</small> : null}
                 </div>
                 <div>
