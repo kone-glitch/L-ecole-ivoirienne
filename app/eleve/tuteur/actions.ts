@@ -7,6 +7,7 @@ import { lirePortefeuilleTuteur } from "@/lib/portefeuille-tuteur";
 import { demanderIA } from "@/lib/gemini";
 import { chercherConnaissancesClair } from "@/lib/clair-knowledge";
 import { chercherExtraitsAutorises } from "@/lib/extraits-cours";
+import { reponseCourtoise } from "@/lib/ia/courtoisie";
 
 function retour(c: string | null, message: string): never {
   const base = c ? `/eleve/tuteur?c=${encodeURIComponent(c)}&` : "/eleve/tuteur?";
@@ -29,9 +30,11 @@ function retourQuota(conversationId: string | null = null): never {
 }
 
 export async function poserQuestion(formData: FormData) {
-  const question = String(formData.get("question") ?? "").trim().slice(0, 600);
+  const questionBrute = String(formData.get("question") ?? "").trim();
+  const question = questionBrute.slice(0, 600);
   let conversationId: string | null = String(formData.get("c") ?? "") || null;
-  if (question.length < 3) retour(conversationId, "Écris ta question.");
+  const courtoisie = questionBrute.length <= 600 ? reponseCourtoise(question, Boolean(conversationId)) : null;
+  if (question.length < 3 && !courtoisie) retour(conversationId, "Écris ta question.");
 
   const supabase = await createClient();
   const {
@@ -63,14 +66,10 @@ export async function poserQuestion(formData: FormData) {
     if (!conversation) retour(null, "Cette conversation n’est plus disponible. Ouvre une nouvelle conversation pour poser ta question.");
   }
 
-  // Salutations : accueil sans appeler l'IA et sans décompter de question
-  if (!conversationId && /^(salut|bonjour|bonsoir|coucou|hello|hey|slt|bjr|merci|ok)[\s!.?,]*$/i.test(question)) {
-    const suite = conversationId ? `c=${conversationId}&` : "";
-    redirect(
-      `/eleve/tuteur?${suite}info=${encodeURIComponent(
-        "Salut ! Je suis ton tuteur. Pose-moi une question sur ton cours ou recopie un exercice. Je t’explique à ton niveau."
-      )}`
-    );
+  // La politesse ne consomme ni question ni token, et ne fait pas perdre la leçon en cours.
+  if (courtoisie) {
+    const suite = conversationId ? `c=${encodeURIComponent(conversationId)}&` : "";
+    redirect(`/eleve/tuteur?${suite}info=${encodeURIComponent(courtoisie)}`);
   }
 
   // Le portefeuille remplace le quota individuel uniquement pour les offres réglées.

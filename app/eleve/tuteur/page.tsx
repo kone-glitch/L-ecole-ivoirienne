@@ -13,6 +13,7 @@ import BoutonEnvoyer from "./BoutonEnvoyer";
 import AvatarTuteur from "./AvatarTuteur";
 import LogoEcoleChat from "./LogoEcoleChat";
 import { identiteTuteur } from "@/lib/identite-tuteur";
+import { estReponseCourtoise } from "@/lib/ia/courtoisie";
 
 export default async function Page({
   searchParams,
@@ -127,7 +128,6 @@ export default async function Page({
       </div>
 
       {!quotaAtteint && erreur ? <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-red-700">{erreur}</p> : null}
-      {info ? <p role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-emerald-700">{info}</p> : null}
 
       {conversationCommencee || quotaAtteint ? <h1 className="sr-only">Ton tuteur</h1> : null}
 
@@ -161,6 +161,16 @@ export default async function Page({
               </div>
             )
           )}
+        </div>
+      ) : null}
+
+      {estReponseCourtoise(info) ? (
+        <div className="student-message-assistant-row mb-4" role="status" aria-live="polite">
+          <AvatarTuteur nom={tuteur.nom} src={tuteur.avatar} className="student-message-avatar" />
+          <div className="student-message-assistant mr-auto rounded-2xl rounded-bl-md border border-white/80 bg-white/80 p-4">
+            <p className="student-message-label student-message-label-assistant">{tuteur.nom}</p>
+            <p>{info}</p>
+          </div>
         </div>
       ) : null}
 
