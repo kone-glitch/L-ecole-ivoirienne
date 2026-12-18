@@ -3,13 +3,13 @@ import { Wallet } from "lucide-react";
 type PortefeuilleTokensProps = {
   solde: number | null;
   plafond?: number | null;
-  detail?: string;
+  consommes?: number | null;
 };
 
 const nombre = new Intl.NumberFormat("fr-CI");
 
 /** Affiche uniquement le solde fourni par le serveur, jamais une estimation du quota. */
-export default function PortefeuilleTokens({ solde, plafond, detail }: PortefeuilleTokensProps) {
+export default function PortefeuilleTokens({ solde, plafond, consommes }: PortefeuilleTokensProps) {
   const connu = solde !== null && Number.isSafeInteger(solde) && solde >= 0;
   const maximumConnu = plafond != null && Number.isSafeInteger(plafond) && plafond >= 0;
   return (
@@ -26,7 +26,9 @@ export default function PortefeuilleTokens({ solde, plafond, detail }: Portefeui
             </>
           ) : "Solde indisponible"}
         </p>
-        {detail ? <p className="text-xs text-slate-600">{detail}</p> : null}
+        {consommes != null && Number.isSafeInteger(consommes) && consommes >= 0 ? (
+          <p className="text-xs text-slate-600"><span className="tabular-nums">{nombre.format(consommes)}</span> utilisés aujourd’hui</p>
+        ) : null}
       </div>
     </div>
   );
