@@ -192,3 +192,17 @@ test("les extraits sont filtrés selon la notion, l'autorisation et le type de f
   assert.deepEqual(bons.map(f => f.titre), ["Fractions — Les bases","Comparer deux parts"]);
   assert.equal(bons[1].extrait.length, 1000);
 });
+
+test("dans une fiche BEPC générale, seul le passage de la notion est transmis", () => {
+  const res = referencesDeNotion("Propriétés de Thalès dans un triangle", [
+    {id:"a",title:"Les notions au programme",kind:"cours",extrait:[
+      "Pythagore","BC² = AB² + AC²",
+      "Thalès","AD/AB = AE/AC = DE/BC",
+      "Si les deux droites sont parallèles, les longueurs correspondantes sont proportionnelles.",
+      "Fonction affine","f(x) = ax + b",
+    ].join("\n")},
+  ], [{id:"a",chapter:null}]);
+  assert.equal(res.length, 1);
+  assert.match(res[0].extrait, /AD\/AB/);
+  assert.doesNotMatch(res[0].extrait, /Pythagore|Fonction affine/);
+});

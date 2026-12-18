@@ -4,6 +4,29 @@ export type ReferenceScolaire = { titre: string; extrait: string };
 export type ExtraitIndex = { id: string; title: string; kind: string; extrait: string };
 export type AutorisationIndex = { id: string; chapter: string | null };
 
+const ALIAS_DE_RUBRIQUE: Record<string, string[]> = {
+  "proprietes de thales dans un triangle": ["thales"],
+  "triangle rectangle": ["pythagore"],
+  "applications affines": ["fonction affine", "fonctions affines"],
+};
+
+function extraitDansUneFiche(extrait: string, cle: string): string {
+  // Une fiche générale peut couvrir plusieurs notions. Pour une rubrique
+  // identifiée, ne garder que son court passage, jamais la fiche entière.
+  const ancres = [cle.trim(), ...(ALIAS_DE_RUBRIQUE[cle.trim()] ?? [])];
+  const lignes = extrait.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const rang = lignes.findIndex(l => ancres.includes(normaliser(l).trim()));
+  if (rang < 0 || rang + 1 >= lignes.length) return "";
+  const suivante = lignes[rang + 1];
+  if (Object.values(ALIAS_DE_RUBRIQUE).flat().includes(normaliser(suivante).trim())) return "";
+  const suite = lignes[rang + 2];
+  // Une relation mathématique suivie d'une phrase explicative peut tenir
+  // sur deux lignes. Un autre titre (ligne courte, sans ponctuation) arrête l’extrait.
+  const ajouterSuite = suite && suivante.length <= 70 && /[=√²³]/.test(suivante) &&
+     suite.length >= 55 && !Object.values(ALIAS_DE_RUBRIQUE).flat().includes(normaliser(suite).trim());
+  return [lignes[rang], suivante, ...(ajouterSuite ? [suite] : [])].join("\n");
+}
+
 const TYPES_PEDAGOGIQUES = new Set(["cours", "formule", "methode", "erreurs"]);
 
 // Les seuls IDs admis proviennent de la RPC liée au compte et de l’index actif,
@@ -19,8 +42,9 @@ export function referencesDeNotion(
   for (const r of candidats) {
     if (!permis.has(r.id) || !TYPES_PEDAGOGIQUES.has(r.kind)) continue;
     const chapitre = permis.get(r.id);
-    if (!normaliser(r.title).includes(cle) && !(chapitre && normaliser(chapitre).includes(cle))) continue;
-    const extrait = r.extrait.trim().slice(0, 1000);
+    const titreLie = normaliser(r.title).includes(cle) || Boolean(chapitre && normaliser(chapitre).includes(cle));
+    const texte = titreLie ? r.extrait : r.kind === "cours" ? extraitDansUneFiche(r.extrait, cle) : "";
+    const extrait = texte.trim().slice(0, 1000);
     if (!extrait || vus.has(extrait)) continue;
     vus.add(extrait);
     resultat.push({ titre: r.title.slice(0, 160), extrait });
