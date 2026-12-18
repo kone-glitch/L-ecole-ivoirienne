@@ -79,22 +79,22 @@
 /* Palette par défaut : Ivoire & Émeraude. Les autres valeurs sont pilotées
    par data-theme sur la racine HTML et utilisées par les anciennes pages Tailwind. */
 :root {
-  --theme-page-bg: #F7F5EF;
-  --theme-surface: #FFFDF8;
-  --theme-surface-alt: #EEF4F0;
-  --theme-text: #20332E;
-  --theme-muted: #4F5D57;
-  --theme-border: #D6E3DC;
-  --theme-primary: #0B7A4B;
-  --theme-primary-strong: #075B38;
-  --theme-accent: #20B486;
-  --theme-accent-soft: #E4F4ED;
-  --theme-link: #0B7A4B;
-  --brand-secondary: #F77F00;
-  --brand-secondary-ink: #8F4400;
-  --theme-sidebar: #123D31;
+  --theme-page-bg: #F7F7F4;
+  --theme-surface: #FFFFFF;
+  --theme-surface-alt: #E8F2EE;
+  --theme-text: #1A1D1B;
+  --theme-muted: #5F6662;
+  --theme-border: #E5E5DF;
+  --theme-primary: #0B4F3A;
+  --theme-primary-strong: #073828;
+  --theme-accent: #C8A24A;
+  --theme-accent-soft: #FBF4E1;
+  --theme-link: #0B4F3A;
+  --brand-secondary: #C8A24A;
+  --brand-secondary-ink: #8F6B13;
+  --theme-sidebar: #0B4F3A;
   --theme-on-accent: #FFFFFF;
-  --theme-radius-card: 1.15rem;
+  --theme-radius-card: 1rem;
   --theme-radius-control: 0.8rem;
   --radius-sm: calc(var(--theme-radius-control) * 0.75);
   --radius-md: var(--theme-radius-control);

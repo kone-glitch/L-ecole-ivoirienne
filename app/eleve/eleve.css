@@ -1,4 +1,4 @@
-.student-app {
+﻿.student-app {
   --student-primary: var(--theme-primary);
   --student-accent: var(--brand-secondary, var(--theme-accent));
   --student-page: var(--theme-page-bg);
@@ -2286,4 +2286,18 @@ html[data-theme="noir-or"] .student-app .student-button-danger:hover:not(:disabl
 @media (max-width: 540px) {
   .student-history-row { flex-wrap: wrap; }
   .student-history-row > a.student-history-open { flex-basis: 100%; }
+}
+
+/* Thème visuel maquette : vert forêt #0B4F3A, doré #C8A24A */
+.student-sidebar {
+  background: #0B4F3A;
+  border-color: rgba(200, 162, 74, 0.35);
+}
+.student-brand {
+  border-bottom-color: rgba(200, 162, 74, 0.55);
+}
+.student-new-chat:hover,
+.student-new-chat.is-active {
+  border-color: #C8A24A;
+  background: rgba(200, 162, 74, 0.18);
 }

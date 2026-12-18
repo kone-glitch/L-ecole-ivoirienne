@@ -1,4 +1,4 @@
-.home-page {
+﻿.home-page {
   min-height: 100vh;
   background: var(--theme-page-bg);
   color: var(--theme-text);
@@ -1155,4 +1155,54 @@ html[data-theme="bleu-safran"] .home-plan-standard {
   .home-demo-cta {
     transition: none;
   }
+}
+
+/* Thème visuel maquette : vert forêt #0B4F3A, doré #C8A24A, fond #F7F7F4 */
+.home-header {
+  margin-inline: -1rem;
+  padding: 0.9rem 1.25rem;
+  background: var(--theme-primary);
+  border-bottom: 3px solid var(--brand-secondary, #C8A24A);
+  border-radius: 0 0 16px 16px;
+}
+.home-brand,
+.home-nav-link {
+  color: #FFFFFF;
+}
+.home-nav-link:hover {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.12);
+}
+.home-nav-login {
+  color: #FFFFFF;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.38);
+}
+.home-nav-login:hover {
+  color: #FFFFFF;
+  border-color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.1);
+}
+.home-nav-audiences {
+  border-left-color: rgba(255, 255, 255, 0.28);
+}
+.home-nav-cta {
+  background: #FFFFFF;
+  color: var(--theme-primary);
+}
+.home-nav-cta:hover {
+  background: #F4F7F5;
+  color: var(--theme-primary-strong);
+}
+.home-nav-parent {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.home-plan-standard {
+  border: 2px solid var(--brand-secondary, #C8A24A);
+  background: #FFFDF7;
+}
+.home-plan-badge.is-recommended {
+  background: var(--brand-secondary, #C8A24A);
+  color: #FFFFFF;
 }
