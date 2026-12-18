@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, ClipboardList, House, MessageCircle, UserRound, Users } from "lucide-react";
+import { CreditCard, ClipboardList, House, MessageCircle, UserRound, Users } from "lucide-react";
 
 const eleve = [
   { titre: "Accueil", href: "/eleve", Icone: House, chemins: [] },
@@ -13,17 +13,16 @@ const eleve = [
 ];
 
 const parent = [
-  { titre: "Accueil", href: "/parent", Icone: House, chemins: [] },
-  { titre: "Résultats", href: "/parent/resultats", Icone: ClipboardList, chemins: ["/parent/resultats", "/parent/historique"] },
-  { titre: "Messages", href: "/parent/messages", Icone: Bell, chemins: ["/parent/messages"] },
-  { titre: "Profil", href: "/parent/parametres", Icone: UserRound, chemins: ["/parent/parametres", "/parent/offres", "/parent/parrainage"] },
+  { titre: "Suivi", href: "/parent", Icone: House, chemins: ["/parent/resultats", "/parent/historique"] },
+  { titre: "Devoirs", href: "/parent/devoirs", Icone: ClipboardList, chemins: ["/parent/devoirs"] },
+  { titre: "Abonnement", href: "/parent/offres", Icone: CreditCard, chemins: ["/parent/offres"] },
 ];
 
 export default function NavMobile({ espace }: { espace: "eleve" | "parent" }) {
   const chemin = usePathname();
   const liens = espace === "eleve" ? eleve : parent;
   return (
-    <nav className="lei-mobile-nav" aria-label={espace === "eleve" ? "Navigation élève" : "Navigation parent"}>
+    <nav className="lei-mobile-nav" aria-label={espace === "eleve" ? "Navigation élève" : "Onglets de l’espace parent"}>
       {liens.map(({ titre, href, Icone, chemins }) => {
         const actif = chemin === href || chemins.some((p) => chemin === p || chemin.startsWith(p + "/"));
         return (

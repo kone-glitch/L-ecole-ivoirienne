@@ -71,17 +71,17 @@ async function epreuvesPasFaites(eleveId: string, essais: Essai[]): Promise<Epre
   return illisible ? null : liste.filter((e) => !anciens.some((a) => a.quiz_id === e.id));
 }
 
-function PasFaits({ liste, pour }: { liste: Epreuve[] | null; pour: "eleve" | "parent" }) {
+function PasFaits({ liste, pour, devoirs }: { liste: Epreuve[] | null; pour: "eleve" | "parent"; devoirs?: boolean }) {
   const examens = liste?.filter((e) => e.examen).length ?? 0;
   const quiz = (liste?.length ?? 0) - examens;
   const reste = (liste?.length ?? 0) - PAS_FAITS_MAX;
   return (
     <section className="suivi-carte">
-      <h2>Pas faits</h2>
+      <h2>{devoirs ? "Quiz à faire et examens manqués" : "Pas faits"}</h2>
       {!liste ? (
         <p>Cette liste n’a pas pu être chargée.</p>
       ) : !liste.length ? (
-        <p>{pour === "eleve" ? "Tu n’as rien sauté." : "Rien n’a été sauté."}</p>
+        <p>{pour === "eleve" ? "Tu n’as rien sauté." : devoirs ? "Aucun quiz à faire ni examen blanc manqué pour le moment." : "Rien n’a été sauté."}</p>
       ) : (
         <>
           <p className="suivi-resume">
@@ -111,9 +111,13 @@ function PasFaits({ liste, pour }: { liste: Epreuve[] | null; pour: "eleve" | "p
  * Résultats d'un élève. La lecture passe par la session de la personne connectée :
  * la base ne rend que les essais de l'élève lui-même ou de l'enfant lié à ce parent.
  */
-export default async function SuiviQuiz({ eleveId, pour }: { eleveId: string; pour: "eleve" | "parent" }) {
+export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
+  eleveId: string;
+  pour: "eleve" | "parent";
+  devoirs?: boolean;
+}) {
   // Corrige d'abord les examens abandonnés dont le temps est écoulé (la page a déjà vérifié le lien avec l'élève).
-  await createAdminClient().rpc("examen_cloturer", { p_student: eleveId });
+  if (!devoirs) await createAdminClient().rpc("examen_cloturer", { p_student: eleveId });
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("quiz_attempts")
@@ -122,7 +126,7 @@ export default async function SuiviQuiz({ eleveId, pour }: { eleveId: string; po
     .order("created_at", { ascending: false })
     .limit(ESSAIS_MAX);
   if (error)
-    return <p role="alert" className="suivi-vide">Les résultats n’ont pas pu être chargés. Recharge la page.</p>;
+    return <p role="alert" className="suivi-vide">{devoirs ? "Les devoirs n’ont pas pu être chargés. Rechargez la page." : "Les résultats n’ont pas pu être chargés. Recharge la page."}</p>;
 
   const essais: Essai[] = (data ?? []).map((e) => ({
     id: e.id,
@@ -136,6 +140,7 @@ export default async function SuiviQuiz({ eleveId, pour }: { eleveId: string; po
     bilan: e.bilan,
   }));
   const manques = await epreuvesPasFaites(eleveId, essais);
+  if (devoirs) return <div className="suivi"><PasFaits liste={manques} pour={pour} devoirs /></div>;
   if (essais.length === 0)
     return (
       <div className="suivi">
