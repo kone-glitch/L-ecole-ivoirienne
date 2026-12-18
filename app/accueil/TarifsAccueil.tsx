@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check, ShieldCheck } from "lucide-react";
-import { avantagesOffre, dureeForfait, NOMS_OFFRES, SANS_BIBLIOTHEQUE, type LimitesOffre } from "@/lib/abonnements-affichage";
+import { avantagesOffre, dureeForfait, libelleEconomieAnnuelle, NOMS_OFFRES, SANS_BIBLIOTHEQUE, type LimitesOffre } from "@/lib/abonnements-affichage";
 
 export type ForfaitPublic = { id: number; tier: string; period: string; price_xof: number; duration_days: number };
 const PERIODES = [["jour","Jour"],["semaine","Semaine"],["mois","Mois"],["annee","An"]] as const;
@@ -46,7 +46,7 @@ export default function TarifsAccueil({ limites, plans, bibliotheque }: {
                 return (
                   <div key={periode} className="lei-public-prices" data-public-period={periode}>
                     {choix.length ? choix.map((f) => (
-                      <div key={f.id}><strong>{format.format(f.price_xof)} FCFA</strong><span>{dureeForfait(f.duration_days)}</span></div>
+                      <div key={f.id}><strong>{format.format(f.price_xof)} FCFA</strong><span>{dureeForfait(f.duration_days)}</span>{libelleEconomieAnnuelle(f, plans) ? <span>{libelleEconomieAnnuelle(f, plans)}</span> : null}</div>
                     )) : <span>Pas de forfait actif pour cette durée.</span>}
                   </div>
                 );

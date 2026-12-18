@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { commander } from "../../parent/offres/actions";
-import { dureeForfait } from "@/lib/abonnements-affichage";
+import { dureeForfait, libelleEconomieAnnuelle } from "@/lib/abonnements-affichage";
 import { DUREES, dureeInitiale, prixOffre, type CarteOffre, type Duree, type Forfait } from "./catalogue";
 
 const ACCROCHES = {
@@ -64,6 +64,7 @@ export default function ComparateurOffres({
                   <div key={f.id}>
                     <strong>{prixOffre(f.price_xof)}</strong>
                     <span>{dureeForfait(f.duration_days)}</span>
+                    {!simulation && libelleEconomieAnnuelle(f, forfaits) ? <span>{libelleEconomieAnnuelle(f, forfaits)}</span> : null}
                   </div>
                 )) : <span>Aucun forfait actif pour cette durée.</span>}
               </div>

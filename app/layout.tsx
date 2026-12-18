@@ -3,7 +3,7 @@ import "./mobile-system.css";
 
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
-import { Bricolage_Grotesque, Atkinson_Hyperlegible } from "next/font/google";
+import { Bricolage_Grotesque, Atkinson_Hyperlegible, Inter } from "next/font/google";
 import AvisWidget from "./AvisWidget";
 import BarreRetour from "./BarreRetour";
 import WhatsAppBouton from "./WhatsAppBouton";
@@ -22,6 +22,8 @@ const corps = Atkinson_Hyperlegible({
   variable: "--font-corps",
   display: "swap",
 });
+
+const interLEI = Inter({ subsets: ["latin"], variable: "--font-lei-inter", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "https://ecoleivoirienne.online"),
@@ -48,7 +50,7 @@ export default async function RootLayout({
     : undefined;
 
   return (
-    <html lang="fr" data-theme={config.activeTheme} className={`${titres.variable} ${corps.variable}`} style={style}>
+    <html lang="fr" data-theme={config.activeTheme} className={`${titres.variable} ${corps.variable} ${interLEI.variable}`} style={style}>
       <body className="min-h-screen bg-papier text-encre antialiased">
         <BarreRetour />
         {children}

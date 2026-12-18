@@ -5,7 +5,7 @@ import { annulerSessionSasPay, creerSessionSasPay, lireUrlCheckoutSasPay } from 
 import { libererPaiementEnAttente } from "@/lib/paiement-saspay";
 
 export type ResultatPaiement = { ok: true; url: string } | { ok: false; error: string };
-type PaiementEnCours = { id: string; plan_id: number | null; student_id: string | null; credit_xof: number };
+type PaiementEnCours = { id: string; plan_id: number | null; student_id: string | null; amount_xof: number; credit_xof: number };
 
 const refus = (error: string): ResultatPaiement => ({ ok: false, error });
 
@@ -17,7 +17,7 @@ export async function libererAncienPaiement(
 ): Promise<ResultatPaiement | null> {
   const { data: enCours, error } = await createAdminClient()
     .from("payments")
-    .select("id, plan_id, student_id, provider_ref, payment_method, credit_xof")
+    .select("id, plan_id, student_id, provider_ref, payment_method, amount_xof, credit_xof")
     .eq("parent_id", userId)
     .eq("provider", fournisseur)
     .eq("status", "pending")

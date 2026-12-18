@@ -193,7 +193,7 @@ export default async function Page({
             <label htmlFor="student-question" className="sr-only">Ta question ou ta réponse à l’exercice</label>
             <div className="lei-tutor-input-row">
               <textarea id="student-question" name="question" rows={2} maxLength={600} required
-                placeholder="Écris ta question…" className="lei-tutor-input" />
+                placeholder="Pose ta question…" className="lei-tutor-input" />
               <BoutonEnvoyer nom={tuteur.nom} avatar={tuteur.avatar} desactive={portefeuille.statut === "indisponible"} />
             </div>
             {portefeuille.statut === "ancien" ? <QuotaUtilise utilisees={utilisees} limite={limite} /> : null}

@@ -6,7 +6,7 @@ import LiensLegaux from "./LiensLegaux";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
-import { accesDocuments, dureeForfait, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
+import { accesDocuments, dureeForfait, libelleEconomieAnnuelle, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -227,6 +227,7 @@ export default async function OffresContenu({
                           · {PERIODES[p.period] ?? p.period}
                           {(PERIODES[p.period] ?? p.period) === dureeForfait(p.duration_days) ? "" : ` (${dureeForfait(p.duration_days)})`}
                         </span>
+                        {libelleEconomieAnnuelle(p, plans ?? []) ? <small className="block text-emerald-800">{libelleEconomieAnnuelle(p, plans ?? [])}</small> : null}
                       </span>
                       <button
                         type="submit"

@@ -15,7 +15,7 @@
   --lei-mobile-nav-height: 0px;
   background: var(--lei-bg);
   color: var(--lei-text);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-lei-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 .lei-app:focus-within { scroll-padding-bottom: calc(var(--lei-mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 12px); }
@@ -183,3 +183,5 @@ a.lei-path-card:hover { border-color: #97b2a5; }
   }
   .student-app.lei-app .lei-offres-entete .lei-offres-conteneur { padding-inline-start: 56px; }
 }
+
+.lei-app .font-display { font-family: var(--font-lei-inter), system-ui, sans-serif; }

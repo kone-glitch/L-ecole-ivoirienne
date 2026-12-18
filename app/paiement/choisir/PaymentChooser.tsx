@@ -31,7 +31,7 @@ export default function PaymentChooser({
     setErreur("");
     setChargement(true);
     try {
-      const result = await initierPaiement({ planId, studentId, utiliserSolde: utiliserSolde && credit > 0 });
+      const result = await initierPaiement({ planId, studentId, montantAffiche: montant, utiliserSolde: utiliserSolde && credit > 0 });
       if (!result.ok) {
         setErreur(result.error);
         setChargement(false);

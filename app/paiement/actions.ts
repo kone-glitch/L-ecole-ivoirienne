@@ -12,6 +12,7 @@ export type DemandePaiement = {
   planId: number;
   studentId: string;
   utiliserSolde?: boolean;
+  montantAffiche: number;
 };
 
 export async function initierPaiement(input: DemandePaiement): Promise<ResultatPaiement> {
@@ -57,12 +58,17 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
     return error("Cette offre n’est plus disponible. Actualise la page des offres.");
   }
 
-  // Prix facturé calculé ici, jamais transmis par le navigateur
+  // Le montant facturé reste calculé côté serveur. Le montant vu par le client
+  // sert uniquement à détecter un récapitulatif devenu obsolète.
   let montant = plan.price_xof;
   try {
     montant = (await prixPourPayeur(plan.price_xof, plan.tier, user.id, studentId)).prix;
   } catch (cause) {
     console.error("[paiement] Lecture de la réduction impossible", cause instanceof Error ? cause.message : "ERREUR");
+  }
+
+  if (input?.montantAffiche !== montant) {
+    return error("Le montant a changé depuis le récapitulatif. Actualise la page avant de continuer.");
   }
 
   const fournisseur = fournisseurSasPay();
@@ -73,7 +79,8 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
 
   const utiliserSolde = input?.utiliserSolde === true;
   const ancien = await libererAncienPaiement(user.id, fournisseur, (p) =>
-    p.plan_id === plan.id && p.student_id === studentId && (p.credit_xof > 0) === utiliserSolde);
+    p.plan_id === plan.id && p.student_id === studentId &&
+    p.amount_xof + p.credit_xof === montant && (p.credit_xof > 0) === utiliserSolde);
   if (ancien) return ancien;
 
   const { data: cree, error: creationErreur } = await createAdminClient().rpc("paiement_general_creer", {

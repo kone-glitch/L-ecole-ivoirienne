@@ -91,6 +91,7 @@ export default async function Home() {
               Programme scolaire ivoirien
             </p>
             <h1 id="accueil-titre">{val("heroTitle",TITRE)}</h1>
+            <p className="lei-public-raison">L’École Ivoirienne · Tuteur IA &amp; suivi des parents</p>
             <p className="lei-public-hero-intro">{val("heroSubtitle",bibliotheque
               ? "Cours, exercices, annales et explications étape par étape sur téléphone, avec un espace dédié aux parents."
               : "Des explications et des exercices sur téléphone, avec un espace de suivi pour les parents.")}</p>
