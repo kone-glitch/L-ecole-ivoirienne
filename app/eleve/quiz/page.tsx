@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const [{ data: quiz, error }, { data: essais }, { data: programme }, { data: niveau }, ordre] = await Promise.all([
     createAdminClient()
       .from("quiz")
-      .select("id, title, lecon, lecon_no, published, subject_id, offre, subjects(name), quiz_questions(count)")
+      .select("id, title, lecon, lecon_no, published, subject_id, offre, chrono_secondes, ouvre_le, ferme_le, subjects(name), quiz_questions(count)")
       .eq("level_id", niveauId ?? 0)
       .is("duree_minutes", null)
       .eq("devoir", devoirs)
@@ -78,7 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     if (!liste.some((p) => p.numero === chapitre.position)) liste.push({ numero: chapitre.position, titre: chapitre.title });
     programmeParMatiere.set(chapitre.subject_id, liste);
   }
-  const matieres = new Map<string, { id: string; titre: string; lecon: string | null; numero: number | null; questions: number; ouvert: boolean; premium: boolean }[]>();
+  const matieres = new Map<string, { id: string; titre: string; lecon: string | null; numero: number | null; questions: number; ouvert: boolean; premium: boolean; chrono: boolean; ferme: boolean }[]>();
   for (const q of quiz ?? []) {
     if (!peut(q.subject_id)) continue;
     const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
@@ -87,10 +87,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     const avecOrdre = Object.keys(positions).length > 0;
     const numero = avecOrdre ? numeroInterneLecon(q.lecon_no)
       : numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
+    const ferme = Boolean(q.chrono_secondes && q.ferme_le && Date.parse(q.ferme_le) <= Date.now());
+    const avenir = Boolean(q.chrono_secondes && q.ouvre_le && Date.parse(q.ouvre_le) > Date.now());
     matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
       id: q.id, titre: q.title, lecon: numero === null ? null : nomLeconClassee(positions, numero, q.lecon),
       numero: numero === null ? null : rangLecon(positions, numero), questions,
-      ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
+      ouvert: q.published && !avenir && !ferme && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre), chrono: Boolean(q.chrono_secondes), ferme,
     }]);
   }
 
@@ -123,7 +125,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
               <ul className="student-resource-list">
                 {[...liste].sort((a, b) => (a.numero ?? Number.MAX_SAFE_INTEGER) - (b.numero ?? Number.MAX_SAFE_INTEGER)).map((q) => {
                   const dernier = essais?.find((e) => e.quiz_id === q.id);
-                  const verbe = dernier ? "Recommencer" : "Commencer";
+                  const verbe = q.chrono ? "Ouvrir le quiz" : dernier ? "Recommencer" : "Commencer";
                   return (
                     <li key={q.id} className="student-resource-row">
                       <span className="student-resource-icon">
@@ -135,7 +137,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                         <span className="student-resource-meta">
                           <span>
                             {q.questions} question{q.questions > 1 ? "s" : ""}
-                            {q.premium ? " · réservé à Premium" : q.ouvert ? "" : " · verrouillé"}
+                            {q.premium ? " · réservé à Premium" : q.ouvert ? q.chrono ? " · chronométré" : "" : q.ferme ? " · fermé" : " · verrouillé"}
                           </span>
                           {dernier ? (
                             <Link href={`/eleve/quiz/resultat/${dernier.id}`} className="student-inline-link">
@@ -144,7 +146,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                           ) : null}
                         </span>
                       </div>
-                      {q.ouvert ? <Link
+                      {q.ouvert || (q.chrono && q.ferme && !q.premium && !dernier) ? <Link
                         href={`/eleve/quiz/${q.id}`}
                         className="student-resource-open"
                         aria-label={`${verbe} : ${q.titre}`}

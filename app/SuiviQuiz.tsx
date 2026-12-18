@@ -184,14 +184,14 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
     matieres.get(e.matiere)!.push(e);
   }
   const releves = [...matieres.entries()].sort(([a], [b]) => a.localeCompare(b, "fr"));
-  const afficher = (moyenne: number | null | undefined) => moyenne == null ? "—" : `${note(moyenne)}/20`;
+  const afficher = (moyenne: number | null | undefined, bareme: number) => moyenne == null ? "—" : `${note(moyenne)}/${bareme}`;
 
   return (
     <div className="suivi">
       <dl className="suivi-chiffres">
         <div>
           <dt>Moyenne générale</dt>
-          <dd>{afficher(pondere?.moyenne)}</dd>
+          <dd>{pondere?.noteGenerale ? afficher(pondere.noteGenerale.points, pondere.noteGenerale.maximum) : "—"}</dd>
         </div>
         <div>
           <dt>Épreuves</dt>
@@ -208,10 +208,10 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
         <dl className="suivi-chiffres">
           {pondere.categories.map((c) => <div key={c.type}>
             <dt>{LIBELLES_NOTES[c.type]} · coef. {c.coefficient}</dt>
-            <dd>{afficher(c.moyenne)}</dd>
+            <dd>{afficher(c.moyenne, c.bareme)}</dd>
           </div>)}
         </dl>
-        <p className="suivi-aide">La dernière note de chaque épreuve compte. Une catégorie sans note ne compte pas dans la moyenne générale.</p>
+        <p className="suivi-aide">La dernière note de chaque épreuve compte. Pour la moyenne générale, le coefficient multiplie les points obtenus et le barème de chaque catégorie notée.</p>
         {pondere.anciennesNonClassees ? <p className="suivi-aide">Les anciens examens dont le type est inconnu restent dans l’historique, sans entrer dans la moyenne.</p> : null}
       </section> : null}
 
@@ -265,8 +265,8 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
                 const m = b.matieres.find((x) => x.matiere === matiere);
                 return <tr key={matiere}>
                   <th scope="row">{matiere}{m && erreursLisibles(m) ? <small>{erreursLisibles(m)}</small> : null}</th>
-                  {ligne.categories.map((c) => <td key={c.type}>{afficher(c.moyenne)}</td>)}
-                  <td><strong>{afficher(ligne.moyenne)}</strong>
+                  {ligne.categories.map((c) => <td key={c.type}>{afficher(c.moyenne, c.bareme)}</td>)}
+                  <td><strong>{ligne.noteGenerale ? afficher(ligne.noteGenerale.points, ligne.noteGenerale.maximum) : "—"}</strong>
                     {m?.tendance ? <small className={`est-${m.tendance}`}>{TENDANCES[m.tendance]}</small> : null}
                   </td>
                 </tr>;

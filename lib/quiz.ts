@@ -9,6 +9,7 @@ export type QuestionQuiz = {
   /** Examens : points de la question et exercice (titre, puis énoncé commun). */
   points?: number;
   exercice?: string;
+  variantes?: string[];
 };
 
 export type LigneResultat = {
@@ -20,6 +21,8 @@ export type LigneResultat = {
   notion: string | null;
   points?: number;
   exercice?: string | null;
+  ecrite?: boolean;
+  reponse_saisie?: string | null;
 };
 
 export const QUESTIONS_MAX = 50;
@@ -56,7 +59,8 @@ export function lireQuiz(texte: string, minimum = 1): { questions: QuestionQuiz[
     for (const brute of bloc.split("\n")) {
       const ligne = brute.trim();
       const reste = ligne.slice(1).trim();
-      if (ligne.startsWith("*") || ligne.startsWith("-")) {
+      if (ligne.startsWith("~")) (q.variantes ??= []).push(reste);
+      else if (ligne.startsWith("*") || ligne.startsWith("-")) {
         if (ligne.startsWith("*")) {
           bonnes++;
           q.correct = q.choix.length;
@@ -64,7 +68,7 @@ export function lireQuiz(texte: string, minimum = 1): { questions: QuestionQuiz[
         q.choix.push(reste);
       } else if (ligne.startsWith(">")) explication.push(reste);
       else if (ligne.startsWith("#")) q.notion = reste;
-      else if (q.choix.length && /^\+\s*\d+([.,]\d+)?$/.test(ligne)) q.points = Number(reste.replace(",", "."));
+      else if ((q.choix.length || q.variantes?.length) && /^\+\s*\d+([.,]\d+)?$/.test(ligne)) q.points = Number(reste.replace(",", "."));
       else if (explication.length) explication.push(ligne);
       else if (q.choix.length) q.choix[q.choix.length - 1] += ` ${ligne}`;
       else enonce.push(ligne);
@@ -75,8 +79,13 @@ export function lireQuiz(texte: string, minimum = 1): { questions: QuestionQuiz[
     const erreur = (message: string) => erreurs.push(`Question ${i + 1} : ${message}`);
     if (!q.question) erreur("il manque le texte de la question.");
     if (q.question.length > 1000) erreur("texte trop long (1 000 caractères maximum).");
-    if (q.choix.length < 2 || q.choix.length > 6) erreur("il faut entre 2 et 6 réponses.");
-    if (bonnes !== 1) erreur("mets « * » devant une seule bonne réponse.");
+    if (q.variantes?.length) {
+      if (q.choix.length) erreur("ne mélange pas les choix QCM et les réponses écrites dans une même question.");
+      if (q.variantes.length > 10 || q.variantes.some((v) => !v || v.length > 300)) erreur("saisis de 1 à 10 réponses courtes valides après « ~ ».");
+    } else {
+      if (q.choix.length < 2 || q.choix.length > 6) erreur("il faut entre 2 et 6 réponses.");
+      if (bonnes !== 1) erreur("mets « * » devant une seule bonne réponse.");
+    }
     if (q.choix.some((c) => !c || c.length > 300)) erreur("une réponse est vide ou trop longue (300 caractères maximum).");
     if (new Set(q.choix.map((c) => c.toLowerCase())).size !== q.choix.length) erreur("deux réponses sont identiques.");
     if (q.explication.length > 1500) erreur("explication trop longue (1 500 caractères maximum).");
@@ -101,7 +110,7 @@ export function ecrireQuiz(questions: QuestionQuiz[]): string {
       exercice = q.exercice;
       return entete + [
         q.question,
-        ...q.choix.map((c, i) => `${i === q.correct ? "*" : "-"} ${c}`),
+        ...(q.variantes?.length ? q.variantes.map((v) => `~ ${v}`) : q.choix.map((c, i) => `${i === q.correct ? "*" : "-"} ${c}`)),
         ...(q.explication ? q.explication.split("\n").map((l) => `> ${l}`) : []),
         ...(q.notion ? [`# ${q.notion}`] : []),
         ...(q.points === undefined ? [] : [`+ ${String(q.points).replace(".", ",")}`]),
@@ -112,6 +121,7 @@ export function ecrireQuiz(questions: QuestionQuiz[]): string {
 
 /** Mélange les réponses, pour que la bonne ne soit pas toujours à la place où elle a été écrite. */
 export function melanger(q: QuestionQuiz, hasard: () => number = Math.random): QuestionQuiz {
+  if (q.variantes?.length) return q;
   const ordre = q.choix.map((_, i) => i);
   for (let i = ordre.length - 1; i > 0; i--) {
     const j = Math.floor(hasard() * (i + 1));

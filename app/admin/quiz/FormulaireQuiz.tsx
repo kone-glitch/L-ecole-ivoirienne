@@ -35,7 +35,7 @@ export default function FormulaireQuiz({
   niveaux: Choix[];
   matieres: Choix[];
   liens: LienMatiere[];
-  quiz?: { id: string; title: string; lecon: string; lecon_no?: number | null; level_id: number; subject_id: number; offre: string; duree: number | null; giga: boolean; devoir: boolean; sujet: string; texte: string };
+  quiz?: { id: string; title: string; lecon: string; lecon_no?: number | null; level_id: number; subject_id: number; offre: string; duree: number | null; giga: boolean; devoir: boolean; chrono: number | null; ouvre: string | null; ferme: string | null; sujet: string; texte: string };
 }) {
   const [etat, action, enCours] = useActionState(enregistrerQuiz, { erreurs: [] });
   // Champs contrôlés : rien n'est effacé quand le serveur signale une erreur.
@@ -44,6 +44,7 @@ export default function FormulaireQuiz({
   const [offre, setOffre] = useState(quiz?.offre ?? "standard");
   const [genre, setGenre] = useState(quiz?.giga ? "giga" : quiz?.duree ? "examen" : quiz?.devoir ? "devoir" : "quiz");
   const chronometre = genre === "examen" || genre === "giga";
+  const [chrono, setChrono] = useState(!quiz || Boolean(quiz.chrono));
   const [duree, setDuree] = useState(String(quiz?.duree ?? 60));
   const [texte, setTexte] = useState(quiz?.texte ?? "");
   const [sujet, setSujet] = useState(quiz?.sujet ?? "");
@@ -139,6 +140,21 @@ export default function FormulaireQuiz({
           />
         </label>
       )}
+      {genre === "quiz" ? <div className="grid gap-3 sm:col-span-2">
+        <label className="flex gap-2"><input name="chrono_actif" type="checkbox" checked={chrono} onChange={(e)=>setChrono(e.target.checked)} /> Quiz chronométré, note sur 10</label>
+        {chrono ? <>
+          <label className="grid gap-1">Durée en minutes
+            <input name="chrono_minutes" type="number" min={1} max={120} required defaultValue={quiz?.chrono ? quiz.chrono/60 : 10} className="rounded border p-2" />
+          </label>
+          <label className="grid gap-1">Ouverture (facultatif, heure d’Abidjan)
+            <input name="quiz_ouvre" type="datetime-local" defaultValue={quiz?.chrono && quiz.ouvre ? new Date(quiz.ouvre).toISOString().slice(0,16) : ""} className="rounded border p-2" />
+          </label>
+          <label className="grid gap-1">Fermeture (facultatif, heure d’Abidjan)
+            <input name="quiz_ferme" type="datetime-local" defaultValue={quiz?.chrono && quiz.ferme ? new Date(quiz.ferme).toISOString().slice(0,16) : ""} className="rounded border p-2" />
+          </label>
+          <p className="text-sm">Pour une question à réponse courte, écrivez chaque réponse acceptée sur une ligne commençant par <b>~</b>. Les majuscules et espaces ne changent pas le résultat. Ajoutez séparément les variantes avec ou sans accent si vous souhaitez les accepter.</p>
+        </> : null}
+      </div> : null}
       {genre === "giga" ? (
         <label className="grid gap-1 text-sm font-semibold sm:col-span-2">
           Sujet complet

@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CorpsTropVolumineux, lireCorpsLimite } from "@/lib/request-body";
 import { reconcilierPaiementsRecents } from "@/lib/paiement-saspay";
+import { reconcilierExamensRecents } from "@/lib/paiement-examens";
 import {
   confirmerPaiementSoftPaySasPay,
   lireEvenementSasPay,
@@ -90,7 +91,8 @@ export async function POST(request: Request) {
     // Checkout hébergé : SasPay n'envoie ni metadata ni session. On relit les sessions
     // récentes en attente au même montant ; chaque statut est revérifié via l'API.
     const regles = await reconcilierPaiementsRecents(evenement.amount ?? null);
-    return reponse(200, { received: true, reconciled: regles });
+    const examens = await reconcilierExamensRecents(evenement.amount ?? null).catch(() => 0);
+    return reponse(200, { received: true, reconciled: regles, ...(examens ? { exams_reconciled: examens } : {}) });
   } catch (error) {
     console.error("[saspay-webhook] Confirmation impossible", error instanceof Error ? error.message : "ERREUR");
     return reponse(502, { error: "Service indisponible." });

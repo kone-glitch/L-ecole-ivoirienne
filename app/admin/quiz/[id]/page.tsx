@@ -12,6 +12,7 @@ import TableauClassement from "../../classements/TableauClassement";
 import EmailClasse from "./EmailClasse";
 import { ChangerLien, NotesGiga } from "./Giga";
 import Lancement from "./Lancement";
+import { examenCheckoutDisponible } from "@/lib/paiement-examens";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,17 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const admin = createAdminClient();
   const { data: examen } = await admin
     .from("quiz")
-    .select("id, title, level_id, subject_id, published, offre, duree_minutes, giga, ouvre_le, ferme_le, communique, lien_groupe, classement_le, levels(name), subjects(name), quiz_questions(count)")
+    .select("id, title, level_id, subject_id, published, offre, duree_minutes, giga, prix_unitaire_xof, ouvre_le, ferme_le, communique, lien_groupe, classement_le, levels(name), subjects(name), quiz_questions(count)")
     .eq("id", id)
     .maybeSingle();
   if (!examen?.duree_minutes) redirect("/admin/quiz");
+  const { data: redige } = await admin.from("examens_rediges").select("quiz_id").eq("quiz_id", id).maybeSingle();
+  if (redige) redirect(`/admin/quiz/redige/${id}`);
   const total = (examen.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
   const classe = nom(examen.levels);
   const etat = etatExamen(examen.ouvre_le, examen.ferme_le);
+  const prix = examen.prix_unitaire_xof as number | null;
+  const paiementDisponible = prix === null || examenCheckoutDisponible(prix);
 
   // Noms et adresses des élèves : réservés aux administrateurs qui peuvent consulter les utilisateurs.
   const voirEleves = acces.isPrincipal || hasAdminPermission(acces.permissions, "users:read");
@@ -60,6 +65,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             .then(({ data }) => data),
         ])
       : [null, null];
+  // Pour le report de notes : aucun achat en attente ne donne le droit de participer.
+  const { data: paiementsActuels } = prix !== null && voirEleves && examen.ouvre_le
+    ? await admin.from("examen_paiements").select("eleve_id, etat").eq("quiz_id", id)
+      .eq("edition", examen.ouvre_le).eq("fournisseur", "saspay").eq("etat", "confirme")
+    : { data: null };
+  const paye = new Map((paiementsActuels ?? []).map((p) => [p.eleve_id, p.etat]));
   const copiesNotees = voirEleves && termine ? await notesClasse(examen.level_id, id) : null;
   const classement = inscrits && copiesNotees ? classer(inscrits, copiesNotees) : null;
 
@@ -72,8 +83,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         nom: e.nom,
         special: e.special,
         note: note ? String(Number(note.score)).replace(".", ",") : "",
-        principal: Boolean(note) || suitLaMatiere(e, examen.subject_id, examen.offre),
-        exclu: !note && venuPourAutreChose(e, examen.subject_id, examen.offre),
+        principal: Boolean(note) || (prix === null ? suitLaMatiere(e, examen.subject_id, examen.offre) : paye.get(e.eleveId) === "confirme"),
+        exclu: !note && (prix === null ? venuPourAutreChose(e, examen.subject_id, examen.offre) : paye.get(e.eleveId) !== "confirme"),
       };
     })
     .filter((e) => !e.exclu);
@@ -98,6 +109,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           {examen.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`}
         </p>
       </header>
+
+      {prix !== null ? <section className="mb-6 rounded-lg border p-4">
+        <h2 className="font-semibold">Paiement à l’unité : {prix} FCFA</h2>
+        {!paiementDisponible ? <p role="status">Ce tarif n’est pas disponible avec le paiement configuré. Ne lancez pas cet examen.</p> : null}
+      </section> : null}
 
       {!examen.published ? (
         <section>

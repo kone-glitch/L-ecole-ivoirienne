@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { accesQuiz } from "../quiz/acces";
+import { fournisseurExamen, ouvrirPaiementExamen } from "@/lib/paiement-examens";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -20,7 +21,11 @@ export async function commencerExamen(formData: FormData) {
   const { userId } = await accesQuiz();
   const examen = String(formData.get("examen") ?? "");
   if (!UUID.test(examen)) redirect("/eleve/examens");
-  const { data, error } = await createAdminClient().rpc("examen_commencer", { p_student: userId, p_quiz: examen });
+  const admin = createAdminClient();
+  const { data: format, error: erreurFormat } = await admin.from("examens_rediges").select("quiz_id").eq("quiz_id", examen).maybeSingle();
+  if (erreurFormat) redirect("/eleve/examens?erreur=indisponible");
+  if (format) redirect(`/eleve/examens/redige/${examen}`);
+  const { data, error } = await admin.rpc("examen_commencer_avec_paiement", { p_student: userId, p_quiz: examen, p_fournisseur: fournisseurExamen() });
   const ligne = data?.[0];
   if (error) console.error("[examen] Départ impossible", error.code);
   if (!error && ligne?.status === "ok") redirect(`/eleve/examens/copie/${ligne.session_id}`);
@@ -50,4 +55,21 @@ export async function rendreCopie(session: string, donnees: FormData): Promise<v
     p_reponses: lireReponses(donnees),
   });
   if (error) throw new Error("Correction impossible.");
+}
+
+/** Le serveur déduit l’élève et le prix ; le formulaire ne donne que l’identifiant de l’examen. */
+export async function payerExamen(formData: FormData) {
+  const { userId, supabase, niveauId } = await accesQuiz();
+  const id = String(formData.get("examen") ?? "");
+  if (!UUID.test(id)) redirect("/eleve/examens");
+  const refuse = `/eleve/examens/${id}?paiement=indisponible`;
+  if (!niveauId) redirect(refuse);
+  const { data: { user } } = await supabase.auth.getUser();
+  const email = user?.email_confirmed_at ? user.email : undefined;
+  const domaine = process.env.STUDENT_EMAIL_DOMAIN?.trim().toLowerCase();
+  if (!email || (domaine && email.toLowerCase().endsWith(`@${domaine}`))) {
+    redirect(`/eleve/examens/${id}?paiement=email`);
+  }
+  const url = await ouvrirPaiementExamen({ eleve: userId, examen: id, email, nom: "Élève École Ivoirienne" });
+  redirect(url ?? refuse);
 }

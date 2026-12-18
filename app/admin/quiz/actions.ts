@@ -7,6 +7,7 @@ import { logAdminAction } from "@/lib/admin-audit";
 import { citeLecon, lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { matiereDeLaClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { examenCheckoutDisponible } from "@/lib/paiement-examens";
 import { lireNumeroLecon } from "@/lib/lecons";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -32,6 +33,10 @@ export async function enregistrerQuiz(
   const devoir = formData.get("genre") === "devoir";
   const giga = formData.get("genre") === "giga";
   const duree = examen || giga ? Number(formData.get("duree")) : null;
+  const chronoActive = !examen && !giga && !devoir && formData.get("chrono_actif") === "on";
+  const chrono = chronoActive ? Number(formData.get("chrono_minutes")) * 60 : null;
+  const ouvreQuiz = chronoActive ? dateSaisie(formData.get("quiz_ouvre")) : null;
+  const fermeQuiz = chronoActive ? dateSaisie(formData.get("quiz_ferme")) : null;
   // Un examen n'a jamais de leçon : la base l'efface aussi.
   const lecon = duree === null ? String(formData.get("lecon") ?? "").replace(/\s+/g, " ").trim() : "";
   const numero = duree === null ? lireNumeroLecon(formData.get("lecon_no")) : null;
@@ -39,6 +44,12 @@ export async function enregistrerQuiz(
   // Giga examen : un sujet écrit, composé sur feuille. Pas de questions à cocher.
   const sujet = giga ? String(formData.get("sujet") ?? "").replace(/\r\n?/g, "\n").trim() : null;
   const { questions, erreurs } = giga ? { questions: [], erreurs: [] as string[] } : lireQuiz(texte, duree === null ? QUESTIONS_MIN : 1);
+  if (chrono !== null && (!Number.isSafeInteger(chrono) || chrono < 60 || chrono > 7200))
+    erreurs.push("Le chrono du quiz doit durer entre 1 et 120 minutes.");
+  if (ouvreQuiz === undefined || fermeQuiz === undefined || (ouvreQuiz && fermeQuiz && fermeQuiz <= ouvreQuiz))
+    erreurs.push("Vérifiez les horaires d’ouverture et de fermeture du quiz.");
+  if (!chronoActive && questions.some((q) => q.variantes?.length))
+    erreurs.push("Les réponses écrites sont réservées aux quiz chronométrés.");
   if (sujet !== null && (sujet.length < 20 || sujet.length > 20000))
     erreurs.push("Le sujet doit contenir entre 20 et 20 000 caractères.");
   if (titre.length < 3 || titre.length > 120) erreurs.unshift("Le titre doit contenir entre 3 et 120 caractères.");
@@ -53,7 +64,7 @@ export async function enregistrerQuiz(
   if (!erreurs.length && !(await matiereDeLaClasse(niveau, matiere))) erreurs.push("Cette matière n’est pas enseignée dans cette classe. Choisissez une matière de la classe.");
   if (erreurs.length) return { erreurs: erreurs.slice(0, 12) };
 
-  const { data, error } = await createAdminClient().rpc("quiz_enregistrer_avec_devoir", {
+  const { data, error } = await createAdminClient().rpc("quiz_enregistrer_chrono", {
     p_id: UUID.test(id) ? id : null,
     p_title: titre,
     p_level: niveau,
@@ -64,7 +75,9 @@ export async function enregistrerQuiz(
     p_sujet: sujet,
     p_offre: formData.get("offre") === "premium" ? "premium" : "standard",
     p_devoir: devoir, p_lecon: lecon || null, p_lecon_no: numero ?? null,
+    p_chrono: chrono, p_ouvre: ouvreQuiz ?? null, p_ferme: fermeQuiz ?? null,
   });
+  if (error?.message.includes("Ce quiz a déjà commencé")) return { erreurs: ["Des élèves ont commencé ce quiz. Créez un nouveau quiz au lieu de modifier celui-ci."] };
   if (error?.message.includes("Type verrouillé")) return { erreurs: ["Le type d’une épreuve publiée ou déjà notée ne peut pas changer. Créez un nouvel élément."] };
   if (error?.message.includes("Examen lancé")) return { erreurs: ["Cet examen est lancé. Arrêtez-le avant de le modifier."] };
   if (error || !data) return { erreurs: ["Le quiz n’a pas pu être enregistré. Réessayez."] };
@@ -112,9 +125,12 @@ export async function lancerExamen(_: { erreur: string }, formData: FormData): P
   const lien = lienPropre(formData);
   const admin = createAdminClient();
   // Un examen enregistré avant cette règle peut encore citer une leçon dans son titre.
-  const { data: examen, error: erreurTitre } = await admin.from("quiz").select("title").eq("id", id).maybeSingle();
+  const { data: examen, error: erreurTitre } = await admin.from("quiz").select("title, prix_unitaire_xof").eq("id", id).maybeSingle();
   if (erreurTitre) return { erreur: "L’examen n’a pas pu être lancé. Réessayez." };
   if (!examen) return { erreur: REFUS.introuvable };
+  if (examen.prix_unitaire_xof != null && !examenCheckoutDisponible(examen.prix_unitaire_xof)) {
+    return { erreur: "Le paiement au tarif prévu n’est pas disponible. Vérifiez le tarif et la configuration avant de lancer l’examen." };
+  }
   if (citeLecon(examen.title)) return { erreur: "Le titre de cet examen cite une leçon ou un chapitre. Changez-le avec « Modifier le sujet », puis déverrouillez l’examen." };
   const { data, error } = await admin.rpc("examen_lancer", {
     p_id: id,

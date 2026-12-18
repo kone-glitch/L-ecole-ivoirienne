@@ -1,0 +1,128 @@
+import "server-only";
+
+import { creerSessionSasPay, confirmerSessionSasPay, lireUrlCheckoutSasPay, modeSasPay, saspayEstConfigure } from "@/lib/saspay";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+type Fournisseur = "saspay" | "saspay_sandbox";
+type Etat = "en_cours" | "confirme" | "echec";
+type Commande = {
+  id: string;
+  ref_checkout: string | null;
+  quiz_id: string;
+  montant_xof: number;
+  fournisseur: Fournisseur;
+  etat: Etat;
+};
+const CHAMPS = "id, ref_checkout, quiz_id, montant_xof, fournisseur, etat";
+const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function fournisseurExamen(): Fournisseur {
+  // Un accès sandbox n'est jamais accepté sur le site en production.
+  return process.env.SASPAY_EXAM_CHECKOUT_MODE === "sandbox" && modeSasPay() === "sandbox" && process.env.VERCEL_ENV !== "production"
+    ? "saspay_sandbox" : "saspay";
+}
+
+export function examenCheckoutDisponible(prix: number): boolean {
+  const mode = modeSasPay();
+  return !!mode && mode === process.env.SASPAY_EXAM_CHECKOUT_MODE &&
+    (mode === "production" ? process.env.VERCEL_ENV === "production" : process.env.VERCEL_ENV !== "production") && saspayEstConfigure() &&
+    // Seul le tarif validé des grands examens est pris en charge.
+    prix === 200;
+}
+
+export async function achatExamenConfirme(eleve: string, examen: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("examen_paiement_acquis", {
+    p_eleve: eleve, p_examen: examen, p_fournisseur: fournisseurExamen(),
+  });
+  return !error && data === true;
+}
+
+export async function accesSujetExamen(eleve: string, examen: string): Promise<boolean> {
+  const { data, error } = await createAdminClient().rpc("examen_acces_sujet", {
+    p_eleve: eleve, p_examen: examen, p_fournisseur: fournisseurExamen(),
+  });
+  return !error && data === true;
+}
+
+async function reconcilier(commande: Commande): Promise<Etat> {
+  if (commande.etat !== "en_cours" || !commande.ref_checkout || commande.fournisseur !== fournisseurExamen() ||
+      !examenCheckoutDisponible(commande.montant_xof)) return commande.etat;
+  const confirmation = await confirmerSessionSasPay(commande.ref_checkout, commande.id);
+  if (confirmation.amount !== commande.montant_xof || confirmation.sessionId !== commande.ref_checkout ||
+      confirmation.currency !== "XOF" || confirmation.paymentId !== commande.id) throw new Error("MONTANT_EXAMEN_INVALIDE");
+  if (confirmation.status === "pending") return "en_cours";
+  const etat = confirmation.status === "success" ? "confirme" : "echec";
+  const { data, error } = await createAdminClient().rpc("examen_paiement_confirmer", {
+    p_commande: commande.id, p_ref: commande.ref_checkout, p_fournisseur: commande.fournisseur,
+    p_montant: commande.montant_xof, p_etat: etat, p_transaction: confirmation.transactionId ?? null,
+  });
+  if (error || data !== true) throw new Error("CONFIRMATION_EXAMEN_IMPOSSIBLE");
+  return etat;
+}
+
+export async function relireCommandeExamen(eleve: string, identifiant: string) {
+  if (!ID.test(identifiant)) return null;
+  const { data, error } = await createAdminClient().from("examen_paiements").select(CHAMPS)
+    .eq("id", identifiant).eq("eleve_id", eleve).eq("fournisseur", fournisseurExamen()).maybeSingle();
+  if (error || !data) return null;
+  const c = data as Commande;
+  try {
+    return { examen: c.quiz_id, etat: await reconcilier(c), montant: c.montant_xof };
+  } catch {
+    // Ne pas annoncer un échec ou un succès si le prestataire n'a pas pu être interrogé.
+    return { examen: c.quiz_id, etat: "en_cours" as const, montant: c.montant_xof };
+  }
+}
+
+export async function reconcilierExamensRecents(montant: number | null): Promise<number> {
+  // Évite d’interroger cette table tant que le paiement à l’unité est désactivé.
+  if (!examenCheckoutDisponible(montant ?? 200)) return 0;
+  let q = createAdminClient().from("examen_paiements").select(CHAMPS)
+    .eq("fournisseur", fournisseurExamen()).eq("etat", "en_cours").not("ref_checkout", "is", null)
+    .gte("cree_le", new Date(Date.now() - 36 * 3600_000).toISOString())
+    .order("cree_le", { ascending: false }).limit(8);
+  if (montant !== null) q = q.eq("montant_xof", montant);
+  const { data, error } = await q;
+  if (error || !data) return 0;
+  const res = await Promise.allSettled((data as Commande[]).map(reconcilier));
+  return res.filter((r) => r.status === "fulfilled" && r.value === "confirme").length;
+}
+
+export async function ouvrirPaiementExamen(input: { eleve: string; examen: string; email: string; nom: string }) {
+  if (!ID.test(input.examen) || !input.email) return null;
+  const admin = createAdminClient();
+  const { data: tarif } = await admin.from("quiz").select("prix_unitaire_xof").eq("id", input.examen).maybeSingle();
+  if (!tarif || !examenCheckoutDisponible(tarif.prix_unitaire_xof)) return null;
+  const { data, error } = await admin.rpc("examen_paiement_commencer", {
+    p_eleve: input.eleve, p_examen: input.examen, p_fournisseur: fournisseurExamen(),
+  });
+  const reservation = data?.[0];
+  if (error || !reservation || !examenCheckoutDisponible(reservation.montant)) return null;
+  const { data: c } = await admin.from("examen_paiements").select(CHAMPS).eq("id", reservation.commande_id)
+    .eq("eleve_id", input.eleve).eq("quiz_id", input.examen).maybeSingle();
+  if (!c) return null;
+  if (!reservation.nouveau) {
+    if (c.etat === "confirme") return `/eleve/examens/${input.examen}`;
+    if (!c.ref_checkout) return null;
+    try {
+      const etat = await reconcilier(c as Commande);
+      if (etat !== "en_cours") return `/eleve/examens/paiement-retour?p=${c.id}`;
+      return await lireUrlCheckoutSasPay(c.ref_checkout, c.id);
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const session = await creerSessionSasPay({
+      paymentId: c.id, amount: c.montant_xof, customerName: input.nom || "Élève École Ivoirienne", customerEmail: input.email, usage: "examen",
+    });
+    const { data: miseAJour, error: erreur } = await admin.from("examen_paiements")
+      .update({ ref_checkout: session.sessionId }).eq("id", c.id).eq("etat", "en_cours")
+      .is("ref_checkout", null).select("id").maybeSingle();
+    // Sans rapprochement exact on ne présente jamais une URL à payer ; le dossier reste verrouillé pour examen manuel.
+    return erreur || !miseAJour ? null : session.checkoutUrl;
+  } catch {
+    // Pas de nouvelle commande en cas de résultat réseau ambigu (risque de double paiement).
+    return null;
+  }
+}

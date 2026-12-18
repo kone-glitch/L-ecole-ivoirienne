@@ -150,6 +150,7 @@ export function pasFaits(
 
 export const note = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
+export const BAREMES = { quiz: 10, devoir: 20, examen_blanc: 20, grand_examen: 20 } as const;
 export const COEFFICIENTS = { quiz: 1, devoir: 2, examen_blanc: 2, grand_examen: 3 } as const;
 export type TypeNote = keyof typeof COEFFICIENTS | "examen_non_classe";
 export const TYPES_NOTES = Object.keys(COEFFICIENTS) as (keyof typeof COEFFICIENTS)[];
@@ -171,11 +172,14 @@ export function bilanPondere(essais: Essai[]) {
     Number.isFinite(e.score) && Number.isFinite(e.total) && e.total > 0 && e.score >= 0 && e.score <= e.total));
   const categories = TYPES_NOTES.map((type) => {
     const groupe = notes.filter((e) => typeNote(e) === type);
-    const moyenne = groupe.length ? groupe.reduce((s, e) => s + sur20(e.score, e.total), 0) / groupe.length : null;
-    return { type, coefficient: COEFFICIENTS[type], moyenne, nombre: groupe.length };
+    const bareme = BAREMES[type];
+    const moyenne = groupe.length ? groupe.reduce((s, e) => s + (e.score / e.total) * bareme, 0) / groupe.length : null;
+    return { type, coefficient: COEFFICIENTS[type], bareme, moyenne, nombre: groupe.length };
   });
   const prises = categories.filter((c) => c.moyenne !== null);
-  const moyenne = prises.length ? arrondi(prises.reduce((s, c) => s + c.moyenne! * c.coefficient, 0)
-    / prises.reduce((s, c) => s + c.coefficient, 0)) : null;
-  return { moyenne, categories, anciennesNonClassees: notes.filter((e) => typeNote(e) === "examen_non_classe").length };
+  const noteGenerale = prises.length ? {
+    points: prises.reduce((s, c) => s + (c.moyenne ?? 0) * c.coefficient, 0),
+    maximum: prises.reduce((s, c) => s + c.bareme * c.coefficient, 0),
+  } : null;
+  return { noteGenerale, categories, anciennesNonClassees: notes.filter((e) => typeNote(e) === "examen_non_classe").length };
 }

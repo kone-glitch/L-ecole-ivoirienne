@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+const fichier = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const migration = (f: string) => fichier(`supabase/migrations/${f}.sql`);
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("achat d’un examen : montant et référence exacts, classe, plage horaire, gratuit, replay et sandbox isolé", async () => {
+  const db = new PGlite();
+  const [GRATUIT, PREMIUM, AUTRE, PARENT] = [1, 2, 3, 4].map(id);
+  const row = async (q: string, p: any[] = []) => (await db.query<any>(q,p)).rows[0];
+  const run = async (q: string, p: any[] = []) => await db.query(q,p);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role bypassrls;
+      create type access_tier as enum ('gratuit','standard','premium');
+      create table levels (id int primary key, name text); insert into levels values (1,'3e'),(2,'Tle D');
+      create table subjects (id int primary key,name text); insert into subjects values (1,'Mathématiques');
+      create table chapters (id int primary key);
+      create table profiles (id uuid primary key, role text not null, level_id int, full_name text not null, parent_id uuid);
+      insert into profiles values ('${GRATUIT}','student',1,'Élève gratuit',null),('${PREMIUM}','student',1,'Élève premium','${PARENT}'),
+        ('${AUTRE}','student',2,'Autre classe',null),('${PARENT}','parent',1,'Parent',null);
+      create function public.current_tier(x uuid) returns public.access_tier language sql immutable as
+        $$ select (case when x = '${PREMIUM}'::uuid then 'premium' else 'gratuit' end)::public.access_tier $$;
+      create table tier_limits (tier access_tier primary key, quizzes_per_day int);
+      create table quiz_questions (id uuid primary key default gen_random_uuid(), chapter_id int not null references chapters(id),
+        question text not null, choices jsonb not null, correct_index int not null, explanation text, published boolean not null default false);
+      create table quiz_attempts (id uuid primary key default gen_random_uuid(), student_id uuid not null references profiles(id),
+        chapter_id int not null references chapters(id), score int not null, total int not null, created_at timestamptz not null default now());
+      create table special_abonnements (client_id uuid,parcours text,subject_id int,debut timestamptz,fin timestamptz,annule_le timestamptz);
+      create table boite_messages (id uuid primary key default gen_random_uuid(),user_id uuid,cle text,titre text,texte text,lien text,
+        created_at timestamptz default now(),lu_le timestamptz, unique(user_id,cle));
+    `);
+    for (const nom of ["20270117_quiz","20270118_examens_blancs"]) await db.exec(migration(nom));
+    await db.exec("alter table public.quiz add column lecon text, add column lecon_no smallint");
+    for (const nom of ["20270228_devoirs_notes_ponderees","20270302_examens_paiement_unitaire"]) await db.exec(migration(nom));
+    const questions = JSON.stringify(Array.from({length:10}, (_,i) => ({question:`Question ${i}`,choix:["A","B"],correct:0})));
+    const creer = async (grand: boolean, futur = false) => {
+      const { id: quiz } = await row(`select quiz_enregistrer(null,'Titre test',1,1,$1::jsonb,25,$2,$3,'premium') id`,
+        [grand ? "[]" : questions, grand, grand ? "Un sujet fictif vraiment assez long." : null]);
+      assert.equal((await row("select prix_unitaire_xof from quiz where id=$1",[quiz])).prix_unitaire_xof, grand ? 200 : null);
+      if (!grand) await assert.rejects(run("update quiz set prix_unitaire_xof=200 where id=$1",[quiz]), /check constraint/);
+      await run(`select examen_lancer($1,now() + $2::interval,now() + interval '1 day',
+        'Ne pas annoncer ce texte https://wa.me/2250700000000',$3)`,[quiz,futur ? "1 hour" : "-1 hour",grand ? "https://wa.me/2250700000000" : null]);
+      return quiz;
+    };
+    const grandFutur = await creer(true, true);
+    const grand = await creer(true);
+    const classique = await creer(false);
+    const get = async (e: string,q: string,f="saspay") => (await row("select examen_acces_sujet($1,$2,$3) ok",[e,q,f])).ok;
+    const commencer = (e: string,q: string,f="saspay") => row("select * from examen_commencer_avec_paiement($1,$2,$3)",[e,q,f]);
+    const payer = (e: string,q: string,f="saspay") => row("select * from examen_paiement_commencer($1,$2,$3)",[e,q,f]);
+    const attacher = (c: string,ref: string) => run("update examen_paiements set ref_checkout=$2 where id=$1",[c,ref]);
+    const confirmer = async (c: string, ref: string,montant: number, tx: string | null, etat="confirme", f="saspay") =>
+      (await row("select examen_paiement_confirmer($1,$2,$3,$4,$5,$6) ok",[c,ref,f,montant,etat,tx])).ok;
+    assert.equal(await get(PREMIUM,classique),true);
+    assert.equal(await get(GRATUIT,classique),false);
+    assert.equal(await get(PREMIUM,grand),false,"l'abonnement ne remplace pas le billet");
+    assert.equal(await get(GRATUIT,grand),false);
+    assert.equal(await payer(AUTRE,grand),undefined);
+    assert.equal(await payer(PARENT,grand),undefined);
+    assert.equal(await payer(PREMIUM,classique),undefined,"un examen blanc ne se vend jamais à l’unité");
+    assert.equal((await commencer(PREMIUM,classique)).status,"ok");
+    const devoir = await row(`select quiz_enregistrer_avec_devoir(null,
+      'Devoir test',1,1,$1::jsonb,null,false,null,'premium',true,null,null) id`,[questions]);
+    await run("update quiz set published=true where id=$1",[devoir.id]);
+    const quiz = await row("select quiz_enregistrer(null,'Quiz réservé',1,1,$1::jsonb,null,false,null,'premium') id",[questions]);
+    await run("update quiz set published=true where id=$1",[quiz.id]);
+    await run("select messages_non_lus($1)",[GRATUIT]);
+    await run("select messages_non_lus($1)",[GRATUIT]);
+    const annonce = (await run("select titre, texte, lien from boite_messages where user_id=$1",[GRATUIT])).rows as any[];
+    assert.equal(annonce.length,4,"2 grands examens, 1 blanc et 1 devoir, mais pas le quiz réservé");
+    assert.equal(annonce.filter(m=>m.texte.includes("200 FCFA")).length,2);
+    assert.equal(annonce.filter(m=>m.titre.startsWith("Nouveau devoir")).length,1);
+    assert.ok(annonce.every(m=>!/wa\.me|sujet fictif|Ne pas annoncer|Question/.test(m.texte)));
+
+    await run("select messages_non_lus($1)",[AUTRE]);
+    assert.equal((await run("select * from boite_messages where user_id=$1",[AUTRE])).rows.length,0);
+    const c = await payer(GRATUIT,grand);
+    assert.equal(c.montant,200);
+    assert.equal(c.nouveau,true);
+    assert.equal((await payer(GRATUIT,grand)).nouveau,false);
+    assert.equal(await get(GRATUIT,grand),false);
+    await attacher(c.commande_id,id(20));
+    assert.equal(await confirmer(c.commande_id,id(21),200,id(30)),false);
+    assert.equal(await confirmer(c.commande_id,id(20),100,id(30)),false);
+    assert.equal(await confirmer(c.commande_id,id(20),200,null),false);
+    assert.equal(await get(GRATUIT,grand),false);
+    assert.equal(await confirmer(c.commande_id,id(20),200,id(30)),true);
+    assert.equal(await confirmer(c.commande_id,id(20),200,id(30)),true,"rejeu idempotent");
+    assert.equal(await confirmer(c.commande_id,id(20),200,null,"echec"),false,"le succès reste acquis");
+    assert.equal(await get(GRATUIT,grand),true);
+    assert.equal(await get(PREMIUM,grand),false);
+    assert.equal(await get(GRATUIT,grandFutur),false);
+    const s = await payer(PREMIUM,grand,"saspay_sandbox");
+    await attacher(s.commande_id,id(22));
+    assert.equal(await confirmer(s.commande_id,id(22),200,id(32),"confirme","saspay_sandbox"),true);
+    assert.equal(await get(PREMIUM,grand),false,"aucun achat de test n'ouvre la production");
+    assert.equal(await get(PREMIUM,grand,"saspay_sandbox"),true);
+    const b = await payer(GRATUIT,grandFutur);
+    await attacher(b.commande_id,id(24));
+    await assert.rejects(confirmer(b.commande_id,id(24),200,id(30)), /duplicate key/);
+    assert.equal(await confirmer(b.commande_id,id(24),200,id(34)),true);
+    assert.equal(await get(GRATUIT,grandFutur),false,"rien à lire avant l'ouverture même payé");
+    await assert.rejects(run("update quiz set prix_unitaire_xof=300 where id=$1",[grandFutur]), /garder/);
+    await run("update quiz set published=false where id=$1",[grand]); // verrou d’urgence, jamais une annulation de la vente
+    assert.equal(await get(GRATUIT,grand),false);
+    await db.exec("set role authenticated");
+    await assert.rejects(payer(GRATUIT,grand),/permission denied/);
+    await assert.rejects(run("select * from examen_paiements"),/permission denied/);
+    await db.exec("reset role");
+  } finally { await db.close(); }
+});
+
+test("le parcours exam utilise la session vérifiée et ne réutilise pas les abonnements", () => {
+  const helper=fichier("lib/paiement-examens.ts");
+  assert.match(helper,/prix === 200/);
+  assert.match(helper,/confirmation.amount !== commande.montant_xof/);
+  assert.match(helper,/eq\("eleve_id", eleve\)/);
+  assert.doesNotMatch(helper,/from\("payments"\)|process_saspay_payment_webhook/);
+  assert.match(fichier("app/eleve/examens/\x5bid\x5d/groupe/route.ts"),/await accesSujetExamen\(userId, id\)/);
+});

@@ -3,7 +3,6 @@ import { ArrowRight, Lock, MessageCircle, Timer } from "lucide-react";
 import { dateLisible, dureeLisible, etatExamen } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { note } from "@/lib/suivi-quiz";
-import { offresAvec } from "@/lib/classe-examens";
 import { accesQuiz } from "../quiz/acces";
 import "../quiz/quiz.css";
 
@@ -16,7 +15,7 @@ const ERREURS: Record<string, string> = {
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; copie?: string }> }) {
   const { erreur, copie } = await searchParams;
-  const { supabase, userId, niveauId, autorise, peut } = await accesQuiz();
+  const { supabase, userId, niveauId, peut } = await accesQuiz();
   const admin = createAdminClient();
   // Les copies abandonnées dont le temps est écoulé sont corrigées avant l'affichage.
   await admin.rpc("examen_cloturer", { p_student: userId });
@@ -24,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const [{ data: tous, error }, { data: essais }, { data: sessions }] = await Promise.all([
     admin
       .from("quiz")
-      .select("id, title, published, subject_id, offre, duree_minutes, giga, ouvre_le, ferme_le, subjects(name), quiz_questions(count)")
+      .select("id, title, published, subject_id, offre, duree_minutes, giga, prix_unitaire_xof, ouvre_le, ferme_le, subjects(name), quiz_questions(count)")
       .eq("level_id", niveauId ?? 0)
       .not("duree_minutes", "is", null)
       .order("ouvre_le", { ascending: false, nullsFirst: false }),
@@ -38,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       .limit(300),
     admin.from("examen_sessions").select("id, quiz_id, titre, termine, started_at").eq("student_id", userId),
   ]);
-  const examens = (tous ?? []).filter((e) => peut(e.subject_id));
+  const examens = (tous ?? []).filter((e) => e.prix_unitaire_xof != null || peut(e.subject_id));
   const ouvertes = (sessions ?? []).filter((s) => !s.termine);
 
   return (
@@ -46,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <header className="student-page-header">
         <div>
           <span className="student-page-eyebrow">Prépare-toi</span>
-          <h1 className="font-display text-3xl font-extrabold leading-tight">Examens blancs</h1>
+          <h1 className="font-display text-3xl font-extrabold leading-tight">Examens blancs et grands examens</h1>
           <p>Le sujet s’ouvre à l’heure annoncée. Tu composes une seule fois, comme le jour de l’examen.</p>
         </div>
         <Link href="/eleve/quiz/resultats" className="student-button student-button-secondary">
@@ -75,17 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </Link>
         </p>
       ))}
-      {!autorise ? (
-        <div className="student-empty-state quiz-ferme" role="status">
-          <p>
-            <strong>Réservé aux offres {await offresAvec("quiz_examens")}.</strong>
-          </p>
-          <p>Les examens blancs ne sont pas compris dans ton abonnement. Ton tuteur reste disponible.</p>
-          <Link href="/eleve/offres" className="student-button student-button-primary">
-            Voir les abonnements
-          </Link>
-        </div>
-      ) : error ? (
+      {error ? (
         <p className="student-empty-state" role="alert">
           Les examens n’ont pas pu être chargés. Recharge la page.
         </p>
@@ -100,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             const mienne = sessions?.find((s) => s.quiz_id === e.id && s.termine && Date.parse(s.started_at) >= Date.parse(e.ouvre_le));
             const resultat = essais?.find((x) => x.quiz_id === e.id && Date.parse(x.created_at) >= Date.parse(e.ouvre_le));
             const total = (e.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
-            const premium = !peut(e.subject_id, e.offre);
+            const premium = e.prix_unitaire_xof == null && !peut(e.subject_id, e.offre);
             const ferme = premium || etat !== "ouvert" || Boolean(mienne);
             const Icone = ferme ? Lock : e.giga ? MessageCircle : Timer;
             return (
@@ -114,6 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                     <span>
                       {([e.subjects].flat()[0] as { name?: string } | undefined)?.name} · {dureeLisible(e.duree_minutes)}
                       {e.giga ? " · copie sur WhatsApp" : total ? ` · ${total} question${total > 1 ? "s" : ""}` : ""}
+                      {e.prix_unitaire_xof != null ? ` · ${e.prix_unitaire_xof} FCFA à l’unité` : ""}
                     </span>
                     <span>
                       {premium
