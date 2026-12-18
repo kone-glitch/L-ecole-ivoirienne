@@ -65,8 +65,15 @@ export default async function Page({
   const general = offre === "standard" || offre === "premium";
   // LEI Spécial : les documents des matières payées, au niveau payé, et seulement elles. La base applique la même règle.
   const speciales = offre === "premium" ? [] : (await matieresSpeciales(user.id, "bibliotheque")).toutes;
-  const decouverte = offre === "gratuit" ? await supabase.rpc("bibliotheque_decouverte") : null;
-  const leconsDecouverte = decouverte?.data ?? [];
+  const [matieresClasse, decouverte] = await Promise.all([
+    matieresDeClasse(moi.level_id),
+    offre === "gratuit" ? supabase.rpc("bibliotheque_decouverte") : null,
+  ]);
+  const idsClasse = new Set(matieresClasse.map((m) => m.id));
+  const nomsClasse = new Set(matieresClasse.map((m) => m.name));
+  const leconsDecouverte = (decouverte?.data ?? []).filter((l: { matiere: string }) => nomsClasse.has(l.matiere));
+  const matieresNonTriees = general ? matieresClasse : matieresClasse.filter((x) => speciales.includes(x.id));
+  const idsMatieres = matieresNonTriees.map((x) => x.id);
   const indisponible = Boolean(decouverte?.error);
   if (decouverte?.error) console.error("[bibliotheque-decouverte]", decouverte.error.code);
   if (!general && !speciales.length) {
@@ -87,7 +94,8 @@ export default async function Page({
     );
   }
 
-  const matiereFiltre = /^[1-9]\d*$/.test(matiereParam ?? "") ? Number(matiereParam) : null;
+  const demandeMatiere = /^[1-9]\d*$/.test(matiereParam ?? "") ? Number(matiereParam) : null;
+  const matiereFiltre = demandeMatiere !== null && idsMatieres.includes(demandeMatiere) ? demandeMatiere : null;
   const typeFiltre = TYPES.some(([v]) => v === typeParam) ? typeParam! : null;
   const recherche = (qParam ?? "").trim().slice(0, 80);
   const filtreActif = Boolean(matiereFiltre || typeFiltre || recherche);
@@ -105,6 +113,9 @@ export default async function Page({
     .order("title", { ascending: true })
     .limit(300);
   if (matiereFiltre) requete = requete.eq("subject_id", matiereFiltre);
+  else if (idsMatieres.length) requete = general
+    ? requete.or("subject_id.is.null,subject_id.in.(" + idsMatieres.join(",") + ")")
+    : requete.in("subject_id", idsMatieres);
   if (typeFiltre) requete = requete.eq("type", typeFiltre);
   if (recherche) {
     // Les caractères spéciaux de motif sont neutralisés avant la recherche
@@ -113,14 +124,12 @@ export default async function Page({
 
   const [
     { data: niveaux, error: erreurNiveaux },
-    matieresNonTriees,
     { data: contenus, error: erreurContenus },
     { data: programmeLus, error: erreurProgramme },
     ordre,
   ] = await Promise.all([
     supabase.from("levels").select("id, name").eq("id", moi.level_id),
-    matieresDeClasse(moi.level_id).then((m) => (general ? m : m.filter((x) => speciales.includes(x.id)))),
-    requete,
+    idsMatieres.length && (demandeMatiere === null || matiereFiltre !== null) ? requete : Promise.resolve({ data: [], error: null }),
     createAdminClient()
       .from("chapters")
       .select("subject_id, position, title")
@@ -149,6 +158,7 @@ export default async function Page({
 
   const programmeParMatiere = new Map<number, ProgrammeLecon[]>();
   for (const chapitre of programmeLus ?? []) {
+    if (!idsClasse.has(chapitre.subject_id)) continue;
     const liste = programmeParMatiere.get(chapitre.subject_id) ?? [];
     if (!liste.some((p) => p.numero === chapitre.position)) {
       liste.push({ numero: chapitre.position, titre: chapitre.title });
@@ -206,6 +216,7 @@ export default async function Page({
           <Link href="/eleve/bibliotheque" className="student-inline-link">Tout afficher</Link>
         )}
       </form>
+      {demandeMatiere !== null && matiereFiltre === null ? <p role="status">Cette matière n’est pas proposée dans ta classe ou ton offre.</p> : null}
       {decouverte && <DecouverteBibliotheque lecons={leconsDecouverte} indisponible={indisponible} />}
       {ressourceSelectionnee && contenus && !contenus.some((c) => c.id === ressourceSelectionnee) && !leconsDecouverte.some((l: { id: string }) => l.id === ressourceSelectionnee) ? (
         <p className="student-library-empty" role="status">Ce document n’est pas disponible dans ta classe.</p>

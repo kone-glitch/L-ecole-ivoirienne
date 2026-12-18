@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { filtrerMatieresClasse } from "@/lib/regles-matieres-classe";
 
-type Choix = { id: number; name: string };
+type Choix = { id: number; name: string; code?: string; slug?: string };
 export type LienMatiere = { level_id: number; subject_id: number };
 
 /** Classe puis matière : seules les matières de la classe choisie sont proposées. */
@@ -16,10 +17,9 @@ export default function ChoixClasseMatiere({
 }) {
   const [niveau, setNiveau] = useState(String(niveauInitial ?? ""));
   const [matiere, setMatiere] = useState(String(matiereInitiale ?? ""));
-  const deLaClasse = (classe: string) => {
-    const ids = new Set(liens.filter((l) => String(l.level_id) === classe).map((l) => l.subject_id));
-    return ids.size ? matieres.filter((m) => ids.has(m.id)) : matieres;
-  };
+  const deLaClasse = (classe: string) => !classe && !niveauRequis
+    ? matieres
+    : filtrerMatieresClasse(niveaux.find((n) => String(n.id) === classe), matieres, liens);
   const attente = niveauRequis && !niveau;
   return (
     <>

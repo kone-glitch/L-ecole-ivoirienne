@@ -7,7 +7,7 @@ import { accesQuiz } from "./acces";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function corrigerQuiz(formData: FormData) {
-  const { userId } = await accesQuiz();
+  const { userId, niveauId, peut } = await accesQuiz();
   const quiz = String(formData.get("quiz") ?? "");
   if (!UUID.test(quiz)) redirect("/eleve/quiz");
 
@@ -20,11 +20,12 @@ export async function corrigerQuiz(formData: FormData) {
   // Un examen blanc passe par son chronomètre, jamais par ici.
   const { data: simple } = await createAdminClient()
     .from("quiz")
-    .select("id")
+    .select("id, subject_id, offre")
     .eq("id", quiz)
+    .eq("level_id", niveauId ?? 0)
     .is("duree_minutes", null)
     .maybeSingle();
-  if (!simple) redirect("/eleve/quiz?erreur=indisponible");
+  if (!simple || !peut(simple.subject_id, simple.offre)) redirect("/eleve/quiz?erreur=indisponible");
 
   // La base vérifie l'abonnement, la classe et la limite du jour, puis calcule la note.
   const { data, error } = await createAdminClient().rpc("quiz_corriger", {

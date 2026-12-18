@@ -12,7 +12,7 @@ const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.
 
 /** Quiz et sujets de l'élève : déjà faits et corrigés, ou à faire. L'explication vient après la réflexion. */
 export default async function QuizEtSujets() {
-  const { supabase, userId, niveauId, peut } = await accesQuiz();
+  const { supabase, userId, niveauId, peut, matiereDeClasse } = await accesQuiz();
   const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }, { data: niveau }, ordre] = await Promise.all([
     // La base ne rend une copie d'examen qu'après la fermeture.
     supabase
@@ -39,7 +39,7 @@ export default async function QuizEtSujets() {
   if (error || sansQuiz) return <p className="student-empty-state" role="alert">Les quiz et les sujets n’ont pas pu être chargés. Recharge la page.</p>;
   // Dernier essai de chaque quiz ; chaque examen passé reste.
   const vus = new Set<string>();
-  const deMaClasse = new Set((quiz ?? []).map((q) => q.id));
+  const deMaClasse = new Set((quiz ?? []).filter((q) => matiereDeClasse(q.subject_id)).map((q) => q.id));
   const faits = (essais ?? []).filter((e) => {
     // Après un changement de classe, les anciens sujets restent dans le carnet de notes, pas ici.
     if (e.quiz_id && !deMaClasse.has(e.quiz_id)) return false;

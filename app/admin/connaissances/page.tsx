@@ -29,8 +29,8 @@ export default async function Page({
   const acces = await requireAdminPermission("knowledge:manage");
   const supabase = createAdminClient();
 
-  const { data: niveaux } = await supabase.from("levels").select("id, name").order("id");
-  const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
+  const { data: niveaux } = await supabase.from("levels").select("id, name, code").order("id");
+  const { data: matieres } = await supabase.from("subjects").select("id, name, slug").order("name");
   const { data: liens } = await supabase.from("level_subjects").select("level_id, subject_id");
   const { data: fiches } = await supabase
     .from("ai_knowledge")

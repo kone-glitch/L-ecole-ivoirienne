@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 import { etatAbonnement } from "@/lib/abonnement";
+import { matieresDeClasse } from "@/lib/matieres-classe";
 import { NOMS_OFFRES } from "@/lib/abonnements-affichage";
 import { parcoursDe } from "@/lib/concours";
 import { nomPrepa } from "@/lib/concours/regles";
@@ -38,7 +39,9 @@ export default async function EspaceSpecial({ espace, ok, demandes }: { espace: 
   const { data: choix } = espace === "eleve" && !droits.length
     ? await admin.from("inscription_choix").select("matieres").eq("student_id", user.id).maybeSingle()
     : { data: null };
-  const { data: choisies } = choix ? await admin.from("subjects").select("id, name").in("id", choix.matieres) : { data: null };
+  const matieres = espace === "eleve" ? await matieresDeClasse(moi?.level_id ?? 0) : [];
+  const idsMatieres = new Set(matieres.map((m) => m.id));
+  const choisies = matieres.filter((m) => choix?.matieres.includes(m.id));
   const prenom = (moi?.full_name ?? "").split(" ")[0];
 
   // Chaque espace ne propose que son parcours : classe de l'élève, ou concours du candidat.
@@ -48,7 +51,8 @@ export default async function EspaceSpecial({ espace, ok, demandes }: { espace: 
   const compositions = config?.vente_ouverte
     ? await Promise.all(sources.map(async (s) => ({
         ...s,
-        catalogue: ((await admin.rpc("special_catalogue", { p_user: user.id, p_parcours: s.parcours, p_concours: s.concoursId })).data ?? []) as LigneCatalogue[],
+        catalogue: (((await admin.rpc("special_catalogue", { p_user: user.id, p_parcours: s.parcours, p_concours: s.concoursId })).data ?? []) as LigneCatalogue[])
+          .filter((l) => s.parcours !== "scolaire" || idsMatieres.has(l.subject_id)),
       })))
     : [];
   // Seulement ce que l'administration a vraiment ouvert au Spécial.
@@ -116,7 +120,7 @@ export default async function EspaceSpecial({ espace, ok, demandes }: { espace: 
           <div key={c.cle} className="grid gap-3">
             <h3 className="font-bold">{c.titre}</h3>
             {c.catalogue.length === 0 ? <p className="concours-aide">Aucune matière n’est encore disponible pour ce parcours.</p>
-              : <Composer initiales={c.parcours === "scolaire" ? (choix?.matieres ?? []) : []} demandes={c.parcours === "scolaire" ? demandes : undefined} parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
+              : <Composer initiales={c.parcours === "scolaire" ? choisies.map((m) => m.id) : []} demandes={c.parcours === "scolaire" ? demandes : undefined} parcours={c.parcours} concoursId={c.concoursId} catalogue={c.catalogue} solde={solde} paiementOuvert={Boolean(modeSasPay()) && saspayEstConfigure()} />}
           </div>
         ))}
       </section>
