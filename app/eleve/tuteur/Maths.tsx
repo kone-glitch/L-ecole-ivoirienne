@@ -1,10 +1,10 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
-import { fractionsExplicites } from "@/lib/fractions-explicites";
+import { fractionsDansFormule, fractionsExplicites } from "@/lib/fractions-explicites";
 
 function dessiner(code: string, bloc: boolean): string | null {
   try {
-    return katex.renderToString(code, {
+    return katex.renderToString(fractionsDansFormule(code), {
       displayMode: bloc,
       throwOnError: false,
       strict: "ignore",
