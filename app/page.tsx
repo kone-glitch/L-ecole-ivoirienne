@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import NeigeNoel from "./NeigeNoel";
 import Link from "next/link";
 import { ArrowRight, BookOpen, GraduationCap, MessageCircle, Smartphone, Star, Trophy, UsersRound, CircleCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -84,6 +85,7 @@ export default async function Home() {
       </header>
 
       <main className="lei-public-wrap">
+        <NeigeNoel />
         <section className="lei-public-hero" aria-labelledby="accueil-titre">
           <div>
             <p className="lei-public-pill lei-public-hero-pill">
