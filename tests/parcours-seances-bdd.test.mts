@@ -24,7 +24,7 @@ before(async()=>{
   insert into quiz values('${q}',10,1,3,'premium',true,600,false,null);
   create table quiz_questions(quiz_id uuid,published bool);
   insert into quiz_questions select '${q}',true from generate_series(1,10);
-  create table quiz_attempts(id uuid default gen_random_uuid(),student_id uuid,quiz_id uuid,score numeric,total numeric,created_at timestamptz default now(),quiz_title text,examen boolean,subject_id int);
+  create table quiz_attempts(id uuid default gen_random_uuid(),student_id uuid,quiz_id uuid,score numeric,total numeric,created_at timestamptz default now(),quiz_title text,examen boolean,subject_id int,visible_le timestamptz);
   create function current_tier(uuid) returns text language sql as 'select tier from public.profiles where id=$1';
   create function examen_autorise(uuid,int,text) returns bool language sql as 'select public.current_tier($1)=$3';
   create function bibliotheque_decouverte_pour(uuid,uuid) returns table(id uuid) language sql as 'select null::uuid where false';
@@ -76,6 +76,7 @@ test("carnet : dernière note par quiz, devoir isolé et parent rattaché seulem
     return (await db.query<{type:string,points:string}>("select * from carnet_parcours_notes($1) order by type",[e])).rows;
   };
   await db.query("insert into quiz_attempts(student_id,quiz_id,score,total,created_at,quiz_title,examen,subject_id) values ($1,$2,4,10,now()-interval '1 minute','Fictif',false,1),($1,$2,7,10,now(),'Fictif',false,1)",[e,q]);
+  await db.query("insert into quiz_attempts(student_id,quiz_id,score,total,created_at,quiz_title,examen,subject_id,visible_le) values ($1,$2,18,20,now(),'Examen sous embargo',true,1,now()+interval '1 hour')",[e,autre]);
   const attendu=[["devoir",20],["quiz",7]];
   for(const u of [e,parent]) assert.deepEqual((await l(u)).map(n=>[n.type,Number(n.points)]),attendu);
   for(const u of [f,autre]) assert.deepEqual(await l(u),[]);

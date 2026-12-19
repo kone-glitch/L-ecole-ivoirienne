@@ -50,7 +50,7 @@ test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur 
         explanation text,notion text,exercice text,points numeric,position int,published bool);
       create table quiz_attempts(id uuid primary key default gen_random_uuid(),student_id uuid,quiz_id uuid,
         quiz_title text,subject_id int,score numeric,total numeric,detail jsonb,created_at timestamptz,
-        duree_secondes int,examen boolean default false);
+        duree_secondes int,examen boolean default false,visible_le timestamptz);
       create function public.current_tier(uuid) returns access_tier language sql as 'select tier from public.profiles where id=$1';
       create function public.examen_autorise(uuid,int,access_tier) returns boolean language sql as 'select public.current_tier($1)=$3';
       create function public.bibliotheque_decouverte_pour(uuid,uuid) returns table(id uuid,titre text,matiere text) language sql

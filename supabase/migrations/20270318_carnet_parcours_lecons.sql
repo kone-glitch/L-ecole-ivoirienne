@@ -12,6 +12,7 @@ language sql stable security definer set search_path='' as $$
       a.id,a.quiz_id,a.quiz_title,a.score,a.total,a.examen,a.subject_id,a.created_at
     from autorise e join public.quiz_attempts a on a.student_id=e.id
     where a.total>0 and a.score between 0 and a.total
+      and (a.visible_le is null or a.visible_le<=now())
     order by coalesce(a.quiz_id::text,a.id::text),a.created_at desc,a.id desc
   )
   select 'quiz-'||a.id,
