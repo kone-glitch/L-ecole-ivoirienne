@@ -38,10 +38,27 @@ export default async function Page({
 
   const numerotes = (liste ?? []).filter(q => !q.duree_minutes && q.lecon_no != null && q.level_id && q.subject_id);
   const uniques = (ids: number[]) => [...new Set(ids)];
-  const {data: ordre} = numerotes.length ? await admin.from("ordre_lecons").select("level_id,subject_id,lecon_no,position")
-    .in("level_id", uniques(numerotes.map(q=>q.level_id))).in("subject_id",uniques(numerotes.map(q=>q.subject_id)))
-    .in("lecon_no",uniques(numerotes.map(q=>q.lecon_no!))) : { data: [] };
-  const rangs = new Map((ordre ?? []).map(o=>[o.level_id+":"+o.subject_id+":"+o.lecon_no,o.position]));
+  const rangs = new Map<string, Record<number,number>>();
+  if (numerotes.length) {
+    const classes = uniques(numerotes.map(q=>q.level_id));
+    const matieresQuiz = uniques(numerotes.map(q=>q.subject_id));
+    // La numérotation affichée dépend aussi des leçons sans quiz.
+    // Charger le programme entier pour chaque couple, et non seulement les leçons listées.
+    const taille = 500;
+    for (let debut=0;;debut+=taille) {
+      const {data, error} = await admin.from("ordre_lecons").select("level_id,subject_id,lecon_no,position")
+        .in("level_id",classes).in("subject_id",matieresQuiz)
+        .order("level_id").order("subject_id").order("lecon_no").range(debut,debut+taille-1);
+      if (error) { rangs.clear(); break; }
+      for (const o of data ?? []) {
+        const cle=o.level_id+":"+o.subject_id;
+        const positions=rangs.get(cle) ?? {};
+        positions[o.lecon_no]=o.position;
+        rangs.set(cle,positions);
+      }
+      if ((data?.length ?? 0)<taille) break;
+    }
+  }
   const choisi = liste?.find((q) => q.id === id);
   const { data: questions } = choisi
     ? await admin
@@ -117,8 +134,8 @@ export default async function Page({
         ) : (
           <ul className="flex flex-col gap-2">
             {liste.map((q) => {
-              const rang = rangs.get(q.level_id+":"+q.subject_id+":"+q.lecon_no);
-              const lecon = rang && q.lecon_no ? nomLeconClassee({[q.lecon_no]:rang},q.lecon_no,q.lecon)
+              const positions = rangs.get(q.level_id+":"+q.subject_id) ?? {};
+              const lecon = q.lecon_no && positions[q.lecon_no] ? nomLeconClassee(positions,q.lecon_no,q.lecon)
                 : q.lecon ? sansNumeroLecon(q.lecon) : null;
               const total = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
               return (
