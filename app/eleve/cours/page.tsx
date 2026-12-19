@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import LienQuizDuCours from "../quiz/LienQuizDuCours";
+import { agirParcours } from "./parcours-actions";
+import ParcoursSeances from "./ParcoursSeances";
 import Contenu from "../tuteur/Contenu";
 import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import Image from "next/image";
@@ -44,6 +46,19 @@ export default async function Page({
   const lecture = supabase.from("resources").select("title, type, body, file_path, lecon_no, level_id, subject_id, subjects(name)").eq("id", id ?? "");
   const { data: lu } = await (moi?.role === "student" ? lecture.eq("level_id", moi.level_id ?? 0) : lecture).maybeSingle();
   const contenu = moi?.role === "student" && lu?.subject_id != null && !await matiereDeLaClasse(moi.level_id ?? 0, lu.subject_id) ? null : lu;
+
+  if (moi?.role === "student" && id) {
+    const parcours = await agirParcours(id, "lire");
+    if (parcours.statut !== "non_configure") return (
+      <main className="student-course-page mx-auto grid max-w-2xl gap-4 px-4 py-8">
+        <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline">← Bibliothèque</Link>
+        <h1 className="text-2xl font-bold">{contenu?.title ?? "Leçon"}</h1>
+        {parcours.statut === "ok"
+          ? <ParcoursSeances id={id} initial={parcours} />
+          : <p role="status">Cette leçon n’est pas encore disponible.</p>}
+      </main>
+    );
+  }
 
   if (!contenu && moi?.role === "student" && moi.level_id && id
     && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
