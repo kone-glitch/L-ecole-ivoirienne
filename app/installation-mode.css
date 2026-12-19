@@ -1,0 +1,6 @@
+/* Fonctionne avant l'hydratation et dans l'application sans JavaScript. */
+@media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
+  [data-lei-install-browser] { display: none !important; }
+}
+
+.lei-public-install:empty { display: none; }
