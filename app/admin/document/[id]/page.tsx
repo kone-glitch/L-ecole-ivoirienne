@@ -6,6 +6,7 @@ import { nomLeconClassee } from "@/lib/lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { modifierDocument } from "./actions";
+import Contenu from "../../../eleve/tuteur/Contenu";
 import "../../lecons/lecons.css";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +49,7 @@ export default async function Page({ params, searchParams }: {
       {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
 
       <article className="tdb-panneau">
-        {d.body ? <p className="lecon-corps">{d.body}</p> : null}
+        {d.body ? <div className="lecon-corps min-w-0"><Contenu texte={d.body} /></div> : null}
         {d.file_path ? <a href={`/telecharger?id=${d.id}&format=pdf`} className="lecons-bouton is-discret">Ouvrir le fichier PDF</a> : null}
         {!d.body && !d.file_path ? <p>Ce document est vide.</p> : null}
       </article>
