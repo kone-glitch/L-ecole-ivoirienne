@@ -6,7 +6,6 @@ import { seDeconnecter } from "./actions";
 import NavApp from "./NavApp";
 import NavMobile from "./NavMobile";
 import NavEleve from "./eleve/NavEleve";
-import InstallerApplication from "./InstallerApplication";
 
 export default async function CoqueApp({
   liens,
@@ -68,7 +67,6 @@ export default async function CoqueApp({
           </div>
         </header>
       ) : null}
-      {user ? <InstallerApplication placement="parent" /> : null}
       {children}
       {user ? <NavMobile espace="parent" /> : null}
     </div>
