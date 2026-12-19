@@ -14,6 +14,7 @@ import {
   type Epreuve,
   type Essai,
 } from "@/lib/suivi-quiz";
+import CarnetParcours, { type NoteCarnet } from "./CarnetParcours";
 import "./suivi.css";
 
 const jour = (d: string) =>
@@ -139,11 +140,17 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
     examen: e.examen,
     bilan: e.bilan,
   }));
-  const manques = await epreuvesPasFaites(eleveId, essais);
-  if (devoirs) return <div className="suivi"><PasFaits liste={manques} pour={pour} devoirs /></div>;
+  const [{data:carnet, error:carnetErreur},manques] = await Promise.all([
+    supabase.rpc("carnet_parcours_notes", {p_eleve:eleveId}),
+    epreuvesPasFaites(eleveId, essais),
+  ]);
+  const donneesCarnet = (!carnetErreur && Array.isArray(carnet) ? carnet : []).map((n:NoteCarnet)=>({...n,points:Number(n.points),maximum:Number(n.maximum)}));
+  const notes = donneesCarnet.length ? <CarnetParcours notes={donneesCarnet}/> : null;
+  if (devoirs) return <div className="suivi">{notes}<PasFaits liste={manques} pour={pour} devoirs /></div>;
   if (essais.length === 0)
     return (
       <div className="suivi">
+        {notes}
         <p className="suivi-vide">
           {pour === "eleve"
             ? "Tu n’as pas encore fait de quiz ni d’examen blanc. Ta note et tes progrès s’afficheront ici."
@@ -165,9 +172,10 @@ export default async function SuiviQuiz({ eleveId, pour, devoirs = false }: {
 
   return (
     <div className="suivi">
+      {notes}
       <dl className="suivi-chiffres">
         <div>
-          <dt>Moyenne</dt>
+          <dt>{notes ? "Moyenne quiz et examens" : "Moyenne"}</dt>
           <dd>{note(b.moyenne ?? 0)}<small>/20</small></dd>
         </div>
         <div>
