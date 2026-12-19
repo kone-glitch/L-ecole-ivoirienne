@@ -4,6 +4,8 @@
 export const TAILLE_MAX_COURS = 4_000_000;
 const LECONS_MAX = 2000;
 export const CONTENU_MAX = 5000;
+// Limite du catalogue scolaire (distincte de la limite des extraits du tuteur).
+export const CONTENU_LECON_MAX = 50000;
 const GENRES = ["cours", "methode", "formule", "exercice", "erreurs"];
 const OFFRES = ["gratuit", "standard", "premium"];
 
@@ -39,6 +41,7 @@ export function lireCours(
   concours: { id: number; slug: string }[] = [],
   // Clair privé : les contenus payants y sont permis, et une matière que L'École n'enseigne pas est laissée de côté.
   prive = false,
+  usage: "connaissances" | "lecons" = "connaissances",
 ): { ok: true; lecons: CoursPropose[] } | { ok: false; erreurs: string[] } {
   let donnees: unknown;
   try {
@@ -53,6 +56,7 @@ export function lireCours(
   const niveauDe = new Map(niveaux.map((n) => [n.code.toUpperCase(), n.id]));
   const matiereDe = new Map(matieres.map((m) => [m.slug.toLowerCase(), m.id]));
   const concoursDe = new Map(concours.map((c) => [c.slug.toLowerCase(), c.id]));
+  const contenuMax = usage === "lecons" && origine === "fichier" ? CONTENU_LECON_MAX : CONTENU_MAX;
   const vus = new Set<string>();
   const lecons: CoursPropose[] = [];
   const erreurs: string[] = [];
@@ -96,8 +100,8 @@ export function lireCours(
       return signaler("ce contenu est payant, mais Clair est public. Retire-le de Clair et envoie-le par fichier.");
     const contenu = texteLong(l.contenu);
     if (contenu.length < 30) return signaler("le contenu est trop court.");
-    if (contenu.length > CONTENU_MAX)
-      return signaler(`le contenu dépasse ${CONTENU_MAX} caractères. Découpe la leçon en plusieurs parties.`);
+    if (contenu.length > contenuMax)
+      return signaler(`le contenu dépasse la limite de ${contenuMax.toLocaleString("fr-FR")} caractères.`);
     const source = ligne(l.source);
     if (source.length < 3 || source.length > 300) return signaler("la source (auteur ou programme) est obligatoire.");
     const numero = l.numero;
@@ -118,4 +122,8 @@ export function lireCours(
     });
   });
   return erreurs.length ? { ok: false, erreurs } : { ok: true, lecons };
+}
+
+export function lireFichierLecons(texte: string, niveaux: { id: number; code: string }[], matieres: { id: number; slug: string }[]) {
+  return lireCours(texte, "fichier", niveaux, matieres, [], false, "lecons");
 }

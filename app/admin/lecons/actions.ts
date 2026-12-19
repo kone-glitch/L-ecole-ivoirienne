@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lireCours, TAILLE_MAX_COURS } from "@/lib/ia/cours-clair";
+import { lireFichierLecons, TAILLE_MAX_COURS } from "@/lib/ia/cours-clair";
 import { lireQuiz, melanger, QUESTIONS_MIN } from "@/lib/quiz";
 import { lirePositions } from "@/lib/ordre-lecons";
 import { calendrier, dansHeures, dateHeure, lireDateHeure, RYTHMES, type Rythme } from "@/lib/publication-lecons";
@@ -87,7 +87,7 @@ export async function ajouterLecons(formData: FormData) {
   const admin = createAdminClient();
   const [niveaux, matieres] = await Promise.all([admin.from("levels").select("id, code"), admin.from("subjects").select("id, slug")]);
   if (niveaux.error || matieres.error) retour("", "Les classes et les matières n'ont pas pu être lues.");
-  const lecture = lireCours(await fichier.text(), "fichier", niveaux.data, matieres.data);
+  const lecture = lireFichierLecons(await fichier.text(), niveaux.data, matieres.data);
   if (!lecture.ok) retour("", `Fichier refusé, rien n'a changé. ${lecture.erreurs.slice(0, 5).join(" ")}`);
   const sansNumero = lecture.lecons.find((l) => !l.numero);
   if (sansNumero) retour("", `Fichier refusé, rien n'a changé. « ${sansNumero.titre} » n'a pas de numéro de leçon.`);
