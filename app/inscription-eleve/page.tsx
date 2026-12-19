@@ -8,6 +8,7 @@ import ChoixParcours from "./ChoixParcours";
 import { inscrireEleve } from "./actions";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { lireCode } from "@/lib/parrainage";
+import { filtrerMatieresClasse } from "@/lib/regles-matieres-classe";
 
 const CHAMP = "mt-1 w-full rounded-xl border border-slate-300 bg-white/80 px-4 py-3 font-normal";
 
@@ -23,8 +24,8 @@ export default async function Page({
   const admin = createAdminClient();
   const jour = new Date().toISOString().slice(0, 10);
   const [{ data: niveaux }, { data: matieres }, { data: liens }, { data: baremes }, { data: tarifs }, { data: config }] = await Promise.all([
-    supabase.from("levels").select("id, name").eq("is_open", true).order("position").order("name"),
-    supabase.from("subjects").select("id, name").order("name"),
+    supabase.from("levels").select("id, name, code").eq("is_open", true).order("position").order("name"),
+    supabase.from("subjects").select("id, name, slug").order("name"),
     admin.from("level_subjects").select("level_id, subject_id"),
     admin.from("special_reductions").select("nom, pct, min_matieres, parcours, debut, fin").eq("active", true),
     planId ? Promise.resolve({ data: [] }) : admin.rpc("special_tarifs_classe_apercu"),
@@ -33,7 +34,7 @@ export default async function Page({
   // Sans prix réglé dans l'administration, la liste est vide et aucun montant ne s'affiche.
   const classes = (niveaux ?? []).map((n) => ({
       ...n,
-      matieres: (liens ?? []).filter((l) => l.level_id === n.id).map((l) => l.subject_id as number),
+      matieres: filtrerMatieresClasse(n, matieres, liens).map((m) => m.id),
       tarifs: ((tarifs ?? []) as (TarifClasse & { level_id: number })[]).filter((t) => t.level_id === n.id),
     }));
   const reductions = (baremes ?? [])

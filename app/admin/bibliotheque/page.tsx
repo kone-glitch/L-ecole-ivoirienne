@@ -41,10 +41,10 @@ export default async function Page({
 
   const { data: niveaux } = await supabase
     .from("levels")
-    .select("id, name")
+    .select("id, name, code")
     .order("position")
     .order("name");
-  const { data: matieres } = await supabase.from("subjects").select("id, name").order("name");
+  const { data: matieres } = await supabase.from("subjects").select("id, name, slug").order("name");
   const { data: liens, error: erreurLiens } = await toutesLesPages<Lien>((debut, fin) => supabase.from("level_subjects")
     .select("level_id, subject_id").order("level_id").order("subject_id").range(debut, fin));
   const { data: contenus, error: erreurContenus } = await toutesLesPages<Contenu>((debut, fin) => supabase

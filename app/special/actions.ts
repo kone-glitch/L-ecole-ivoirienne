@@ -6,6 +6,7 @@ import { modeSasPay, saspayEstConfigure } from "@/lib/saspay";
 import { ERREURS_SPECIAL, lireDemande, type Devis } from "@/lib/special-regles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { matieresDeClasse } from "@/lib/matieres-classe";
 
 const refus = (error: string) => ({ ok: false as const, error });
 
@@ -14,11 +15,20 @@ async function utilisateur() {
   return user;
 }
 
+async function matieresScolairesValides(id: string, demande: NonNullable<ReturnType<typeof lireDemande>>) {
+  if (demande.parcours !== "scolaire") return true;
+  const { data: profil } = await createAdminClient().from("profiles").select("role, level_id").eq("id", id).maybeSingle();
+  if (profil?.role !== "student" || !profil.level_id) return false;
+  const ids = new Set((await matieresDeClasse(profil.level_id)).map((m) => m.id));
+  return demande.lignes.every((l) => ids.has(l.matiere));
+}
+
 export async function calculerDevis(brut: unknown): Promise<{ ok: true; devis: Devis } | { ok: false; error: string }> {
   const user = await utilisateur();
   if (!user) return refus("Connecte-toi pour continuer.");
   const demande = lireDemande(brut);
   if (!demande) return refus(ERREURS_SPECIAL.invalide);
+  if (!await matieresScolairesValides(user.id, demande)) return refus(ERREURS_SPECIAL.indisponible);
   const { data, error } = await createAdminClient().rpc("special_devis", {
     p_user: user.id, p_parcours: demande.parcours, p_concours: demande.concoursId, p_lignes: demande.lignes,
   });
@@ -32,6 +42,7 @@ export async function commanderSpecial(brut: unknown, totalVu: unknown, utiliser
   if (!user?.email) return refus("Connecte-toi pour continuer.");
   const demande = lireDemande(brut);
   if (!demande || !Number.isSafeInteger(totalVu)) return refus(ERREURS_SPECIAL.invalide);
+  if (!await matieresScolairesValides(user.id, demande)) return refus(ERREURS_SPECIAL.indisponible);
 
   const fournisseur = modeSasPay() && saspayEstConfigure() ? fournisseurSasPay() : null;
   const admin = createAdminClient();

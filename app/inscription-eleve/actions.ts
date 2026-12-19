@@ -1,6 +1,7 @@
 ﻿"use server";
 
 import { redirect } from "next/navigation";
+import { matieresDeClasse } from "@/lib/matieres-classe";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
@@ -52,8 +53,8 @@ export async function inscrireEleve(formData: FormData) {
   if (!niveauValide) echec("Cette classe n’est pas ouverte aux inscriptions.", planId);
 
   if (special) {
-    const { data: proposees } = await admin.from("level_subjects").select("subject_id").eq("level_id", niveau);
-    if (!matieres.every((m) => proposees?.some((p) => p.subject_id === m)))
+    const proposees = new Set((await matieresDeClasse(niveau)).map((m) => m.id));
+    if (!matieres.every((m) => proposees.has(m)))
       echec("Une matière cochée n’est pas proposée dans cette classe.", planId);
   }
 

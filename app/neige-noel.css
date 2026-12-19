@@ -1,0 +1,47 @@
+/* Décor uniquement : aucun clic capté, aucune place prise dans la mise en page. */
+.lei-neige {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  height: min(38vh, 16rem);
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lei-neige span {
+  position: absolute;
+  inset-block-start: -0.6rem;
+  left: var(--gauche);
+  width: var(--taille, 0.34rem);
+  aspect-ratio: 1;
+  border: 1px solid #c0d8df;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  animation: lei-neige-tomber 4.4s ease-out var(--retard, 0s) 1 both;
+}
+
+.lei-neige span:nth-child(1) { --gauche: 7%; --taille: 0.4rem; --retard: 0.08s; }
+.lei-neige span:nth-child(2) { --gauche: 17%; --taille: 0.27rem; --retard: 0.3s; }
+.lei-neige span:nth-child(3) { --gauche: 30%; --taille: 0.31rem; --retard: 0.14s; }
+.lei-neige span:nth-child(4) { --gauche: 78%; --taille: 0.28rem; --retard: 0.3s; }
+.lei-neige span:nth-child(5) { --gauche: 88%; --taille: 0.42rem; --retard: 0.06s; }
+.lei-neige span:nth-child(6) { --gauche: 96%; --taille: 0.31rem; --retard: 0.24s; }
+
+@keyframes lei-neige-tomber {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  22% { opacity: 0.85; }
+  66% { opacity: 0.68; }
+  100% { transform: translate3d(-0.95rem, min(36vh, 15rem), 0); opacity: 0; }
+}
+
+@media (max-width: 460px) {
+  .lei-neige span:nth-child(3), .lei-neige span:nth-child(4) { display: none; }
+}
+
+/* Respecte le réglage du système. Le contour statique reste lisible. */
+@media (prefers-reduced-motion: reduce), print {
+  .lei-neige { display: none; }
+  .lei-neige span { animation: none; }
+}
