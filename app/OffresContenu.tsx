@@ -6,7 +6,7 @@ import LiensLegaux from "./LiensLegaux";
 import BandeauAbonnement from "./BandeauAbonnement";
 import BandeauPaiement from "./BandeauPaiement";
 import { commander } from "./parent/offres/actions";
-import { accesDocuments, dureeForfait, libelleEconomieAnnuelle, lireIdForfait, messagesEstimesPourEchanges, SANS_BIBLIOTHEQUE } from "@/lib/abonnements-affichage";
+import { accesDocuments, dureeForfait, libelleEconomieAnnuelle, lireIdForfait, messagesEstimesPourEchanges, accesGratuit } from "@/lib/abonnements-affichage";
 
 const PERIODES: Record<string, string> = { jour: "1 jour", semaine: "1 semaine", mois: "1 mois", annee: "1 an" };
 const NOMS: Record<string, string> = { gratuit: "Gratuit", standard: "Standard", premium: "Premium" };
@@ -35,7 +35,7 @@ function decrire(l: Limites, role: "parent" | "eleve", bibliotheque: boolean): s
   if (role === "parent") {
     lignes.push(`Jusqu’à ${l.max_children} enfant${l.max_children > 1 ? "s" : ""} lié${l.max_children > 1 ? "s" : ""} dans l’espace parent`);
   }
-  lignes.push(l.tier === "gratuit" ? SANS_BIBLIOTHEQUE : accesDocuments(l.can_download, bibliotheque));
+  lignes.push(l.tier === "gratuit" ? accesGratuit(bibliotheque) : accesDocuments(l.can_download, bibliotheque));
   if (!l.can_download) lignes.push("Pas de téléchargement");
   if (role === "parent") lignes.push("Espace parent pour suivre l’enfant");
   if (l.detailed_ai) lignes.push("Explications détaillées de l'IA");

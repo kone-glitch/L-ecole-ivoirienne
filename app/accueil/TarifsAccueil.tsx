@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check, ShieldCheck } from "lucide-react";
-import { avantagesOffre, dureeForfait, libelleEconomieAnnuelle, NOMS_OFFRES, SANS_BIBLIOTHEQUE, type LimitesOffre } from "@/lib/abonnements-affichage";
+import { avantagesOffre, dureeForfait, libelleEconomieAnnuelle, NOMS_OFFRES, type LimitesOffre } from "@/lib/abonnements-affichage";
 
 export type ForfaitPublic = { id: number; tier: string; period: string; price_xof: number; duration_days: number };
 const PERIODES = [["jour","Jour"],["semaine","Semaine"],["mois","Mois"],["annee","An"]] as const;
@@ -31,8 +31,7 @@ export default function TarifsAccueil({ limites, plans, bibliotheque }: {
       <div className="lei-public-pricing-grid">
         {OFFRES.map((offre) => {
           const nom = NOMS_OFFRES[offre];
-          const avantages = avantagesOffre(limites.find((l) => l.tier === offre), bibliotheque).map((p) =>
-            p === SANS_BIBLIOTHEQUE && bibliotheque ? "Aperçu gratuit de cours selon ta classe, sans quiz ni examens" : p);
+          const avantages = avantagesOffre(limites.find((l) => l.tier === offre), bibliotheque);
           return (
             <article key={offre} className={"lei-public-card lei-public-plan lei-public-plan-" + offre}>
               <header>

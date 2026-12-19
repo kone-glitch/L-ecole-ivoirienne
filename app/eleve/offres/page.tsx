@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpRight, ShieldCheck, Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { etatAbonnement } from "@/lib/abonnement";
 import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
-import { avantagesOffre, NOMS_OFFRES, NOMS_PERIODES, SANS_BIBLIOTHEQUE, type LimitesOffre } from "@/lib/abonnements-affichage";
+import { avantagesOffre, NOMS_OFFRES, NOMS_PERIODES, type LimitesOffre } from "@/lib/abonnements-affichage";
 import BandeauAbonnement from "../../BandeauAbonnement";
 import BandeauPaiement from "../../BandeauPaiement";
 import LiensLegaux from "../../LiensLegaux";
@@ -40,9 +40,7 @@ export default async function Page({
   const forfaits = (plans.data ?? []) as Forfait[];
   const cartes: CarteOffre[] = FORMULES.map((id) => {
     const reglage = (limites.data as LimitesOffre[] | null)?.find((l) => l.tier === id);
-    const avantages = avantagesOffre(reglage, bibliotheque).map((avantage) => avantage === SANS_BIBLIOTHEQUE
-      ? "Aperçu des cours gratuits selon ta classe"
-      : avantage);
+    const avantages = avantagesOffre(reglage, bibliotheque);
     return { id, titre: NOMS_OFFRES[id], avantages };
   });
 
