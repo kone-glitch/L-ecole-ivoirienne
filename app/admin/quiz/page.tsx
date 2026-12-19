@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { dureeLisible, etatExamen } from "@/lib/examens";
-import { nomLecon } from "@/lib/lecons";
+import { nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
 import { ecrireQuiz } from "@/lib/quiz";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publierQuiz, reglerChronoQuiz, supprimerQuiz } from "./actions";
@@ -36,6 +36,12 @@ export default async function Page({
     requete,
   ]);
 
+  const numerotes = (liste ?? []).filter(q => !q.duree_minutes && q.lecon_no != null && q.level_id && q.subject_id);
+  const uniques = (ids: number[]) => [...new Set(ids)];
+  const {data: ordre} = numerotes.length ? await admin.from("ordre_lecons").select("level_id,subject_id,lecon_no,position")
+    .in("level_id", uniques(numerotes.map(q=>q.level_id))).in("subject_id",uniques(numerotes.map(q=>q.subject_id)))
+    .in("lecon_no",uniques(numerotes.map(q=>q.lecon_no!))) : { data: [] };
+  const rangs = new Map((ordre ?? []).map(o=>[o.level_id+":"+o.subject_id+":"+o.lecon_no,o.position]));
   const choisi = liste?.find((q) => q.id === id);
   const { data: questions } = choisi
     ? await admin
@@ -111,15 +117,18 @@ export default async function Page({
         ) : (
           <ul className="flex flex-col gap-2">
             {liste.map((q) => {
+              const rang = rangs.get(q.level_id+":"+q.subject_id+":"+q.lecon_no);
+              const lecon = rang && q.lecon_no ? nomLeconClassee({[q.lecon_no]:rang},q.lecon_no,q.lecon)
+                : q.lecon ? sansNumeroLecon(q.lecon) : null;
               const total = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
               return (
                 <li key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
                   <div className="min-w-0">
                     <p className="font-medium">{q.title}</p>
-                    {!q.duree_minutes && nomLecon(q.lecon_no, q.lecon) ? <p className="break-words text-sm text-slate-700">{nomLecon(q.lecon_no, q.lecon)}</p> : null}
+                    {!q.duree_minutes && lecon ? <p className="break-words text-sm text-slate-700">{lecon}</p> : null}
                     <p className="text-sm text-slate-600">
                       {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : q.offre === "gratuit" ? "Gratuit" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
-                      {!q.published ? "Verrouillé" : q.duree_minutes ? ETATS[etatExamen(q.ouvre_le, q.ferme_le)] : "Déverrouillé"}
+                      {!q.published ? "Verrouillé" : q.duree_minutes ? ETATS[etatExamen(q.ouvre_le, q.ferme_le)] : q.chrono_secondes ? "Publié · accès selon le parcours" : "Déverrouillé"}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
