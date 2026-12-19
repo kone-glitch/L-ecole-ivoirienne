@@ -1,0 +1,18 @@
+// Ne convertit que les quotients dont les deux membres sont délimités.
+const QUOTIENT = /(?<![\p{L}\p{N}_./:()])\(([0-9xyz+−*×·^.,²³ \t-]{1,80})\)[ \t]*\/[ \t]*\(([0-9xyz+−*×·^.,²³ \t-]{1,80})\)(?![\p{L}\p{N}_/:^()]|[ \t]*\/)/gu;
+const TERME = "(?:\\d+(?:[.,]\\d+)?(?:[ \\t]*[xyz])?|[xyz])(?:\\^\\d+|[²³])?";
+const EXPRESSION = new RegExp("^[+\\-−]?[ \\t]*" + TERME + "(?:[ \\t]*[+\\-−*×·][ \\t]*" + TERME + ")*$", "u");
+
+function latex(membre: string) {
+  return membre.replaceAll("−", "-").replaceAll(",", "{,}").replace(/[²³]/g, (n) => n === "²" ? "^{2}" : "^{3}")
+    .replace(/\^(\d+)/g, "^{$1}").replace(/[×*]/g, "\\times ").replaceAll("·", "\\cdot ");
+}
+
+export function fractionsExplicites(texte: string): string {
+  return texte.replace(QUOTIENT, (brut, num: string, den: string, index: number) => {
+    const n = num.trim();
+    const d = den.trim();
+    if (!EXPRESSION.test(n) || !EXPRESSION.test(d) || /\/[ \t]*$/.test(texte.slice(0, index))) return brut;
+    return "$\\frac{" + latex(n) + "}{" + latex(d) + "}$";
+  });
+}
