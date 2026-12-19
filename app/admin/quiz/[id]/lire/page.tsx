@@ -4,6 +4,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { nomLecon } from "@/lib/lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
+import Maths from "@/app/eleve/tuteur/Maths";
 import "../../../lecons/lecons.css";
 
 export const dynamic = "force-dynamic";
@@ -36,22 +37,22 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
         {quiz.duree_minutes && quiz.published ? null : <Link href={`/admin/quiz?id=${quiz.id}`} className="lecons-bouton">Modifier</Link>}
       </header>
-      {quiz.sujet ? <article className="tdb-panneau"><p className="lecon-corps">{quiz.sujet}</p></article> : null}
+      {quiz.sujet ? <article className="tdb-panneau"><p className="lecon-corps"><Maths texte={quiz.sujet} /></p></article> : null}
       {questions?.length ? (
         <ol className="lecons-liste">
           {questions.map((q, i) => (
             <li key={q.position ?? i} className="tdb-panneau">
-              {q.exercice && q.exercice !== questions[i - 1]?.exercice ? <p className="lecon-corps">{q.exercice}</p> : null}
-              <h3>Question {i + 1} : {q.question}</h3>
+              {q.exercice && q.exercice !== questions[i - 1]?.exercice ? <p className="lecon-corps"><Maths texte={q.exercice} /></p> : null}
+              <h3>Question {i + 1} : <Maths texte={q.question} /></h3>
               <ul className="quiz-choix">
                 {(q.choices as string[]).map((c, n) => (
                   <li key={n} className={n === q.correct_index ? "is-juste" : ""}>
-                    {n === q.correct_index ? <Check size={16} aria-hidden="true" /> : null} {c}
+                    {n === q.correct_index ? <Check size={16} aria-hidden="true" /> : null} <Maths texte={c} />
                     {n === q.correct_index ? <span className="lecons-compte"> Bonne réponse</span> : null}
                   </li>
                 ))}
               </ul>
-              {q.explanation ? <p className="lecon-corps">{q.explanation}</p> : null}
+              {q.explanation ? <p className="lecon-corps"><Maths texte={q.explanation} /></p> : null}
             </li>
           ))}
         </ol>
