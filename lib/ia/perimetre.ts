@@ -83,9 +83,19 @@ export function controler(question: string, programme: Programme | null, precede
     return notion ? { statut: "autorise", notion } : { statut: "refus", motif: "precision" };
   }
 
-  const trouvees = programme.notions.filter((n) => contient(texte, n).length > 0);
-  const motsPermis = new Set(trouvees.flatMap((n) => contient(texte, n)));
-  const ailleurs = programme.autres.filter((n) => contient(texte, n).some((m) => !motsPermis.has(m)));
+  // L’écriture explicite d’une puissance est une notion, pas « la leçon d’avant ».
+  // Ne pas reclasser localement une demande mixte ni écraser un chapitre déjà identifié.
+  const puissance = /^(?:ca (?:veut|signifie) dire quoi|que veut dire|que signifie|c est quoi|explique(?: moi)?|combien (?:fait|vaut))?\s*[+-]?\d+\s*(?:\^\s*[+-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)\s*[?!.]*$/iu;
+  const exponentiel = puissance.test(question.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().replace(/['’]/g, " "));
+  const match = (n: Notion) => {
+    const mots = contient(texte, n);
+    if (exponentiel && (n.matiereSlug?.startsWith("math") || /math/.test(normaliser(n.matiere))) &&
+      [n.titre, ...n.mots].some((m) => / (puissances?|exposants?) /.test(normaliser(m)))) return [...mots, " puissance "];
+    return mots;
+  };
+  const trouvees = programme.notions.filter((n) => match(n).length > 0);
+  const motsPermis = new Set(trouvees.flatMap(match));
+  const ailleurs = programme.autres.filter((n) => match(n).some((m) => !motsPermis.has(m)));
 
   if (trouvees.length === 0 && ailleurs.length > 0)
     return {

@@ -13,7 +13,7 @@ import { rapprocherReferences, referencesDeNotion, type ExtraitIndex } from "./r
 import type { DemandeIA, Depot } from "./types";
 
 const AGENTS_DU_TUTEUR = new Set(["athena","newton","sofia","hermes"]);
-type RoutageScolaire = { primary_model: string | null; fallback_model: string | null; minimum_tier: string };
+type RoutageScolaire = { primary_model: string | null; fallback_model: string | null; minimum_tier: string; verified_adult: boolean };
 
 async function routeScolaire(id: string, chapitre?: number): Promise<RoutageScolaire | null> {
   const { data, error } = await createAdminClient().rpc("ai_school_model_route", {
@@ -32,12 +32,16 @@ function creerDepot(): Depot {
         .eq("id", id)
         .maybeSingle();
       if (error) throw new Error("Registre des agents indisponible.");
-      if (!data?.for_students || !utilisateurId) return data;
+      if (!data?.for_students) return data;
       if (data.department === "pedagogie" && AGENTS_DU_TUTEUR.has(id)) {
+        if (!utilisateurId) return null;
         const route = await routeScolaire(utilisateurId, chapitreScolaireId);
-        return { ...data, primary_model: route?.primary_model ?? null, fallback_model: route?.fallback_model ?? null };
+        if (!route || (!route.verified_adult && id !== "athena")) return null;
+        return { ...data, primary_model: route.primary_model, fallback_model: route.fallback_model,
+          pedagogieMineur: !route.verified_adult };
       }
 
+      if (!utilisateurId) return data;
       const offre = await admin.rpc("current_tier", { p_user: utilisateurId });
       if (offre.error || !offre.data) throw new Error("Abonnement indisponible.");
       const modeles = await admin
@@ -157,6 +161,7 @@ async function specialisteAccessible(utilisateurId: string, agentId: string, cha
   if (agent.error || offre.error || !agent.data) return false;
   const minimum = niveauxOffre[agent.data.min_tier];
   const route = chapitre != null && AGENTS_DU_TUTEUR.has(agentId) ? await routeScolaire(utilisateurId, chapitre) : null;
+  if (chapitre != null && agentId !== "athena" && !route?.verified_adult) return false;
   const niveau = niveauxOffre[route?.minimum_tier ?? offre.data];
   return minimum !== undefined && niveau !== undefined && niveau >= minimum;
 }
@@ -253,6 +258,15 @@ export function executerAgent(demande: DemandeIA) {
   return creerRouteur({
     depot: creerDepot(),
     fournisseur: creerOpenRouter(process.env.OPENROUTER_API_KEY),
-    consigne: consigneAgent,
+    consigne: (agent, perimetre, cadre) => {
+      const base = consigneAgent(agent, perimetre, cadre);
+      if (!agent.pedagogieMineur) return base;
+      return base + "\n" + [
+        "En français clair, explique en courtes étapes adaptées à la classe. Demande ce que l’élève a essayé si cela l’aide.",
+        "Pour une évaluation en cours, donne uniquement un indice ou un exemple différent : jamais le corrigé ni la réponse.",
+        "Sépare un planning vérifié d’une suggestion. N’invente ni horaire, ni source, ni fiche.",
+        "Ne divulgue ni données d’un autre élève, ni contenu fermé. Si la fiche manque, dis-le ; explique seulement une notion générale autorisée, sans citer de document non vérifié.",
+      ].join("\n");
+    },
   })(demande);
 }

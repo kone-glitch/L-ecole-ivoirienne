@@ -6,6 +6,7 @@ export type AgentIA = {
   id: string;
   name: string;
   for_students: boolean;
+  pedagogieMineur?: boolean;
   rules: string;
   primary_model: string | null;
   fallback_model: string | null;
