@@ -4,43 +4,6 @@ import { regleContenu } from "@/lib/csp";
 import { enregistrerVisite } from "@/lib/visites";
 import { estEspaceEleve, lienDateNaissance, naissanceManquante, PAGE_NAISSANCE } from "@/lib/naissance-eleve";
 
-// Interruptions temporaires : retirer ce bloc par un revert pour rouvrir le site.
-const PAGE_MAINTENANCE = `<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>L’École Ivoirienne | Maintenance</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:1.5rem;background:#f4f7f2;color:#17352c;font:1rem/1.5 system-ui,sans-serif}main{max-width:36rem;width:100%;padding:clamp(1.5rem,6vw,3rem);border:1px solid #c9d9cf;border-top:5px solid #087452;border-radius:1.25rem;background:white}img{width:3rem;height:auto;vertical-align:middle;margin-right:.6rem}h1{line-height:1.15;margin:1.25rem 0 .65rem}p{margin:.65rem 0 0}</style>
-</head><body><main><strong><img src="/logo-ecole.png" alt="">L’École Ivoirienne</strong><h1>Site en maintenance</h1><p>Le site est temporairement indisponible. Réessayez plus tard.</p><p>Merci pour votre patience.</p></main></body></html>`;
-
-function reponseMaintenance(request: NextRequest) {
-  const path = request.nextUrl.pathname;
-  const lecture = request.method === "GET" || request.method === "HEAD";
-  // Les routes administratives utilisent toujours la session, le rôle et la 2FA existants.
-  if (
-    path === "/admin" || path.startsWith("/admin/") ||
-    (path === "/connexion" && request.nextUrl.searchParams.get("admin") === "1") ||
-    path === "/connexion/code"
-  ) return null;
-  if (lecture && (path === "/logo-ecole.png" || path === "/logo.png" || /^\/avatars\/[a-z0-9/-]+\.svg$/.test(path))) {
-    return NextResponse.next();
-  }
-  if (lecture && path !== "/" && !path.startsWith("/api/")) {
-    const retour = NextResponse.redirect(new URL("/", request.url), 307);
-    retour.headers.set("Cache-Control", "no-store");
-    return retour;
-  }
-  const page = lecture && path === "/";
-  const headers = {
-    "Cache-Control": "no-store",
-    "Retry-After": "3600",
-    "Content-Type": page ? "text/html; charset=utf-8" : "text/plain; charset=utf-8",
-    "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-    "X-Content-Type-Options": "nosniff",
-  };
-  return new NextResponse(
-    request.method === "HEAD" ? null : page ? PAGE_MAINTENANCE : "Le site est temporairement indisponible. Réessayez plus tard.",
-    { status: 503, headers },
-  );
-}
-
 export async function middleware(request: NextRequest, event: NextFetchEvent) {
   // Webhooks publics, authentifiés par leurs secrets dédiés.
   if (
@@ -49,9 +12,6 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   ) {
     return NextResponse.next();
   }
-
-  const maintenance = reponseMaintenance(request);
-  if (maintenance) return maintenance;
 
   // Code unique par page : Next.js le pose sur ses propres scripts, le navigateur refuse tous les autres.
   const csp = regleContenu(btoa(crypto.randomUUID()), process.env.NODE_ENV !== "production");
@@ -100,7 +60,7 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   const zoneProtegee = path.startsWith("/parent") || path.startsWith("/eleve") || path.startsWith("/candidat") || path.startsWith("/admin");
   if (!user && zoneProtegee) {
-    return NextResponse.redirect(new URL("/connexion?admin=1", request.url));
+    return NextResponse.redirect(new URL("/connexion", request.url));
   }
 
   // Couvre aussi la PWA lorsque la session existe déjà, sans intercepter les webhooks, les fichiers ou les parents.
