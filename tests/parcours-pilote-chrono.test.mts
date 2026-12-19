@@ -27,7 +27,9 @@ function contenuPilote(){
     return {titre:m[1],choix:m.slice(2,6),bonne:[2,1,3,0,2,1,3,0,2,1][i],correction:c[i].replace(/^\d+\. /,"")};
   })};
 }
-test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur et une seule note au carnet",async()=>{
+for(const nouveau of [false,true]) test(nouveau
+  ? "Gratuit : quatre rangs officiels, quiz Standard lié privé puis noté sur 20"
+  : "leçon Standard et quiz réel : durée serveur, fermeture hors navigateur et une seule note au carnet",async()=>{
   const db=new PGlite();
   try{
     await db.exec(`
@@ -53,17 +55,41 @@ test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur 
         duree_secondes int,examen boolean default false,visible_le timestamptz);
       create function public.current_tier(uuid) returns access_tier language sql as 'select tier from public.profiles where id=$1';
       create function public.examen_autorise(uuid,int,access_tier) returns boolean language sql as 'select public.current_tier($1)=$3';
-      create function public.bibliotheque_decouverte_pour(uuid,uuid) returns table(id uuid,titre text,matiere text) language sql
-        as 'select null::uuid,null::text,null::text where false';
+      create function public.bibliotheque_decouverte_pour(p_student uuid,p_ressource uuid) returns table(id uuid,titre text,matiere text,body text) language sql
+        as 'select null::uuid,null::text,null::text,null::text where false';
+      create function public.bibliotheque_decouverte_classe(p_classe integer) returns table(id uuid,titre text,matiere text,body text) language sql
+        as 'select null::uuid,null::text,null::text,null::text where false';
     `);
     await db.exec(migration("20270315_quiz_premieres_lecons.sql"));
     await db.exec(migration("20270317_parcours_seances.sql"));
     await db.exec(migration("20270318_carnet_parcours_lecons.sql"));
+    if(nouveau) await db.exec(migration("20270319_parcours_standard_decouverte.sql"));
     await db.query("insert into quiz(id,title,level_id,subject_id,lecon_no,offre,published,giga,chrono_secondes) values($1,'Quiz final',10,1,3,'standard',true,false,600)",[Q]);
     const lot=contenuPilote();
     await db.query("insert into parcours_lecons values($1,$2,clock_timestamp(),$3,$4,$5)",[R,Q,...lot.seances]);
     for(const [i,x] of lot.questions.entries()){
       await db.query("insert into quiz_questions(id,quiz_id,question,choices,correct_index,explanation,points,position,published) values($1,$2,$3,$4,$5,$6,2,$7,true)",[id(i+1),Q,x.titre,JSON.stringify(x.choix),x.bonne,x.correction,i+1]);
+    }
+    if(nouveau){
+      await db.query("update profiles set tier='gratuit' where id=$1",[ELEVE]);
+      await db.query("select set_config('app.eleve',$1,false)",[ELEVE]);
+      const l=async()=>(await db.query<{id:string;body:null}>("select id,body from bibliotheque_decouverte_pour($1,null)",[ELEVE])).rows;
+      assert.deepEqual(await l(),[{id:R,body:null}]);
+      await db.query("update ordre_lecons set position=4");
+      assert.equal((await l()).length,1); // Ne raccourcit pas l'ordre quand 1 à 3 manquent.
+      await db.query("update ordre_lecons set position=5");
+      assert.equal((await l()).length,0);
+      assert.equal((await db.query<{x:any}>("select quiz_chrono($1,$2,'commencer') x",[ELEVE,Q])).rows[0].x.statut,"indisponible");
+      await db.query("update ordre_lecons set position=4");
+      await db.query("update resources set access_tier='premium'");
+      await db.query("update quiz set offre='premium'");
+      assert.equal((await l()).length,0);
+      await db.query("update resources set access_tier='standard'");
+      await db.query("update quiz set offre='standard'");
+      await db.query("update resources set published=false");
+      assert.equal((await l()).length,0);
+      await db.query("update resources set published=true");
+      assert.equal((await db.query<{quiz_d:unknown}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,null);
     }
     const clic=async(a:string,i:number|null=null)=>(await db.query<{x:any}>("select parcours_lecon_agir($1,$2,$3,$4) x",[ELEVE,R,a,i])).rows[0].x;
     const chrono=async(a:string,question:string|null=null,reponse:number|null=null)=>(await db.query<{x:any}>(
@@ -78,6 +104,13 @@ test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur 
     assert.equal((await clic("ouvrir",3)).texte,lot.seances[2]);
     assert.equal((await chrono("commencer")).statut,"indisponible");
     const fini=await clic("finir");assert.equal(fini.quiz,Q);assert.equal(fini.devoir,null);
+    if(nouveau) {
+      assert.equal((await db.query<{quiz_d:string}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,Q);
+      await db.query("update ordre_lecons set position=5");
+      assert.equal((await chrono("commencer")).statut,"indisponible");
+      assert.equal((await db.query<{quiz_d:unknown}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,null);
+      await db.query("update ordre_lecons set position=4");
+    }
     const t=await chrono("commencer");
     assert.equal(t.statut,"cours");assert.equal(t.questions.length,10);
     assert.ok(t.questions.every((x:any)=>x.correct===undefined&&x.explication===undefined));
@@ -91,7 +124,7 @@ test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur 
     const tardif=await chrono("sauver",id(8),lot.questions[7].bonne);
     assert.equal(termine.statut,"termine");assert.equal(termine.resultat,tardif.resultat);
     const note=(await db.query<{score:string,total:string,detail:any[]}>("select score,total,detail from quiz_attempts")).rows[0];
-    assert.equal(Number(note.score),7);assert.equal(Number(note.total),10);
+    assert.equal(Number(note.score),nouveau?14:7);assert.equal(Number(note.total),nouveau?20:10);
     assert.equal(note.detail[0].explication,lot.questions[0].correction);
     for(const u of [ELEVE,PARENT]){
       await db.query("select set_config('app.eleve',$1,false)",[u]);
@@ -99,7 +132,7 @@ test("leçon Standard et quiz réel : durée serveur, fermeture hors navigateur 
       assert.equal(carnet.length,1);assert.equal(20*Number(carnet[0].points)/Number(carnet[0].maximum),14);
     }
     const premiumFichier=process.env.LEI_PREMIUM_PILOTE;
-    if(premiumFichier) {
+    if(premiumFichier && !nouveau) {
       const premium=JSON.parse(readFileSync(premiumFichier,"utf8"));
       const r2="00000000-0000-0000-0000-000000000012", q2="00000000-0000-0000-0000-000000000022";
       assert.equal(premium.seances.length,3); assert.equal(premium.quiz.length,10);

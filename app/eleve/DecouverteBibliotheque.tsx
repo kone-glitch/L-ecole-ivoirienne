@@ -20,7 +20,7 @@ export default function DecouverteBibliotheque({ lecons, indisponible }: {
   return (
     <section aria-labelledby="bibliotheque-decouverte">
       <h2 id="bibliotheque-decouverte">Découverte gratuite</h2>
-      <p>Retrouve jusqu’à quatre leçons gratuites par matière, dans une sélection de trois matières maximum pour ta classe.</p>
+      <p>Dans chaque matière de ta classe, tu peux découvrir gratuitement les leçons Standard n° 1 à 4 du programme, une fois ouvertes sur le site. Les anciennes fiches de découverte restent disponibles.</p>
       {indisponible ? (
         <p role="alert">Les leçons de découverte n’ont pas pu être chargées. Recharge la page pour réessayer.</p>
       ) : lecons.length ? (
