@@ -64,8 +64,9 @@
   font-size:.75rem; font-weight:760; letter-spacing:.075em; text-transform:uppercase; }
 .lei-public-muted { font-size:.87rem; color:var(--lei-public-doux); }
 
-.lei-public-hero { display:grid; gap:22px; padding-block:25px 20px; align-items:center; }
-.lei-public-hero h1 { font-size:clamp(2.15rem,8.9vw,4.1rem); line-height:1.05; letter-spacing:-.055em; margin:12px 0; }
+.lei-public-hero { display:grid; gap:22px; padding-block:20px 20px; align-items:start; }
+.lei-public-hero-copy { min-width:0; text-align:left; }
+.lei-public-hero h1 { max-width:21ch; font-size:clamp(1.95rem,7.8vw,3.55rem); line-height:1.08; letter-spacing:-.045em; margin:10px 0; text-wrap:balance; }
 .lei-public-hero-intro { max-width:53ch; color:var(--lei-public-doux); font-size:clamp(.97rem,3.7vw,1.17rem); }
 .lei-public-actions { display:flex; flex-wrap:wrap; gap:8px; margin:15px 0 7px; }
 .lei-public-free { margin:.3rem 0; font-size:.81rem; color:var(--lei-public-doux); }
@@ -202,7 +203,7 @@
   .lei-public-nav { display:flex; gap:12px; align-items:center; }
   .lei-public-nav a { display:inline-flex; align-items:center; min-height:44px; color:#fff; font-size:.83rem; font-weight:680; }
   .lei-public-nav a:hover { text-decoration:underline; text-underline-offset:3px; }
-  .lei-public-hero { grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr); gap:35px; padding-block:50px 29px; }
+  .lei-public-hero { grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr); gap:35px; padding-block:37px 29px; }
   .lei-public-exam-grid,.lei-public-pricing-grid,.lei-public-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
   .lei-public-exam { display:flex; flex-direction:column; align-items:flex-start; gap:9px; }
   .lei-public-exam .lei-public-textlink { margin-top:auto; }
@@ -210,3 +211,17 @@
 }
 
 .lei-public-raison { color:var(--lei-public-vert); font-weight:720; font-size:.9rem; margin-bottom:6px !important; }
+
+/* Accent de marque : décoratif uniquement, sans changement d’état ou de lien. */
+.lei-public-hero-pill { flex-wrap:wrap; }
+.lei-public-header-actions .lei-public-button.is-primary,
+.lei-public-actions .lei-public-button.is-primary,
+.lei-public-closing .lei-public-button.is-primary { position:relative; }
+.lei-public-header-actions .lei-public-button.is-primary::after,
+.lei-public-actions .lei-public-button.is-primary::after,
+.lei-public-closing .lei-public-button.is-primary::after {
+  content:""; position:absolute; inset-inline-start:50%; bottom:3px;
+  transform:translateX(-50%); width:16px; height:2px;
+  border-radius:2px; background:var(--lei-public-or); pointer-events:none;
+}
+.lei-public-actions .lei-public-button.is-outline { border-color:#b9cfc1; }
