@@ -49,10 +49,13 @@ export default async function Page({
 
   if (moi?.role === "student" && id) {
     const parcours = await agirParcours(id, "lire");
+    const titreDecouverte = parcours.statut === "ok" && !contenu
+      ? (await supabase.rpc("bibliotheque_decouverte", { p_ressource: id }).maybeSingle<{ titre: string }>()).data?.titre
+      : null;
     if (parcours.statut !== "non_configure") return (
       <main className="student-course-page mx-auto grid max-w-2xl gap-4 px-4 py-8">
         <Link href="/eleve/bibliotheque" className="text-sm text-slate-600 underline">← Bibliothèque</Link>
-        <h1 className="text-2xl font-bold">{contenu?.title ?? "Leçon"}</h1>
+        <h1 className="text-2xl font-bold">{contenu?.title ?? titreDecouverte ?? "Leçon"}</h1>
         {parcours.statut === "ok"
           ? <ParcoursSeances id={id} initial={parcours} />
           : <p role="status">Cette leçon n’est pas encore disponible.</p>}
