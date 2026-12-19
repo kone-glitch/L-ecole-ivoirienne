@@ -82,13 +82,6 @@
 .lei-public-bubble.is-answer { background:#fff; border:1px solid var(--lei-public-bord); border-bottom-left-radius:4px; }
 .lei-public-bubble.is-answer p + p { margin-top:5px; }
 .lei-public-bubble strong { color:var(--lei-public-vert); }
-.lei-public-install { margin:3px 0 -5px; }
-.lei-public-install .app-install-card {
-  margin:0; padding:13px; background:#fff; border:1px solid var(--lei-public-bord); border-radius:16px; color:var(--lei-public-texte);
-}
-.lei-public-install .app-install-button { min-height:44px; color:#fff; background:var(--lei-public-vert); }
-.lei-public-install .app-install-icon { color:var(--lei-public-vert); }
-.lei-public-install .app-install-copy h2 { font-size:1.015rem; }
 
 .lei-public-section { margin:32px 0; }
 .lei-public-heading { margin-bottom:13px; }

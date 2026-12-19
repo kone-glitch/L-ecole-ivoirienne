@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import NeigeNoel from "./NeigeNoel";
 import Link from "next/link";
-import { ArrowRight, BookOpen, GraduationCap, MessageCircle, Smartphone, Star, Trophy, UsersRound, CircleCheck } from "lucide-react";
+import { ArrowRight, BookOpen, GraduationCap, MessageCircle, Star, Trophy, UsersRound, CircleCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_HOME_COPY, getSiteConfig } from "@/lib/site-config";
 import { bibliothequeOuverte } from "@/lib/bibliotheque-publique";
 import { obtenirResumeAvis } from "@/lib/avis-dashboard";
 import { type LimitesOffre } from "@/lib/abonnements-affichage";
 import { lienWhatsApp, WHATSAPP_AFFICHE } from "@/lib/contact";
-import InstallerApplication from "./InstallerApplication";
 import MarqueEcole from "./MarqueEcole";
 import LiensLegaux from "./LiensLegaux";
 import NoterEtoiles from "./NoterEtoiles";
@@ -102,7 +101,6 @@ export default async function Home() {
               <Link href="/parent" className="lei-public-button is-outline">Espace Parent</Link>
             </div>
             {estGratuit?.school_tokens_per_day != null ? <p className="lei-public-free">{somme.format(estGratuit.school_tokens_per_day)} tokens par jour pour le tuteur sur l’offre Gratuit.</p> : null}
-            <a className="lei-public-textlink" href="#installation-home"><Smartphone size={18} aria-hidden="true" /> Installer l’application sur mon téléphone</a>
           </div>
 
           <aside className="lei-public-phone" aria-label="Exemple pédagogique de maths de 3e">
@@ -118,7 +116,6 @@ export default async function Home() {
           </aside>
         </section>
 
-        <div className="lei-public-install"><InstallerApplication placement="home" /></div>
 
         <section id="niveaux" className="lei-public-section" aria-labelledby="niveaux-titre">
           <div className="lei-public-heading">
