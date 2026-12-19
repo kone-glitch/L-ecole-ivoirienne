@@ -28,7 +28,7 @@ function contenuPilote(){
   })};
 }
 for(const nouveau of [false,true]) test(nouveau
-  ? "Gratuit : quatre rangs officiels, quiz Standard lié privé puis noté sur 20"
+  ? "Gratuit : remise du quiz, trois rangs progressifs, quatrième sur abonnement"
   : "leçon Standard et quiz réel : durée serveur, fermeture hors navigateur et une seule note au carnet",async()=>{
   const db=new PGlite();
   try{
@@ -130,6 +130,47 @@ for(const nouveau of [false,true]) test(nouveau
       await db.query("select set_config('app.eleve',$1,false)",[u]);
       const carnet=(await db.query<{points:string,maximum:string}>("select * from carnet_parcours_notes($1)",[ELEVE])).rows;
       assert.equal(carnet.length,1);assert.equal(20*Number(carnet[0].points)/Number(carnet[0].maximum),14);
+    }
+    if(nouveau){
+      await db.exec(migration("20270320_decouverte_trois_lecons_progressives.sql"));
+      await db.query("select set_config('app.eleve',$1,false)",[ELEVE]);
+      await db.exec("update ordre_lecons set position=1");
+      const fiches=[R,...[2,3,4].map(i=>id(200+i))];
+      const quizzes=[Q,...[2,3,4].map(i=>id(300+i))];
+      for(const n of [2,3,4]){
+        const r=fiches[n-1], q=quizzes[n-1], code=10+n;
+        await db.query("insert into ordre_lecons values(10,1,$1,$2)",[code,n]);
+        await db.query("insert into resources values($1,'Cours','cours',10,1,$2,'standard',true,null,'Cours')",[r,code]);
+        await db.query("insert into quiz(id,title,level_id,subject_id,lecon_no,offre,published,giga,chrono_secondes) values($1,'Quiz',10,1,$2,'standard',true,false,600)",[q,code]);
+        await db.query("insert into parcours_lecons values($1,$2,clock_timestamp(),repeat('Séance 1 ',5),repeat('Séance 2 ',5),repeat('Séance 3 ',5))",[r,q]);
+        for(let i=1;i<=10;i++)await db.query("insert into quiz_questions(id,quiz_id,question,choices,correct_index,explanation,points,position,published) values($1,$2,'Question',$4,0,'Corrigé',2,$3,true)",[id(400+10*n+i),q,i,JSON.stringify(["A","B"])]);
+        await db.query("insert into parcours_lecons_progression(ressource_id,eleve_id,fin_3) values($1,$2,now())",[r,ELEVE]);
+      }
+      const visibles=async()=> (await db.query<{id:string}>("select id from bibliotheque_decouverte_pour($1,null)",[ELEVE])).rows.map(v=>v.id);
+      const ouvrir=async(n:number)=> (await db.query<{x:any}>("select parcours_lecon_agir($1,$2,'lire',null) x",[ELEVE,fiches[n-1]])).rows[0].x.statut;
+      const quizAutorise=async(n:number)=> (await db.query<{ok:boolean}>("select quiz_chrono_autorise($1,$2) ok",[ELEVE,quizzes[n-1]])).rows[0].ok;
+      assert.deepEqual(await visibles(),fiches.slice(0,2)); // La première remise existait déjà.
+      assert.equal(await ouvrir(3),"indisponible");
+      assert.equal(await quizAutorise(3),false);
+      const soumettre=async(n:number)=>{
+        const q=quizzes[n-1];
+        const entree=(await db.query<{x:any}>("select quiz_chrono($1,$2,'commencer') x",[ELEVE,q])).rows[0].x;
+        assert.equal(entree.statut,"cours");
+        await db.query("update quiz_chrono_sessions set debut=now()-interval '601 seconds',echeance=now()-interval '1 second' where quiz_id=$1",[q]);
+        await db.query("select quiz_chrono_cloturer()");
+        const score=(await db.query<{score:string}>("select score from quiz_attempts where quiz_id=$1",[q])).rows[0].score;
+        assert.equal(Number(score),0);
+      };
+      await soumettre(2);
+      assert.deepEqual(await visibles(),fiches.slice(0,3));
+      assert.equal(await ouvrir(3),"ok");
+      await soumettre(3);
+      assert.equal(await ouvrir(4),"indisponible");
+      assert.equal(await quizAutorise(4),false);
+      assert.deepEqual(await visibles(),fiches.slice(0,3));
+      await db.query("update profiles set tier='standard' where id=$1",[ELEVE]);
+      assert.equal(await ouvrir(4),"ok");
+      assert.equal(await quizAutorise(4),true);
     }
     const premiumFichier=process.env.LEI_PREMIUM_PILOTE;
     if(premiumFichier && !nouveau) {

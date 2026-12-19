@@ -33,7 +33,7 @@ export const SANS_BIBLIOTHEQUE = "Sans accès à la bibliothèque ni aux quiz de
 
 export function accesGratuit(bibliotheque: boolean): string {
   return bibliotheque
-    ? "Leçons Standard n° 1 à 4 du programme, dans chaque matière de ta classe, avec leurs quiz une fois ces leçons ouvertes. Les examens ne sont pas inclus."
+    ? "Trois leçons Standard maximum par matière. Remets le quiz de la leçon pour ouvrir la suivante. À partir de la quatrième, un abonnement est nécessaire. Les examens ne sont pas inclus."
     : SANS_BIBLIOTHEQUE;
 }
 
