@@ -56,6 +56,7 @@ export default function ParcoursSeances({id,initial}:{id:string;initial:Etat}) {
       </div>)}
     </nav>
     {message&&<p role="status">{message}</p>}
+    {!etat.texte&&!message&&<p className="text-sm text-slate-600">Choisis une séance pour afficher le cours.</p>}
     {etat.texte&&<article className="student-document-card min-w-0 overflow-x-auto rounded-lg border bg-white p-5"><Contenu texte={etat.texte}/></article>}
     {actuelle===3&&!etat.fin&&<button className="student-button student-button-primary" type="button" disabled={occupe} onClick={()=>agir("finir")}>Terminer la séance 3</button>}
     {etat.quiz&&<button type="button" disabled={occupe} className="student-button student-button-primary" onClick={()=>{

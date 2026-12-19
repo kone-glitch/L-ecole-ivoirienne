@@ -7,6 +7,7 @@ import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { CONTENU_LECON_MAX } from "@/lib/ia/cours-clair";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { modifierDocument } from "./actions";
+import Contenu from "@/app/eleve/tuteur/Contenu";
 import "../../lecons/lecons.css";
 
 export const dynamic = "force-dynamic";
@@ -22,11 +23,16 @@ export default async function Page({ params, searchParams }: {
   await requireAdminPermission("content:manage");
   const [{ id }, { erreur, ok }] = await Promise.all([params, searchParams]);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { data: d, error } = await createAdminClient().from("resources")
+  const admin = createAdminClient();
+  const { data: d, error } = await admin.from("resources")
     .select("id, title, type, access_tier, published, body, file_path, lecon_no, cle_lecon, level_id, subject_id, levels(name), subjects(name)")
     .eq("id", id).maybeSingle();
   if (error) throw new Error("Lecture du document impossible.");
   if (!d) notFound();
+  const { data: parcours, error: erreurParcours } = d.type === "cours"
+    ? await admin.from("parcours_lecons").select("seance_1,seance_2,seance_3").eq("ressource_id", d.id).maybeSingle()
+    : { data: null, error: null };
+  if (erreurParcours) throw new Error("Lecture des séances impossible.");
   const lecon = d.lecon_no && d.subject_id;
   const positions = d.lecon_no && d.level_id && d.subject_id
     ? (await lireOrdreLecons(d.level_id, d.subject_id)).positions[d.subject_id] ?? {} : {};
@@ -49,15 +55,20 @@ export default async function Page({ params, searchParams }: {
       {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}
 
       <article className="tdb-panneau">
-        {d.body ? <p className="lecon-corps">{d.body}</p> : null}
+        {parcours ? [parcours.seance_1, parcours.seance_2, parcours.seance_3].map((texte, i) => (
+          <section key={i} className="min-w-0 overflow-x-auto py-4" aria-label={`Séance ${i + 1}`}>
+            <h3>Séance {i + 1}</h3>
+            <Contenu texte={texte} />
+          </section>
+        )) : d.body ? <Contenu texte={d.body} /> : null}
         {d.file_path ? <a href={`/telecharger?id=${d.id}&format=pdf`} className="lecons-bouton is-discret">Ouvrir le fichier PDF</a> : null}
-        {!d.body && !d.file_path ? <p>Ce document est vide.</p> : null}
+        {!parcours && !d.body && !d.file_path ? <p>Ce document est vide.</p> : null}
       </article>
 
       <section id="modifier" className="tdb-panneau lecon">
         <h3>Modifier</h3>
         <p className="lecons-compte">
-          {d.published ? "Ce contenu est publié : les élèves voient la correction tout de suite." : "Ce contenu est verrouillé : il le reste après la correction."}
+          {parcours ? "Ce formulaire modifie les informations de la fiche, pas le texte des trois séances." : d.published ? "Ce contenu est publié : les élèves voient la correction tout de suite." : "Ce contenu est verrouillé : il le reste après la correction."}
         </p>
         <form action={modifierDocument} className="document-formulaire">
           <input type="hidden" name="id" value={d.id} />
@@ -69,7 +80,7 @@ export default async function Page({ params, searchParams }: {
             </select>
           </label>
           <label>
-            Texte
+            {parcours ? "Résumé de la fiche (les séances sont séparées)" : "Texte"}
             <textarea name="body" rows={22} defaultValue={d.body ?? ""} required={!d.file_path} maxLength={d.cle_lecon ? CONTENU_LECON_MAX : 100000} />
           </label>
           <button className="lecons-bouton">Enregistrer</button>
