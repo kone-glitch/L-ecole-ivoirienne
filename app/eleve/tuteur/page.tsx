@@ -17,6 +17,7 @@ import AvatarTuteur from "./AvatarTuteur";
 import LogoEcoleChat from "./LogoEcoleChat";
 import { identiteTuteur } from "@/lib/identite-tuteur";
 import LienQuizDuCours from "../quiz/LienQuizDuCours";
+import ParcoursSeances from "../cours/ParcoursSeances";
 import { lireFicheTuteur, raccourciCoursDuJour } from "./fiche-lecture";
 import { urlFicheTuteur } from "@/lib/fiche-tuteur-lecture";
 import { estReponseCourtoise } from "@/lib/ia/courtoisie";
@@ -190,8 +191,14 @@ export default async function Page({
         <article id="lecture-cours" className="lei-tutor-course" aria-labelledby="titre-lecture-cours">
           <p className="lei-tutor-message-label">Fiche de cours · {lecture.matiere}</p>
           <h2 id="titre-lecture-cours">{lecture.titre}</h2>
-          <Contenu texte={lecture.texte} notationScolaire={lecture.maths} />
-          {fiche ? <LienQuizDuCours id={fiche} supabase={supabase} /> : null}
+          {lecture.mode === "seances" && fiche ? (
+            <ParcoursSeances key={fiche} id={fiche} initial={lecture.parcours} />
+          ) : lecture.mode === "fiche" ? (
+            <>
+              <Contenu texte={lecture.texte} notationScolaire={lecture.maths} />
+              {fiche ? <LienQuizDuCours id={fiche} supabase={supabase} /> : null}
+            </>
+          ) : null}
         </article>
       ) : fiche ? (
         <p id="lecture-cours" role="status" className="lei-tutor-alert">

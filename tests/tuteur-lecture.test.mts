@@ -44,3 +44,18 @@ test("le corps est lu avec les droits de l'élève, pas avec le client du calend
   assert.match(source, /supabase\.rpc\("bibliotheque_decouverte", \{ p_ressource: id \}\)/);
   assert.doesNotMatch(source, /admin\.from\("resources"\)|\.insert\(|\.update\(/);
 });
+
+test("Lire montre le parcours en séances sans retomber sur un résumé bloqué", () => {
+  const lecture = readFileSync(new URL("../app/eleve/tuteur/fiche-lecture.ts", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../app/eleve/tuteur/page.tsx", import.meta.url), "utf8");
+  assert.match(lecture, /if \(!visible\) return null;[\s\S]*agirParcours\(id, "lire"\)/);
+  assert.match(lecture, /parcours\.statut === "non_configure" \? \{ mode: "fiche"/);
+  assert.match(page, /lecture\.mode === "seances"[\s\S]*<ParcoursSeances/);
+});
+
+test("Lire en administration montre les trois séances après contrôle de permission", () => {
+  const page = readFileSync(new URL("../app/admin/document/[id]/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /await requireAdminPermission\("content:manage"\)[\s\S]*from\("parcours_lecons"\)/);
+  assert.match(page, /\[parcours\.seance_1, parcours\.seance_2, parcours\.seance_3\]/);
+  assert.doesNotMatch(page, /parcours_lecons_devoirs|correct_index/);
+});

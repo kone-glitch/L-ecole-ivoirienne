@@ -2,6 +2,7 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { agirParcours } from "../cours/parcours-actions";
 import { ficheTuteurLisible, ID_FICHE_TUTEUR } from "@/lib/fiche-tuteur-lecture";
 
 /** Toujours utiliser le client de l'élève, jamais une clé qui contourne les droits. */
@@ -20,14 +21,25 @@ export async function lireFicheTuteur(supabase: ClientEleve, classe: number, id:
     .eq("id", id).eq("level_id", classe).eq("type", "cours").eq("published", true).maybeSingle();
   if (lecture.error) return null;
   const fiche = lecture.data;
-  if (fiche && ficheTuteurLisible(fiche, maintenant)) {
-    return { titre: fiche.title, texte: fiche.body!, ...matiereDe(fiche.subjects) };
-  }
-  if (fiche) return null;
-  const { data, error } = await supabase.rpc("bibliotheque_decouverte", { p_ressource: id })
-    .maybeSingle<{ titre: string; matiere: string; body: string | null }>();
-  return !error && data?.body?.trim()
-    ? { titre: data.titre, matiere: data.matiere, texte: data.body, maths: /^math[ée]matiques$/i.test(data.matiere.trim()) } : null;
+  const visible = fiche
+    ? ficheTuteurLisible(fiche, maintenant)
+      ? { titre: fiche.title, texte: fiche.body!, ...matiereDe(fiche.subjects) }
+      : null
+    : await (async () => {
+      const { data, error } = await supabase.rpc("bibliotheque_decouverte", { p_ressource: id })
+        .maybeSingle<{ titre: string; matiere: string; body: string | null }>();
+      return !error && data?.body?.trim()
+        ? { titre: data.titre, matiere: data.matiere, texte: data.body, maths: /^math[ée]matiques$/i.test(data.matiere.trim()) } : null;
+    })();
+  if (!visible) return null;
+
+  // Réutilise l'autorisation et les verrous serveur du parcours élève.
+  // Ne renvoie jamais les trois séances en bloc au tuteur.
+  const parcours = await agirParcours(id, "lire");
+  if (parcours.statut === "ok") return {
+    mode: "seances" as const, titre: visible.titre, matiere: visible.matiere, parcours,
+  };
+  return parcours.statut === "non_configure" ? { mode: "fiche" as const, ...visible } : null;
 }
 
 export async function raccourciCoursDuJour(supabase: ClientEleve, classe: number, userId: string, maintenant = new Date()) {
