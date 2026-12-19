@@ -71,8 +71,7 @@ as $$
             and r.type::text='cours' and r.published and r.publier_le is null
             and public.examen_autorise(p_student,r.subject_id,r.access_tier)
             and nullif(regexp_replace(r.body,'[[:space:]]','','g'),'') is not null))
-        or (not exists(select 1 from public.parcours_lecons pl where pl.quiz_id=q.id)
-          and q.offre='gratuit'::public.access_tier and q.lecon_no is not null and exists (
+        or (q.offre='gratuit'::public.access_tier and q.lecon_no is not null and exists (
           select 1 from public.bibliotheque_decouverte_pour(p_student,null) d
           join public.resources r on r.id=d.id
           where (r.level_id,r.subject_id,r.lecon_no)=(q.level_id,q.subject_id,q.lecon_no)

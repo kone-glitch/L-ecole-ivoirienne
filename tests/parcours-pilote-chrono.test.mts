@@ -104,7 +104,13 @@ for(const nouveau of [false,true]) test(nouveau
     assert.equal((await clic("ouvrir",3)).texte,lot.seances[2]);
     assert.equal((await chrono("commencer")).statut,"indisponible");
     const fini=await clic("finir");assert.equal(fini.quiz,Q);assert.equal(fini.devoir,null);
-    if(nouveau) assert.equal((await db.query<{quiz_d:string}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,Q);
+    if(nouveau) {
+      assert.equal((await db.query<{quiz_d:string}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,Q);
+      await db.query("update ordre_lecons set position=5");
+      assert.equal((await chrono("commencer")).statut,"indisponible");
+      assert.equal((await db.query<{quiz_d:unknown}>("select quiz_chrono_de_cours($1) quiz_d",[R])).rows[0].quiz_d,null);
+      await db.query("update ordre_lecons set position=4");
+    }
     const t=await chrono("commencer");
     assert.equal(t.statut,"cours");assert.equal(t.questions.length,10);
     assert.ok(t.questions.every((x:any)=>x.correct===undefined&&x.explication===undefined));
