@@ -9,8 +9,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ o
   const [{ ok, erreur }] = await Promise.all([searchParams, requireAdminPermission("users:manage")]);
   const admin = createAdminClient();
   const [{ data: niveaux }, { data: matieres }, { data: liens }] = await Promise.all([
-    admin.from("levels").select("id, name").order("position").order("name"),
-    admin.from("subjects").select("id, name").order("name"),
+    admin.from("levels").select("id, name, code").order("position").order("name"),
+    admin.from("subjects").select("id, name, slug").order("name"),
     admin.from("level_subjects").select("level_id, subject_id"),
   ]);
   const champ = "rounded border p-3 font-normal";

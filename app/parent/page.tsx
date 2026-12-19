@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import NeigeNoel from "../NeigeNoel";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
@@ -128,6 +129,7 @@ export default async function Page({
 
   return (
     <main className={`parent-dashboard mx-auto max-w-5xl ${styles.parentApp}`}>
+        <NeigeNoel />
       <header className={styles.entete}>
         <div>
           <p className={styles.marque}>L’École Ivoirienne</p>

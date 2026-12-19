@@ -30,8 +30,8 @@ export default async function Page({
   if (classe) requete = requete.eq("level_id", classe);
   if (matiere) requete = requete.eq("subject_id", matiere);
   const [{ data: niveaux }, { data: matieres }, { data: liens }, { data: liste, error }] = await Promise.all([
-    admin.from("levels").select("id, name").order("id"),
-    admin.from("subjects").select("id, name").order("name"),
+    admin.from("levels").select("id, name, code").order("id"),
+    admin.from("subjects").select("id, name, slug").order("name"),
     admin.from("level_subjects").select("level_id, subject_id"),
     requete,
   ]);

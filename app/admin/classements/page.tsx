@@ -5,7 +5,7 @@ import { classer } from "@/lib/classement";
 import { elevesInscrits, notesClasse, reglagesClassement } from "@/lib/classe-examens";
 import { dateLisible } from "@/lib/examens";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { matieresDeClasse } from "@/lib/matieres-classe";
+import { matieresDuClassement } from "@/lib/matieres-classe";
 import ListeClasse from "./ListeClasse";
 import Reglages from "./Reglages";
 import TableauClassement from "./TableauClassement";
@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const onglet = (actif: boolean) => `rounded-full border px-4 py-2 text-sm font-semibold ${actif ? "bg-emerald-600 text-white" : "bg-white"}`;
   const coefs = reglages ? { quiz: reglages.coef_quiz, examen: reglages.coef_examen } : undefined;
   const general = eleves && notes ? classer(eleves, notes, coefs) : null;
-  const matieres = choisie && notes ? await matieresDeClasse(choisie.id, notes.map((n) => n.matiere)) : [];
+  const matieres = choisie && notes ? await matieresDuClassement(choisie.id, notes.map((n) => n.matiere)) : [];
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
