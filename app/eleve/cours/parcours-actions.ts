@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 type Statut = "non_configure" | "indisponible" | "bloque";
 type DevoirPublic = {
   questions: { id: string; question: string; choices: string[] }[];
-  resultat?: { note: number; details: { id: string; bonne: number; corrige: string }[] };
+  resultat?: { note: number; corrige?: string | null; details: { id: string; bonne: number; corrige: string }[] };
 };
 export type EtatParcours = { statut: Statut } | {
   statut: "ok"; serveur: string; ouvertures: (string | null)[]; fin: string | null;

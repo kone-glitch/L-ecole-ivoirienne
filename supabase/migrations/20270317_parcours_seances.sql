@@ -21,7 +21,8 @@ create table public.parcours_lecons_progression (
 );
 create table public.parcours_lecons_devoirs (
   ressource_id uuid primary key references public.parcours_lecons(ressource_id) on delete restrict,
-  questions jsonb not null check(jsonb_typeof(questions)='array' and jsonb_array_length(questions) between 1 and 50)
+  questions jsonb not null check(jsonb_typeof(questions)='array' and jsonb_array_length(questions) between 1 and 50),
+  corrige_integral text check(corrige_integral is null or length(corrige_integral)<=50000)
 );
 create table public.parcours_lecons_devoirs_rendus (
   ressource_id uuid not null references public.parcours_lecons_devoirs(ressource_id) on delete restrict,
@@ -50,6 +51,7 @@ declare
   texte text := null;
   nb integer;
   questions_devoir jsonb;
+  corrige_devoir text;
   devoir jsonb := null;
   note_resultat numeric;
   detail jsonb := '[]';
@@ -108,7 +110,7 @@ begin
   end if;
   if r.access_tier::text='premium' and public.current_tier(p_eleve)::text='premium'
     and z.publication_effective+interval '48 hours'<=instant then
-    select questions into questions_devoir from public.parcours_lecons_devoirs where ressource_id=p_ressource;
+    select questions,corrige_integral into questions_devoir,corrige_devoir from public.parcours_lecons_devoirs where ressource_id=p_ressource;
   end if;
   if p_action='rendre' and questions_devoir is null then return jsonb_build_object('statut','bloque'); end if;
   if questions_devoir is not null then
@@ -131,7 +133,7 @@ begin
       returning note into note_resultat;
     end if;
     select jsonb_build_object('questions',jsonb_agg(jsonb_build_object('id','q'||ordinality,'question',value->>'question','choices',value->'choices') order by ordinality),
-      'resultat',case when note_resultat is not null then jsonb_build_object('note',note_resultat,'details',detail) end)
+      'resultat',case when note_resultat is not null then jsonb_build_object('note',note_resultat,'details',detail,'corrige',corrige_devoir) end)
       into devoir from jsonb_array_elements(questions_devoir) with ordinality;
   end if;
   select round(20*score/nullif(total,0),2) into note_quiz from public.quiz_attempts

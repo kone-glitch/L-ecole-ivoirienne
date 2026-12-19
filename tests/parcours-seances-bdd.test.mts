@@ -34,7 +34,7 @@ before(async()=>{
  await db.exec(readFileSync(new URL("../supabase/migrations/20270317_parcours_seances.sql",import.meta.url),"utf8"));
  await db.exec(readFileSync(new URL("../supabase/migrations/20270318_carnet_parcours_lecons.sql",import.meta.url),"utf8"));
  await db.query("insert into parcours_lecons values ($1,$2,now()-interval '49 hours',$3,$4,$5)",[r,q,"Première séance privée, texte de test.","Deuxième séance privée, texte de test.","Troisième séance privée, texte de test."]);
- await db.query("insert into parcours_lecons_devoirs values ($1,$2)",[r,JSON.stringify([{question:"2 + 2 ?",choices:["3","4"],bonne:1,points:2,corrige:"Deux plus deux font quatre."}])]);
+ await db.query("insert into parcours_lecons_devoirs(ressource_id,questions) values ($1,$2)",[r,JSON.stringify([{question:"2 + 2 ?",choices:["3","4"],bonne:1,points:2,corrige:"Deux plus deux font quatre."}])]);
 });
 after(async()=>await db.close());
 

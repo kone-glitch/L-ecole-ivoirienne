@@ -15,6 +15,7 @@ export default function ParcoursSeances({id,initial}:{id:string;initial:Etat}) {
   const [tick,setTick]=useState(0);
   const [base,setBase]=useState(()=>Date.parse(initial.serveur));
   const [message,setMessage]=useState("");
+  const [pageDevoir,setPageDevoir]=useState(0);
   const [choix,setChoix]=useState<Record<string,number>>({});
   const [occupe,transition]=useTransition();
   useEffect(()=>{const t0=performance.now();const h=setInterval(()=>setTick(performance.now()-t0),500);return ()=>clearInterval(h);},[base]);
@@ -72,12 +73,21 @@ export default function ParcoursSeances({id,initial}:{id:string;initial:Etat}) {
     {etat.devoir&&<form className="grid gap-4 rounded-lg border p-4" onSubmit={e=>{e.preventDefault();agir("rendre");}}>
       <h2 className="text-lg font-bold">Devoir de la leçon</h2>
       {etat.devoir.resultat?<p role="status">Note du devoir : {etat.devoir.resultat.note}/20</p>:null}
-      {etat.devoir.questions.map((q,i)=><fieldset key={q.id} disabled={occupe||!!etat.devoir?.resultat}>
+      {etat.devoir.questions.map((q,i)=>(etat.devoir?.resultat||i===pageDevoir)&&<fieldset key={q.id} disabled={occupe||!!etat.devoir?.resultat}>
         <legend><Contenu texte={String(i+1)+". "+q.question}/></legend>
         {q.choices.map((c,j)=><label key={j} className="flex gap-2"><input type="radio" name={q.id} value={j} checked={choix[q.id]===j} onChange={()=>setChoix(x=>({...x,[q.id]:j}))}/><Contenu texte={c}/></label>)}
         {etat.devoir?.resultat?.details.filter(d=>d.id===q.id).map(d=><div key={d.id}><strong>Corrigé</strong><Contenu texte={d.corrige}/></div>)}
       </fieldset>)}
-      {!etat.devoir.resultat&&<button type="submit" className="student-button student-button-primary" disabled={occupe}>Rendre le devoir</button>}
+      {!etat.devoir.resultat&&<div className="flex flex-wrap items-center gap-2">
+        <p role="status" className="w-full text-sm">Question {pageDevoir+1} sur {etat.devoir.questions.length}</p>
+        {pageDevoir>0&&<button type="button" className="student-button student-button-secondary" onClick={()=>setPageDevoir(i=>i-1)}>Précédente</button>}
+        {pageDevoir<etat.devoir.questions.length-1
+          ? <button type="button" className="student-button student-button-primary" onClick={()=>setPageDevoir(i=>i+1)}>Suivante</button>
+          : <button type="submit" className="student-button student-button-primary" disabled={occupe}>Rendre le devoir</button>}
+      </div>}
+      {etat.devoir.resultat?.corrige&&<section className="min-w-0 overflow-x-auto rounded border bg-white p-4" aria-label="Corrigé complet du devoir">
+        <h3 className="text-lg font-bold">Corrigé complet du devoir</h3><Contenu texte={etat.devoir.resultat.corrige}/>
+      </section>}
     </form>}
   </section>;
 }
