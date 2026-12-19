@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: {
   if (error) throw new Error("Lecture du document impossible.");
   if (!d) notFound();
   const { data: parcours, error: erreurParcours } = d.type === "cours"
-    ? await admin.from("parcours_lecons").select("seance_1,seance_2,seance_3").eq("ressource_id", d.id).maybeSingle()
+    ? await admin.from("parcours_lecons").select("seance_1,seance_2,seance_3,quiz_id").eq("ressource_id", d.id).maybeSingle()
     : { data: null, error: null };
   if (erreurParcours) throw new Error("Lecture des séances impossible.");
   const lecon = d.lecon_no && d.subject_id;
@@ -49,7 +49,10 @@ export default async function Page({ params, searchParams }: {
             {[nom(d.levels), nom(d.subjects), d.type === "exercice" ? "Exercices" : null, `Offre ${OFFRES[d.access_tier as keyof typeof OFFRES] ?? d.access_tier}`, d.published ? "Publié" : "Verrouillé"].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <a href="#modifier" className="lecons-bouton"><Pencil size={16} aria-hidden="true" /> Modifier</a>
+        <div className="flex flex-wrap gap-2">
+          {parcours?.quiz_id ? <Link href={"/admin/quiz/"+parcours.quiz_id+"/lire"} className="lecons-bouton is-discret">Lire le quiz final</Link> : null}
+          <a href="#modifier" className="lecons-bouton"><Pencil size={16} aria-hidden="true" /> Modifier</a>
+        </div>
       </header>
       {erreur && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{erreur}</p>}
       {ok && <p role="status" className="rounded bg-emerald-50 p-3 text-emerald-700">{ok}</p>}

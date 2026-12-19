@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
-import { nomLecon } from "@/lib/lecons";
+import { nomLeconClassee } from "@/lib/lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import Maths from "@/app/eleve/tuteur/Maths";
 import "../../../lecons/lecons.css";
 
@@ -18,12 +19,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const admin = createAdminClient();
   const [{ data: quiz, error }, { data: questions, error: erreurQuestions }] = await Promise.all([
-    admin.from("quiz").select("id, title, lecon, lecon_no, published, offre, duree_minutes, giga, sujet, levels(name), subjects(name)").eq("id", id).maybeSingle(),
+    admin.from("quiz").select("id, title, lecon, lecon_no, published, offre, level_id, subject_id, duree_minutes, giga, sujet, levels(name), subjects(name)").eq("id", id).maybeSingle(),
     admin.from("quiz_questions").select("question, choices, correct_index, explanation, exercice, position").eq("quiz_id", id).order("position"),
   ]);
   if (error || erreurQuestions) throw new Error("Lecture du quiz impossible.");
   if (!quiz) notFound();
-  const lecon = quiz.duree_minutes ? null : nomLecon(quiz.lecon_no, quiz.lecon);
+  const positions = quiz.level_id && quiz.subject_id
+    ? (await lireOrdreLecons(quiz.level_id,quiz.subject_id)).positions[quiz.subject_id] ?? {} : {};
+  const lecon = quiz.duree_minutes ? null : nomLeconClassee(positions,quiz.lecon_no,quiz.lecon);
 
   return (
     <main className="tdb">

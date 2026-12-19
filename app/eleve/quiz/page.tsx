@@ -8,6 +8,7 @@ import { offresAvec } from "@/lib/classe-examens";
 import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "./acces";
 import "./quiz.css";
+import QuizDecouverte from "./QuizDecouverte";
 
 const ERREURS: Record<string, string> = {
   limite: "Tu as fait tous tes quiz du jour. Reviens demain !",
@@ -31,30 +32,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     </header>
   );
   if (gratuit) {
-    const { data: decouverte, error: erreurDecouverte } = await supabase.rpc("quiz_chrono_disponibles");
-    const quizGratuits = (decouverte ?? []) as { quiz_id: string; titre: string; matiere: string; titre_lecon: string }[];
     return (
       <main className="quiz-page">
         {entete}
         {erreur && ERREURS[erreur] ? <p role="alert" className="quiz-alerte">{ERREURS[erreur]}</p> : null}
-        <p>Tu peux faire les quiz des leçons gratuites qui te sont ouvertes.</p>
-        {erreurDecouverte ? <p role="alert">Les quiz gratuits n’ont pas pu être chargés.</p>
-          : quizGratuits.length ? (
-            <ul className="student-resource-list">
-              {quizGratuits.map((q) => (
-                <li key={q.quiz_id} className="student-resource-row">
-                  <span className="student-resource-icon"><ListChecks size={19} aria-hidden="true" /></span>
-                  <div className="student-resource-copy">
-                    <strong>{q.titre}</strong>
-                    <span className="student-resource-meta">{q.matiere} · {q.titre_lecon}</span>
-                  </div>
-                  <Link href={`/eleve/quiz/${q.quiz_id}`} prefetch={false} className="student-resource-open">
-                    Ouvrir le quiz <ArrowRight size={15} aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="student-empty-state">Aucun quiz n’accompagne encore tes leçons ouvertes.</p>}
+        <QuizDecouverte supabase={supabase} />
         <Link href="/eleve/bibliotheque" className="student-button student-button-secondary">Voir mes cours</Link>
       </main>
     );

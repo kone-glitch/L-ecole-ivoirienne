@@ -5,6 +5,7 @@ import { note } from "@/lib/suivi-quiz";
 import { nomLeconClassee, numeroLeconCanonique, parMatiere, type ProgrammeLecon } from "@/lib/lecons";
 import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale-d";
 import { accesQuiz } from "../quiz/acces";
+import QuizDecouverte from "../quiz/QuizDecouverte";
 import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 
@@ -12,7 +13,7 @@ const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.
 
 /** Quiz et sujets de l'élève : déjà faits et corrigés, ou à faire. L'explication vient après la réflexion. */
 export default async function QuizEtSujets() {
-  const { supabase, userId, niveauId, peut, matiereDeClasse } = await accesQuiz();
+  const { supabase, userId, niveauId, peut, matiereDeClasse, gratuit } = await accesQuiz();
   const [{ data: essais, error }, { data: quiz, error: sansQuiz }, { data: programme }, { data: niveau }, ordre] = await Promise.all([
     // La base ne rend une copie d'examen qu'après la fermeture.
     supabase
@@ -110,6 +111,7 @@ export default async function QuizEtSujets() {
 
   return (
     <div className="student-library-groups">
+      {gratuit ? <QuizDecouverte supabase={supabase} /> : null}
       <section className="student-library-group">
         <h3>Déjà faits</h3>
         {faits.length ? (
