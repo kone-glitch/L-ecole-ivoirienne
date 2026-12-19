@@ -18,12 +18,11 @@ export function fractionsExplicites(texte: string, entourer = true): string {
   });
 }
 
-// Dans une formule sans commandes LaTeX préexistantes, 5/(x+1) est également explicite.
-const NUMERIQUE = /(?<![\p{L}\p{N}_./:^])(\d+(?:[.,]\d+)?)[ \t]*\/[ \t]*\(([0-9xyz+−*×·^.,²³ \t-]{1,80})\)(?![\p{L}\p{N}_/:^()]|[ \t]*[/^_])/gu;
-export function fractionsDansFormule(code: string): string {
-  if (/[\\{}]/.test(code)) return code;
-  const groupes = fractionsExplicites(code, false);
-  return groupes.replace(NUMERIQUE, (brut, num: string, den: string, index: number) =>
-    EXPRESSION.test(den.trim()) && !/[/^_][ \t]*$/.test(groupes.slice(0, index))
-      ? "\\frac{" + latex(num) + "}{" + latex(den.trim()) + "}" : brut);
+// Cas sans délimiteurs repérés dans les fiches : rapport de fonction et forme 0/0.
+const RAPPORT = /(?<![\p{L}\p{N}_./:])([fghrq]\([xyz]\))\/([xyz])(?![\p{L}\p{N}_/^]|[ \t]*\/)/gu;
+const FORME = /(?<![\p{L}\p{N}_./:])0\/0(?![\p{L}\p{N}_./:^]|[ \t]*\/)/gu;
+export function rapportsExplicites(texte: string) {
+  return fractionsExplicites(texte)
+    .replace(RAPPORT, (_brut, n: string, d: string) => "$\\frac{" + n + "}{" + d + "}$")
+    .replace(FORME, () => "$\\frac{0}{0}$");
 }

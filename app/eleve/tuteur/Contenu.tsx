@@ -3,11 +3,11 @@ import Maths from "./Maths";
 import { notationScolaire as formaterNotation } from "@/lib/notation-scolaire";
 
 function TexteEnLigne({ texte, notationScolaire }: { texte: string; notationScolaire?: boolean }) {
-  const morceaux = texte.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*\n]*\*)/g);
+  const morceaux = texte.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]|\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*\n]*\*)/g);
   return (
     <>
       {morceaux.map((morceau, index) => {
-        if (morceau.startsWith("$")) return <Maths key={index} texte={morceau} />;
+        if (morceau.startsWith("$") || morceau.startsWith("\\(") || morceau.startsWith("\\[")) return <Maths key={index} texte={morceau} />;
         if (morceau.startsWith("**") && morceau.endsWith("**")) {
           return <strong key={index}><Maths texte={notationScolaire ? formaterNotation(morceau.slice(2, -2)) : morceau.slice(2, -2)} /></strong>;
         }
