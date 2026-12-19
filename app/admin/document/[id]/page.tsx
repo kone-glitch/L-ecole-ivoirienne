@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { nomLeconClassee } from "@/lib/lecons";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
+import { CONTENU_LECON_MAX } from "@/lib/ia/cours-clair";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { modifierDocument } from "./actions";
 import "../../lecons/lecons.css";
@@ -69,7 +70,7 @@ export default async function Page({ params, searchParams }: {
           </label>
           <label>
             Texte
-            <textarea name="body" rows={22} defaultValue={d.body ?? ""} required={!d.file_path} maxLength={d.cle_lecon ? 5000 : 100000} />
+            <textarea name="body" rows={22} defaultValue={d.body ?? ""} required={!d.file_path} maxLength={d.cle_lecon ? CONTENU_LECON_MAX : 100000} />
           </label>
           <button className="lecons-bouton">Enregistrer</button>
         </form>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { logAdminAction } from "@/lib/admin-audit";
+import { CONTENU_LECON_MAX } from "@/lib/ia/cours-clair";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Corrige le titre, l'offre ou le texte. L'état publié ou verrouillé ne change pas. */
@@ -23,8 +24,7 @@ export async function modifierDocument(formData: FormData) {
   const { data: actuel, error: lecture } = await admin.from("resources").select("file_path, cle_lecon").eq("id", id).maybeSingle();
   if (lecture || !actuel) return retour("Ce document est introuvable.");
   if (!texte && !actuel.file_path) return retour("Le texte ne peut pas être vide.");
-  // 5 000 caractères : au-delà, le tuteur ne recevrait pas la fin de la leçon.
-  if (texte.length > (actuel.cle_lecon ? 5000 : 100000)) return retour("Le texte est trop long. Rien n'a été enregistré.");
+  if (texte.length > (actuel.cle_lecon ? CONTENU_LECON_MAX : 100000)) return retour("Le texte est trop long. Rien n'a été enregistré.");
 
   const { error } = await admin.from("resources").update({ title: titre, access_tier: offre, body: texte || null }).eq("id", id);
   if (error) return retour("La correction n'a pas été enregistrée. Réessaie.");
