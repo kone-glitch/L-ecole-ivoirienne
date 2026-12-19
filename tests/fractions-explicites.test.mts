@@ -27,3 +27,9 @@ test("affiche les deux fractions de la fiche Limites et continuité", () => {
   assert.equal(katex.renderToString(code, { throwOnError: true }).match(/<mfrac>/g)?.length, 2);
   assert.equal(fractionsDansFormule("\\text{(x+1)/(x-1)}"), "\\text{(x+1)/(x-1)}");
 });
+
+test("ne déplace pas un exposant ou un indice, même séparé par des espaces", () => {
+  for (const source of ["2^ 5/(x+1)", "5/(x+1) ^2", "2^ (x+1)/(x-1)", "(x+1)/(x-1) ^2"]) {
+    assert.equal(fractionsDansFormule(source), source);
+  }
+});
