@@ -138,9 +138,9 @@ export default async function Page({
       {contenu.body ? (
         <>
           <article
-            className={`student-document-card whitespace-pre-wrap rounded-lg border bg-white p-5 leading-relaxed print:border-0 print:p-0 ${peutTelecharger ? "" : "print:hidden"}`}
+            className={`student-document-card min-w-0 rounded-lg border bg-white p-5 leading-relaxed print:border-0 print:p-0 ${peutTelecharger ? "" : "print:hidden"}`}
           >
-            {contenu.body}
+            <Contenu texte={contenu.body} />
           </article>
           {contenu.type === "cours" && moi?.role === "student" && id ? <LienQuizDuCours id={id} supabase={supabase} /> : null}
           {!peutTelecharger && (
