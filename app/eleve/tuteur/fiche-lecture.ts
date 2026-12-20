@@ -3,11 +3,14 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { agirParcours } from "../cours/parcours-actions";
+import { estPhysiqueChimieTerminaleD, nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
+import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
+import { nomLeconClassee } from "@/lib/lecons";
 import { ficheTuteurLisible, ID_FICHE_TUTEUR } from "@/lib/fiche-tuteur-lecture";
 
 /** Toujours utiliser le client de l'élève, jamais une clé qui contourne les droits. */
 type ClientEleve = Awaited<ReturnType<typeof createClient>>;
-const COURS_PUBLIE = "id,title,body,publier_le,subjects(name,slug)";
+const COURS_PUBLIE = "id,title,body,publier_le,subject_id,lecon_no,subjects(name,slug)";
 
 function matiereDe(subjects: unknown) {
   const sujet = [subjects].flat()[0] as { name?: string; slug?: string } | null;
@@ -32,6 +35,12 @@ export async function lireFicheTuteur(supabase: ClientEleve, classe: number, id:
         ? { titre: data.titre, matiere: data.matiere, texte: data.body, maths: /^math[ée]matiques$/i.test(data.matiere.trim()) } : null;
     })();
   if (!visible) return null;
+  if (fiche?.subject_id && fiche.lecon_no && estPhysiqueChimieTerminaleD(classe, fiche.subject_id)) {
+    const ordre = (await lireOrdreLecons(classe, fiche.subject_id)).positions[fiche.subject_id] ?? {};
+    const positions = positionsAfficheesPC(classe, fiche.subject_id, ordre, fiche.lecon_no);
+    visible.titre = nomLeconClassee(positions, fiche.lecon_no, visible.titre) ?? visible.titre;
+    visible.matiere = nomMatierePC(visible.matiere, classe, fiche.subject_id, ordre, fiche.lecon_no);
+  }
 
   // Réutilise l'autorisation et les verrous serveur du parcours élève.
   // Ne renvoie jamais les trois séances en bloc au tuteur.

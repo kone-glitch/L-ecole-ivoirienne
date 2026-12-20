@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Lock, LockOpen, Pencil } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
+import { blocLeconPC, nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
 import "../lecons.css";
@@ -36,6 +37,8 @@ export default async function Page({ searchParams }: {
   const nomMatiere = ([noms?.subjects].flat() as { subjects?: { id: number; name: string } | { id: number; name: string }[] }[])
     .flatMap((x) => [x?.subjects].flat()).find((m) => m?.id === matiere)?.name;
   const positions = ordre.positions[matiere] ?? {};
+  const bloc = blocLeconPC(classe, matiere, positions, no);
+  const affichage = positionsAfficheesPC(classe, matiere, positions, no);
   const choisis = textes.filter((t) => t.access_tier === offre);
   const sections = [
     { id: "cours", nom: "Cours", textes: choisis.filter((t) => t.type !== "exercice") },
@@ -47,13 +50,13 @@ export default async function Page({ searchParams }: {
 
   return (
     <main className="tdb">
-      <Link href={`/admin/lecons?classe=${classe}&matiere=${matiere}#lecon-${no}`} className="lecons-retour">
+      <Link href={`/admin/lecons?classe=${classe}&matiere=${matiere}${bloc ? "&bloc=" + bloc : ""}#lecon-${no}`} className="lecons-retour">
         <ArrowLeft size={16} aria-hidden="true" /> Toutes les leçons de cette matière
       </Link>
       <header className="tdb-entete">
         <div>
-          <h2>{nomLeconClassee(positions, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title)}</h2>
-          <p>{[noms?.name, nomMatiere].filter(Boolean).join(" · ")}</p>
+          <h2>{nomLeconClassee(affichage, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title)}</h2>
+          <p>{[noms?.name, nomMatierePC(nomMatiere ?? "", classe, matiere, positions, no)].filter(Boolean).join(" · ")}</p>
         </div>
         <span className={`lecon-etat ${publiee ? "is-publiee" : ""}`}>
           {publiee ? <LockOpen size={14} aria-hidden="true" /> : <Lock size={14} aria-hidden="true" />}

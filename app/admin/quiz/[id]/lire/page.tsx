@@ -4,6 +4,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { nomLeconClassee } from "@/lib/lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import Maths from "@/app/eleve/tuteur/Maths";
 import "../../../lecons/lecons.css";
@@ -26,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!quiz) notFound();
   const positions = quiz.level_id && quiz.subject_id
     ? (await lireOrdreLecons(quiz.level_id,quiz.subject_id)).positions[quiz.subject_id] ?? {} : {};
-  const lecon = quiz.duree_minutes ? null : nomLeconClassee(positions,quiz.lecon_no,quiz.lecon);
+  const lecon = quiz.duree_minutes ? null : nomLeconClassee(positionsAfficheesPC(quiz.level_id, quiz.subject_id, positions, quiz.lecon_no),quiz.lecon_no,quiz.lecon);
 
   return (
     <main className="tdb">

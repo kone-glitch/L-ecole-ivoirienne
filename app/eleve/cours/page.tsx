@@ -13,6 +13,7 @@ import BoutonPdf from "./BoutonPdf";
 import BoutonCopie from "../telechargements/BoutonCopie";
 import { offresAvec, peutTelecharger as droitTelecharger } from "@/lib/classe-examens";
 import { nomLeconClassee } from "@/lib/lecons";
+import { nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { InvitationBibliotheque } from "../DecouverteBibliotheque";
 
@@ -99,7 +100,10 @@ export default async function Page({
 
   const positions = contenu.lecon_no && contenu.level_id && contenu.subject_id
     ? (await lireOrdreLecons(contenu.level_id, contenu.subject_id)).positions[contenu.subject_id] ?? {} : {};
-  const titre = nomLeconClassee(positions, contenu.lecon_no, contenu.title) ?? contenu.title;
+  const affichage = positionsAfficheesPC(contenu.level_id, contenu.subject_id, positions, contenu.lecon_no);
+  const titre = nomLeconClassee(affichage, contenu.lecon_no, contenu.title) ?? contenu.title;
+  const sujet = ([contenu.subjects].flat()[0] as { name?: string } | undefined)?.name;
+  const matiereVisible = nomMatierePC(sujet ?? "", contenu.level_id, contenu.subject_id, positions, contenu.lecon_no);
   const peutTelecharger = (moi?.role === "admin"
     && await adminUserHasPermission(user.id, "content:manage"))
     || await droitTelecharger(user.id, contenu.subject_id);
@@ -115,7 +119,7 @@ export default async function Page({
         </div>
       </header>
       <h1 className="mb-1 mt-4 text-2xl font-bold">{titre}</h1>
-      <p className="mb-6 text-sm text-slate-600 print:hidden">{contenu.type}</p>
+      <p className="mb-6 text-sm text-slate-600 print:hidden">{matiereVisible ? `${matiereVisible} · ` : ""}{contenu.type}</p>
 
       <div className="student-course-actions mb-6 flex flex-wrap gap-3 print:hidden">
         {contenu.type === "cours" && contenu.body && moi?.role === "student" && id ? (
@@ -131,7 +135,7 @@ export default async function Page({
           <>
             {contenu.body && moi?.role === "student" && id && user.id ? (
               <BoutonCopie id={id} eleve={user.id} genre="ressource" titre={titre}
-                matiere={([contenu.subjects].flat()[0] as { name?: string } | undefined)?.name}
+                matiere={matiereVisible || undefined}
                 numero={contenu.lecon_no} libelle="Garder dans mes téléchargements" />
             ) : null}
             {contenu.body && (

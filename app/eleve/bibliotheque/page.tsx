@@ -9,6 +9,7 @@ import DecouverteBibliotheque from "../DecouverteBibliotheque";
 import { matieresDeClasse } from "@/lib/matieres-classe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ProgrammeLecon } from "@/lib/lecons";
+import { blocLeconPC, estPhysiqueChimieTerminaleD, NOM_BLOC_PC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
 import { ArrowLeft, Search } from "lucide-react";
@@ -26,9 +27,9 @@ const TYPES: [string, string][] = [
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ ressource?: string; matiere?: string; type?: string; q?: string; vue?: string }>;
+  searchParams: Promise<{ ressource?: string; matiere?: string; type?: string; q?: string; vue?: string; bloc?: string }>;
 }) {
-  const { ressource, matiere: matiereParam, type: typeParam, q: qParam, vue } = await searchParams;
+  const { ressource, matiere: matiereParam, type: typeParam, q: qParam, vue, bloc: blocParam } = await searchParams;
   const annales = typeParam === "annale";
   const ressourceSelectionnee = ressource && /^[0-9a-f-]{36}$/i.test(ressource) ? ressource : undefined;
   const cheminBibliotheque = ressourceSelectionnee
@@ -101,6 +102,8 @@ export default async function Page({
   const matiereFiltre = demandeMatiere !== null && idsMatieres.includes(demandeMatiere) ? demandeMatiere : null;
   const typeFiltre = TYPES.some(([v]) => v === typeParam) ? typeParam! : null;
   const recherche = (qParam ?? "").trim().slice(0, 80);
+  const matierePC = idsMatieres.find((id) => estPhysiqueChimieTerminaleD(moi.level_id, id));
+  const bloc = !annales && matierePC && matiereFiltre === matierePC && (blocParam === "physique" || blocParam === "chimie") ? blocParam : null;
   const filtreActif = Boolean(matiereFiltre || typeFiltre || recherche);
 
   let requete = supabase
@@ -172,7 +175,7 @@ export default async function Page({
 
   const classes = (niveaux ?? []).map((niveau) => ({
     ...niveau,
-    ressources: (contenus ?? []).filter((contenu) => contenu.level_id === niveau.id).map(({ subjects, ...contenu }) => ({
+    ressources: (contenus ?? []).filter((contenu) => contenu.level_id === niveau.id && (!bloc || ordre.erreur || blocLeconPC(niveau.id, contenu.subject_id, ordre.positions[Number(contenu.subject_id)] ?? {}, contenu.lecon_no) === bloc)).map(({ subjects, ...contenu }) => ({
         ...contenu,
         matiere: ([subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres",
       })),
@@ -191,7 +194,15 @@ export default async function Page({
         {!general && matieres.length ? <p>LEI Spécial : {matieres.map((m) => m.name).join(", ")}.</p> : null}
       </header>
       <OngletsBibliotheque actif={annales ? "annales" : "cours"} />
+      {!annales && matierePC && <nav className="flex flex-wrap gap-2" aria-label="Physique-Chimie">
+        <span className="self-center font-semibold">Physique-Chimie</span>
+        {(["physique", "chimie"] as const).map((b) => <Link key={b}
+          href={`/eleve/bibliotheque?matiere=${matierePC}&bloc=${b}`}
+          className={`student-button ${b === bloc ? "student-button-primary" : "student-button-secondary"}`}
+          aria-current={b === bloc ? "page" : undefined}>{NOM_BLOC_PC[b]}</Link>)}
+      </nav>}
       <form className="student-library-filters" role="search" action="/eleve/bibliotheque">
+        {bloc && <input type="hidden" name="bloc" value={bloc} />}
         <label className="student-library-search">
           <Search size={17} aria-hidden="true" />
           <span className="sr-only">Rechercher un document</span>
