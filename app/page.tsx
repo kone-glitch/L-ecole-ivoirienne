@@ -16,6 +16,7 @@ import "./accueil-public.css";
 
 const RACINE = "https://ecoleivoirienne.online/";
 const TITRE = "Ton tuteur IA pour réussir le BEPC et le BAC en Côte d’Ivoire";
+const ACCROCHE = "Comprends tes cours. Progresse à chaque séance.";
 const DESCRIPTION = "Prépare le BEPC et le BAC en Côte d’Ivoire : cours, exercices, annales et tuteur IA étape par étape, avec un espace de suivi pour les parents.";
 export const metadata: Metadata = {
   title: TITRE + " | L’École Ivoirienne",
@@ -63,6 +64,7 @@ export default async function Home() {
   const noteVisible = typeof note === "number" && Number.isFinite(note) && note >= 1 && note <= 5
     ? new Intl.NumberFormat("fr-CI", {maximumFractionDigits:1}).format(note) : null;
   const val = (cle: keyof typeof DEFAULT_HOME_COPY, texte: string) => copy[cle] === DEFAULT_HOME_COPY[cle] ? texte : copy[cle];
+  const accroche = copy.heroTitle === TITRE ? ACCROCHE : val("heroTitle", ACCROCHE);
   const cta = val("studentCta","Commencer gratuitement");
   const nomLie = (v: unknown) => ([v].flat()[0] as { name?:string } | null)?.name;
 
@@ -86,16 +88,15 @@ export default async function Home() {
       <main className="lei-public-wrap">
         <NeigeNoel />
         <section className="lei-public-hero" aria-labelledby="accueil-titre">
-          <div>
+          <div className="lei-public-hero-copy">
             <p className="lei-public-pill lei-public-hero-pill">
               {noteVisible ? <><Star size={15} aria-hidden="true" /> Note {noteVisible}/5 <span aria-hidden="true">·</span> </> : null}
-              Programme scolaire ivoirien
+              Du collège au lycée <span aria-hidden="true">·</span> Programme ivoirien
             </p>
-            <h1 id="accueil-titre">{val("heroTitle",TITRE)}</h1>
-            <p className="lei-public-raison">L’École Ivoirienne · Tuteur IA &amp; suivi des parents</p>
+            <h1 id="accueil-titre">{accroche}</h1>
             <p className="lei-public-hero-intro">{val("heroSubtitle",bibliotheque
-              ? "Cours, exercices, annales et explications étape par étape sur téléphone, avec un espace dédié aux parents."
-              : "Des explications et des exercices sur téléphone, avec un espace de suivi pour les parents.")}</p>
+              ? "Retrouve les leçons de ta classe, entraîne-toi et pose tes questions à Athena. Ton tuteur t’explique pas à pas."
+              : "Entraîne-toi avec des exercices de ta classe et pose tes questions à Athena, ton tuteur.")}</p>
             <div className="lei-public-actions">
               <Link href="/inscription-eleve" className="lei-public-button is-primary">{cta} <ArrowRight size={18} aria-hidden="true" /></Link>
               <Link href="/parent" className="lei-public-button is-outline">Espace Parent</Link>
@@ -104,7 +105,7 @@ export default async function Home() {
           </div>
 
           <aside className="lei-public-phone" aria-label="Exemple pédagogique de maths de 3e">
-            <header><MessageCircle size={21} aria-hidden="true" /><div><strong>ATHENA · Tuteur IA</strong><span>Exemple de maths · 3e</span></div></header>
+            <header><MessageCircle size={21} aria-hidden="true" /><div><strong>Un exercice avec Athena</strong><span>Exemple de maths · 3e</span></div></header>
             <div className="lei-public-phone-screen">
               <p className="lei-public-bubble is-question">3 mangues et 2 avocats coûtent 1 100 F. 1 mangue et 2 avocats coûtent 700 F. Quel est le prix d’une mangue ?</p>
               <div className="lei-public-bubble is-answer">
