@@ -21,6 +21,17 @@ export async function GET() {
   return reponse(200, { ok: true });
 }
 
+export async function HEAD() {
+  return new Response(null, { status: 204 });
+}
+
+export async function OPTIONS() {
+  return new Response(null, {
+    status: 204,
+    headers: { Allow: "GET, HEAD, OPTIONS, POST" },
+  });
+}
+
 export async function POST(request: Request) {
   const mode = modeSasPay();
 
@@ -60,11 +71,13 @@ export async function POST(request: Request) {
     if (!process.env.SASPAY_WEBHOOK_SECRET?.trim()) {
       try {
         const probe = JSON.parse(rawBody) as unknown;
-        if (
-          probe && typeof probe === "object" && !Array.isArray(probe) &&
-          (probe as { event?: unknown }).event === "webhook.test"
-        ) {
-          return reponse(200, { received: true, test: true });
+        if (probe && typeof probe === "object" && !Array.isArray(probe)) {
+          const event = (probe as { event?: unknown; type?: unknown }).event ??
+            (probe as { event?: unknown; type?: unknown }).type;
+          // Une sonde sans événement métier est également sans effet.
+          if (event === undefined || event === "webhook.test" || event === "test") {
+            return reponse(200, { received: true, test: true });
+          }
         }
       } catch {
         // Toute autre requête reste refusée.
