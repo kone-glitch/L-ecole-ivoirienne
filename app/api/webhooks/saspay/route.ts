@@ -54,6 +54,22 @@ export async function POST(request: Request) {
   const signature = request.headers.get("X-Webhook-Signature");
   const timestamp = request.headers.get("X-Webhook-Timestamp");
   if (!signatureWebhookSasPayValide({ rawBody, signature, timestamp })) {
+    // Le tableau SasPay peut sonder l'URL avec webhook.test avant de révéler
+    // le secret. Cette sonde est sans effet ; les événements de paiement
+    // restent toujours refusés tant que la signature n'est pas valide.
+    if (!process.env.SASPAY_WEBHOOK_SECRET?.trim()) {
+      try {
+        const probe = JSON.parse(rawBody) as unknown;
+        if (
+          probe && typeof probe === "object" && !Array.isArray(probe) &&
+          (probe as { event?: unknown }).event === "webhook.test"
+        ) {
+          return reponse(200, { received: true, test: true });
+        }
+      } catch {
+        // Toute autre requête reste refusée.
+      }
+    }
     return reponse(401, { error: "Requête refusée." });
   }
 
