@@ -65,23 +65,18 @@ export async function POST(request: Request) {
   const signature = request.headers.get("X-Webhook-Signature");
   const timestamp = request.headers.get("X-Webhook-Timestamp");
   if (!signatureWebhookSasPayValide({ rawBody, signature, timestamp })) {
-    // Le tableau SasPay peut sonder l'URL avec webhook.test avant de révéler
-    // le secret. Cette sonde est sans effet ; les événements de paiement
-    // restent toujours refusés tant que la signature n'est pas valide.
-    // Le secret peut déjà être configuré au moment de la sonde : on accepte
-    // uniquement ce format de test, jamais un événement métier.
+    // La sonde SasPay peut être non signée, mais elle doit être explicitement
+    // identifiée comme un test. Aucun événement de paiement n'est accepté ici.
+    const eventHeader = request.headers.get("X-Webhook-Event");
+    if (eventHeader === "webhook.test" || eventHeader === "test") {
+      return reponse(200, { received: true, test: true });
+    }
     try {
       const probe = JSON.parse(rawBody) as unknown;
       if (probe && typeof probe === "object" && !Array.isArray(probe)) {
-        const record = probe as Record<string, unknown>;
-        const event = record.event ?? record.type;
-        const marqueurPaiement = [
-          "amount", "payment_ref", "paymentRef", "status", "transaction", "data",
-        ].some((key) => key in record);
-        if (
-          event === "webhook.test" || event === "test" ||
-          (event === undefined && !marqueurPaiement)
-        ) {
+        const event = (probe as { event?: unknown; type?: unknown }).event ??
+          (probe as { event?: unknown; type?: unknown }).type;
+        if (event === "webhook.test" || event === "test") {
           return reponse(200, { received: true, test: true });
         }
       }
