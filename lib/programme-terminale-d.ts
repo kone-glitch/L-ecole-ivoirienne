@@ -125,6 +125,8 @@ export function ordreMatiereTerminaleD(nom: string | null | undefined): number {
   const cle = sansAccents(nom ?? "");
   const index = ORDRE_MATIERES.findIndex((matiere) => sansAccents(matiere) === cle);
   if (index >= 0) return index;
+  if (cle === "physique") return 1.1;
+  if (cle === "chimie") return 1.2;
   if (cle === "hg" || cle === "histoire geo" || cle === "histoire-geographie") return 7;
   return Number.MAX_SAFE_INTEGER;
 }

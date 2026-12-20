@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { nomLeconClassee } from "@/lib/lecons";
+import { blocLeconPC, nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { CONTENU_LECON_MAX } from "@/lib/ia/cours-clair";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,16 +38,20 @@ export default async function Page({ params, searchParams }: {
   const positions = d.lecon_no && d.level_id && d.subject_id
     ? (await lireOrdreLecons(d.level_id, d.subject_id)).positions[d.subject_id] ?? {} : {};
 
+  const bloc = blocLeconPC(d.level_id, d.subject_id, positions, d.lecon_no);
+  const affichage = positionsAfficheesPC(d.level_id, d.subject_id, positions, d.lecon_no);
+  const matiereVisible = nomMatierePC(nom(d.subjects) ?? "", d.level_id, d.subject_id, positions, d.lecon_no);
+
   return (
     <main className="tdb">
-      <Link href={lecon ? `/admin/lecons?classe=${d.level_id}&matiere=${d.subject_id}#lecon-${d.lecon_no}` : "/admin/bibliotheque"} className="lecons-retour">
+      <Link href={lecon ? `/admin/lecons?classe=${d.level_id}&matiere=${d.subject_id}${bloc ? "&bloc=" + bloc : ""}#lecon-${d.lecon_no}` : "/admin/bibliotheque"} className="lecons-retour">
         <ArrowLeft size={16} aria-hidden="true" /> {lecon ? "Toutes les leçons de cette matière" : "Bibliothèque"}
       </Link>
       <header className="tdb-entete">
         <div>
-          <h2>{nomLeconClassee(positions, d.lecon_no, d.title)}</h2>
+          <h2>{nomLeconClassee(affichage, d.lecon_no, d.title)}</h2>
           <p>
-            {[nom(d.levels), nom(d.subjects), d.type === "exercice" ? "Exercices" : null, `Offre ${OFFRES[d.access_tier as keyof typeof OFFRES] ?? d.access_tier}`, d.published ? "Publié" : "Verrouillé"].filter(Boolean).join(" · ")}
+            {[nom(d.levels), matiereVisible, d.type === "exercice" ? "Exercices" : null, `Offre ${OFFRES[d.access_tier as keyof typeof OFFRES] ?? d.access_tier}`, d.published ? "Publié" : "Verrouillé"].filter(Boolean).join(" · ")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

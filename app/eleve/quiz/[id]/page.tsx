@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomLeconClassee } from "@/lib/lecons";
+import { positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import Maths from "../../tuteur/Maths";
 import { accesQuiz } from "../acces";
@@ -33,7 +34,7 @@ export default async function Page({
   if (!quiz) redirect("/eleve/quiz");
   const positions = niveauId && quiz.subject_id && quiz.lecon_no
     ? (await lireOrdreLecons(niveauId, quiz.subject_id)).positions[quiz.subject_id] ?? {} : {};
-  const titreLecon = nomLeconClassee(positions, quiz.lecon_no, quiz.lecon);
+  const titreLecon = nomLeconClassee(positionsAfficheesPC(niveauId, quiz.subject_id, positions, quiz.lecon_no), quiz.lecon_no, quiz.lecon);
   if (quiz.chrono_secondes) {
     const etat = await agirQuizChrono(id, "lire");
     if (etat.statut === "indisponible") redirect("/eleve/quiz");

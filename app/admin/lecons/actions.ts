@@ -23,7 +23,9 @@ function cible(acteur: string, formData: FormData) {
   const classe = entier(formData.get("classe"));
   const matiere = entier(formData.get("matiere"));
   if (!classe || !matiere) retour("", "Choisis une classe et une matière.");
-  return { acteur, classe, matiere, chemin: `classe=${classe}&matiere=${matiere}` };
+  const bloc = formData.get("bloc");
+  const suffixe = bloc === "physique" || bloc === "chimie" || bloc === "gestion" ? `&bloc=${bloc}` : "";
+  return { acteur, classe, matiere, chemin: `classe=${classe}&matiere=${matiere}${suffixe}` };
 }
 
 async function enregistrer(
@@ -55,12 +57,12 @@ export async function gererLecon(formData: FormData) {
   const action = String(formData.get("action"));
   if (action === "publier" || action === "verrouiller") {
     await enregistrer(o, action, [{ no }], ancre);
-    retour(o.chemin, action === "publier" ? `Leçon ${no} publiée.` : `Leçon ${no} verrouillée. Les élèves ne la voient pas.`, true, ancre);
+    retour(o.chemin, action === "publier" ? "Leçon publiée." : "Leçon verrouillée. Les élèves ne la voient pas.", true, ancre);
   }
   const le = action === "delai" ? dansHeures(formData.get("dans"), new Date()) : action === "date" ? lireDateHeure(formData.get("quand")) : null;
   if (!le) retour(o.chemin, "Choisis une date et une heure.", false, ancre);
   await enregistrer(o, "programmer", [{ no, le: le.toISOString() }], ancre);
-  retour(o.chemin, `Leçon ${no} programmée : elle se publiera seule ${dateHeure(le.toISOString())}.`, true, ancre);
+  retour(o.chemin, `Leçon programmée : elle se publiera seule ${dateHeure(le.toISOString())}.`, true, ancre);
 }
 
 export async function programmerMatiere(formData: FormData) {

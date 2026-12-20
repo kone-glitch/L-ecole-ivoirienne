@@ -4,6 +4,7 @@ import BoutonConfirme from "../../BoutonConfirme";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { estSujetBacGeneral, nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
 import { comparerLecons, numeroInterneLecon, numerosAffiches } from "@/lib/ordre-lecons";
+import { blocLeconPC, estPhysiqueChimieTerminaleD, NOM_BLOC_PC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { DELAIS, dateHeure, RYTHMES } from "@/lib/publication-lecons";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -32,7 +33,7 @@ function Compte({ etats }: { etats: Etat[] }) {
   );
 }
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ classe?: string; matiere?: string; erreur?: string; ok?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ classe?: string; matiere?: string; bloc?: string; erreur?: string; ok?: string }> }) {
   await requireAdminPermission("content:manage");
   const params = await searchParams;
   const admin = createAdminClient();
@@ -61,16 +62,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
     const texte = { ...t, lecon_no: no };
     lecons.set(no, [...(lecons.get(no) ?? []), texte]);
   }
-  const affiches = numerosAffiches(positions);
-  const leconsTriees = [...lecons].sort(([a], [b]) => comparerLecons(positions, a, b));
-  const verrouillees = [...lecons.values()].filter((textes) => textes.some((t) => !t.published)).length;
+  const pcSepare = estPhysiqueChimieTerminaleD(classe?.id, matiere?.id) && !ordre?.erreur && Object.keys(positions).length > 0;
+  const bloc = pcSepare && params.bloc !== "gestion" ? (params.bloc === "chimie" ? "chimie" : "physique") : null;
+  const matiereVisible = bloc ? NOM_BLOC_PC[bloc] : matiere?.name;
+  const leconsTriees = [...lecons].filter(([no]) => !bloc || blocLeconPC(classe?.id, matiere?.id, positions, no) === bloc || (bloc === "physique" && !positions[no])).sort(([a], [b]) => comparerLecons(positions, a, b));
+  const verrouillees = leconsTriees.map(([, textes]) => textes).filter((textes) => textes.some((t) => !t.published)).length;
   const enErreur = erreurNiveaux || erreurMatieres || erreurEtats || lecture?.error;
 
   return (
     <main className="tdb">
       <header className="tdb-entete">
         <div>
-          <h2>{classe ? (matiere ? `${classe.name} · ${matiere.name}` : classe.name) : "Leçons"}</h2>
+          <h2>{classe ? (matiere ? `${classe.name} · ${matiereVisible}` : classe.name) : "Leçons"}</h2>
           <p>
             {matiere
               ? "Publie une leçon maintenant, ou choisis l’heure : elle se publiera seule. Les heures sont celles d’Abidjan."
@@ -107,20 +110,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
 
       {classe && !matiere && !enErreur && (deClasse.length ? (
         <ul className="lecons-grille">
-          {(matieres ?? []).filter((m) => deClasse.some((e) => e.subject_id === m.id)).map((m) => (
+          {(matieres ?? []).filter((m) => deClasse.some((e) => e.subject_id === m.id)).flatMap((m) => estPhysiqueChimieTerminaleD(classe.id, m.id)
+            ? (["physique", "chimie"] as const).map((b) => (
+              <li key={b}><Link href={`/admin/lecons?classe=${classe.id}&matiere=${m.id}&bloc=${b}`} className="lecons-choix">
+                <strong>{NOM_BLOC_PC[b]}</strong>
+              </Link></li>
+            )) : [
             <li key={m.id}>
               <Link href={`/admin/lecons?classe=${classe.id}&matiere=${m.id}`} className="lecons-choix">
                 <strong>{m.name}</strong>
                 <Compte etats={deClasse.filter((e) => e.subject_id === m.id)} />
               </Link>
             </li>
-          ))}
+          ])}
         </ul>
       ) : <p className="tdb-vide">Aucune leçon pour cette classe. Ajoute-les avec un fichier, depuis la liste des classes.</p>)}
 
       {classe && matiere && (
         <>
-          {verrouillees > 1 && (
+          {pcSepare && <nav className="lecon-onglets" aria-label="Physique et chimie">
+            {(["physique", "chimie"] as const).map((b) => <Link key={b}
+              href={`/admin/lecons?classe=${classe.id}&matiere=${matiere.id}&bloc=${b}`}
+              className={b === bloc ? "is-actif" : ""} aria-current={b === bloc ? "page" : undefined}>{NOM_BLOC_PC[b]}</Link>)}
+            <Link href={`/admin/lecons?classe=${classe.id}&matiere=${matiere.id}&bloc=gestion`}
+              className={!bloc ? "is-actif" : ""} aria-current={!bloc ? "page" : undefined}>Gestion commune</Link>
+          </nav>}
+          {!bloc && verrouillees > 1 && (
             <details className="tdb-panneau">
               <summary className="lecons-resume">
                 <CalendarClock size={18} aria-hidden="true" /> Programmer les {verrouillees} leçons verrouillées
@@ -141,13 +156,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               </form>
             </details>
           )}
-          {!ordre?.erreur && leconsTriees.length > 0 ? (
+          {!bloc && !ordre?.erreur && leconsTriees.length > 0 ? (
             <details className="tdb-panneau">
               <summary className="lecons-resume">Classer les leçons</summary>
               <form action={reglerOrdreLecons} className="grid gap-3">
                 <input type="hidden" name="classe" value={classe.id} />
                 <input type="hidden" name="matiere" value={matiere.id} />
                 <p>Indique la position dans le programme. Laisse vide pour placer une leçon après les leçons classées.</p>
+                {pcSepare && <p>Les positions 1 à 15 appartiennent à la Physique. La Chimie commence à la position 16, affichée comme leçon 1.</p>}
                 {leconsTriees.map(([no, textes]) => (
                   <label key={no} className="flex items-center gap-3">
                     <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={200} step={1}
@@ -162,9 +178,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <ol className="lecons-liste">
             {leconsTriees.map(([no, recus]) => {
               const textes = [...recus].sort((a, b) => RANG.indexOf(a.access_tier) - RANG.indexOf(b.access_tier));
-              const numeroVisible = Object.keys(positions).length ? affiches[no] : no;
+              const positionsVisibles = positionsAfficheesPC(classe.id, matiere.id, positions, no);
+              const numeroVisible = Object.keys(positions).length ? numerosAffiches(positionsVisibles)[no] : no;
               const nomVisible = numeroVisible ? `la leçon ${numeroVisible}` : "ce complément";
-              const titreVisible = nomLeconClassee(positions, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title);
+              const titreVisible = nomLeconClassee(positionsVisibles, no, textes.find((t) => t.type === "cours")?.title ?? textes[0].title);
               const publiee = textes.every((t) => t.published);
               const le = publiee ? null : textes.find((t) => t.publier_le)?.publier_le;
               const champs = (action: string) => (
@@ -173,6 +190,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                   <input type="hidden" name="matiere" value={matiere.id} />
                   <input type="hidden" name="no" value={no} />
                   <input type="hidden" name="action" value={action} />
+                  {pcSepare && <input type="hidden" name="bloc" value={bloc ?? "gestion"} />}
                 </>
               );
               return (

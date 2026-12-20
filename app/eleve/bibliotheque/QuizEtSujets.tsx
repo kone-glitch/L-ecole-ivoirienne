@@ -7,6 +7,7 @@ import { estTerminaleD, trierGroupesTerminaleD } from "@/lib/programme-terminale
 import { accesQuiz } from "../quiz/acces";
 import QuizDecouverte from "../quiz/QuizDecouverte";
 import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
+import { nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 
 const nomDe = (s: unknown) => ([s].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
@@ -66,7 +67,12 @@ export default async function QuizEtSujets() {
   };
   const nomDeLaLecon = (q: { lecon_no: number | null; lecon: string | null; subject_id: number | null }) => {
     const no = numeroDuQuizObjet(q);
-    return nomLeconClassee(rangs(q.subject_id), no, q.lecon);
+    return nomLeconClassee(positionsAfficheesPC(niveauId, q.subject_id, rangs(q.subject_id), no), no, q.lecon);
+  };
+  const matiereDuQuiz = (q: (NonNullable<typeof quiz>)[number]) => nomMatierePC(nomDe(q.subjects), niveauId, q.subject_id, rangs(q.subject_id), q.lecon_no);
+  const matiereDeEssai = (e: (typeof faits)[number]) => {
+    const q = e.quiz_id ? quizParId.get(e.quiz_id) : undefined;
+    return q && !e.examen ? matiereDuQuiz(q) : nomDe(e.subjects);
   };
   const leconDe = (id: string | null) => {
     const q = id ? quizParId.get(id) : null;
@@ -86,7 +92,7 @@ export default async function QuizEtSujets() {
         <strong>{e.quiz_title}</strong>
         {!e.examen && leconDe(e.quiz_id) ? <span className="student-resource-meta [overflow-wrap:anywhere]">{leconDe(e.quiz_id)}</span> : null}
         <span className="student-resource-meta">
-          <span>{nomDe(e.subjects)} · {e.examen ? "Examen" : "Quiz"} · {note(e.score)}/{note(e.total)}</span>
+          <span>{matiereDeEssai(e)} · {e.examen ? "Examen" : "Quiz"} · {note(e.score)}/{note(e.total)}</span>
           <Link href={`/eleve/tuteur?copie=${e.id}`} className="student-inline-link" aria-label={`Me l’expliquer : ${e.quiz_title}`}>Me l’expliquer</Link>
         </span>
       </div>
@@ -101,7 +107,7 @@ export default async function QuizEtSujets() {
       <div className="student-resource-copy">
         <strong>{q.title}</strong>
         {nomDeLaLecon(q) ? <span className="student-resource-meta [overflow-wrap:anywhere]">{nomDeLaLecon(q)}</span> : null}
-        <span className="student-resource-meta"><span>{nomDe(q.subjects)} · Quiz</span></span>
+        <span className="student-resource-meta"><span>{matiereDuQuiz(q)} · Quiz</span></span>
       </div>
       <Link href={`/eleve/quiz/${q.id}`} className="student-resource-open" aria-label={`Commencer : ${q.title}`}>
         Commencer <ArrowRight size={15} aria-hidden="true" />
@@ -116,7 +122,7 @@ export default async function QuizEtSujets() {
         <h3>Déjà faits</h3>
         {faits.length ? (
           (estTerminaleD(niveau?.name)
-            ? trierGroupesTerminaleD(parMatiere(faits, (e) => nomDe(e.subjects), (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait))
+            ? trierGroupesTerminaleD(parMatiere(faits, matiereDeEssai, (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait))
             : parMatiere(faits, (e) => nomDe(e.subjects), (e) => e.examen ? null : numeroDuQuiz(e.quiz_id), triTitreFait)
           ).map(([matiere, liste]) => {
             const numerotes = liste.filter((e) => e.examen || numeroDuQuiz(e.quiz_id) !== null);
@@ -143,7 +149,7 @@ export default async function QuizEtSujets() {
         <section className="student-library-group">
           <h3>À faire</h3>
           {(estTerminaleD(niveau?.name)
-            ? trierGroupesTerminaleD(parMatiere(aFaire, (q) => nomDe(q.subjects), rangDuQuizObjet, triTitreQuiz))
+            ? trierGroupesTerminaleD(parMatiere(aFaire, matiereDuQuiz, rangDuQuizObjet, triTitreQuiz))
             : parMatiere(aFaire, (q) => nomDe(q.subjects), rangDuQuizObjet, triTitreQuiz)
           ).map(([matiere, liste]) => {
             const rattaches = liste.filter((q) => numeroDuQuizObjet(q) !== null);

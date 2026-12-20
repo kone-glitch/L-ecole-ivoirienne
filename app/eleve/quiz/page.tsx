@@ -3,6 +3,7 @@ import { ArrowRight, ListChecks, Lock } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { nomLeconClassee, numeroLeconCanonique, type ProgrammeLecon } from "@/lib/lecons";
 import { numeroInterneLecon, rangLecon } from "@/lib/ordre-lecons";
+import { nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { lireOrdreLecons } from "@/lib/lire-ordre-lecons";
 import { offresAvec } from "@/lib/classe-examens";
 import { estTerminaleD, ordreMatiereTerminaleD } from "@/lib/programme-terminale-d";
@@ -90,14 +91,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const matieres = new Map<string, { id: string; titre: string; lecon: string | null; numero: number | null; questions: number; ouvert: boolean; premium: boolean }[]>();
   for (const q of quiz ?? []) {
     if (!peut(q.subject_id)) continue;
-    const matiere = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
+    const nomBrut = ([q.subjects].flat()[0] as { name?: string } | undefined)?.name ?? "Autres";
     const questions = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
     const positions = ordre.positions[q.subject_id] ?? {};
+    const matiere = nomMatierePC(nomBrut, niveauId, q.subject_id, positions, q.lecon_no);
     const avecOrdre = Object.keys(positions).length > 0;
     const numero = avecOrdre ? numeroInterneLecon(q.lecon_no)
       : numeroLeconCanonique(q.lecon_no, q.lecon, null, programmeParMatiere.get(q.subject_id) ?? []);
     matieres.set(matiere, [...(matieres.get(matiere) ?? []), {
-      id: q.id, titre: q.title, lecon: numero === null ? null : nomLeconClassee(positions, numero, q.lecon),
+      id: q.id, titre: q.title, lecon: numero === null ? null : nomLeconClassee(positionsAfficheesPC(niveauId, q.subject_id, positions, numero), numero, q.lecon),
       numero: numero === null ? null : rangLecon(positions, numero), questions,
       ouvert: q.published && peut(q.subject_id, q.offre), premium: !peut(q.subject_id, q.offre),
     }]);

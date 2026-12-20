@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireAdminPermission } from "@/lib/admin-access";
 import { dureeLisible, etatExamen } from "@/lib/examens";
+import { nomMatierePC, positionsAfficheesPC } from "@/lib/blocs-physique-chimie";
 import { nomLeconClassee, sansNumeroLecon } from "@/lib/lecons";
 import { ecrireQuiz } from "@/lib/quiz";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -135,7 +136,7 @@ export default async function Page({
           <ul className="flex flex-col gap-2">
             {liste.map((q) => {
               const positions = rangs.get(q.level_id+":"+q.subject_id) ?? {};
-              const lecon = q.lecon_no && positions[q.lecon_no] ? nomLeconClassee(positions,q.lecon_no,q.lecon)
+              const lecon = q.lecon_no && positions[q.lecon_no] ? nomLeconClassee(positionsAfficheesPC(q.level_id, q.subject_id, positions, q.lecon_no), q.lecon_no, q.lecon)
                 : q.lecon ? sansNumeroLecon(q.lecon) : null;
               const total = (q.quiz_questions as unknown as { count: number }[])[0]?.count ?? 0;
               return (
@@ -144,7 +145,7 @@ export default async function Page({
                     <p className="font-medium">{q.title}</p>
                     {!q.duree_minutes && lecon ? <p className="break-words text-sm text-slate-700">{lecon}</p> : null}
                     <p className="text-sm text-slate-600">
-                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nom(q.subjects)} · {q.offre === "premium" ? "Premium" : q.offre === "gratuit" ? "Gratuit" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
+                      {q.duree_minutes ? `${q.giga ? "Giga examen" : "Examen blanc"} de ${dureeLisible(q.duree_minutes)}` : "Quiz"} · {nom(q.levels)} · {nomMatierePC(nom(q.subjects), q.level_id, q.subject_id, positions, q.lecon_no)} · {q.offre === "premium" ? "Premium" : q.offre === "gratuit" ? "Gratuit" : "Standard"} · {q.giga ? "sujet à rédiger" : `${total} question${total > 1 ? "s" : ""}`} ·{" "}
                       {!q.published ? "Verrouillé" : q.duree_minutes ? ETATS[etatExamen(q.ouvre_le, q.ferme_le)] : q.chrono_secondes ? "Publié · accès selon le parcours" : "Déverrouillé"}
                     </p>
                   </div>
