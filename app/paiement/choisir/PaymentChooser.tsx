@@ -3,20 +3,26 @@
 import { useState } from "react";
 import { initierPaiement } from "../actions";
 import { creditPartiel } from "@/lib/special-regles";
+import type { PaysSasPayCode } from "@/lib/pays-paiement";
 
 const fcfa = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} FCFA`;
 
 export default function PaymentChooser({
   planId,
   studentId,
-  moyens,
+  moyensParPays,
   configure,
   montant,
   solde = 0,
 }: {
   planId: number;
   studentId: string;
-  moyens: string[];
+  moyensParPays: Array<{
+    code: PaysSasPayCode;
+    nom: string;
+    indicatif: string;
+    moyens: string[];
+  }>;
   configure: boolean;
   montant: number;
   solde?: number;
@@ -26,12 +32,20 @@ export default function PaymentChooser({
   const credit = creditPartiel(solde, montant);
   const [utiliserSolde, setUtiliserSolde] = useState(false);
   const aPayer = montant - (utiliserSolde ? credit : 0);
+  const [pays, setPays] = useState<PaysSasPayCode>("CI");
+  const paysChoisi = moyensParPays.find((item) => item.code === pays) ?? moyensParPays[0];
 
   async function payer() {
     setErreur("");
     setChargement(true);
     try {
-      const result = await initierPaiement({ planId, studentId, montantAffiche: montant, utiliserSolde: utiliserSolde && credit > 0 });
+      const result = await initierPaiement({
+        planId,
+        studentId,
+        montantAffiche: montant,
+        utiliserSolde: utiliserSolde && credit > 0,
+        country: pays,
+      });
       if (!result.ok) {
         setErreur(result.error);
         setChargement(false);
@@ -55,16 +69,42 @@ export default function PaymentChooser({
 
   return (
     <div className="flex flex-col gap-4">
-      {moyens.length > 0 ? (
+      <div>
+        <label htmlFor="pays-paiement" className="mb-2 block text-sm font-bold text-slate-800">
+          Pays du payeur
+        </label>
+        <select
+          id="pays-paiement"
+          value={pays}
+          onChange={(event) => setPays(event.target.value as PaysSasPayCode)}
+          disabled={chargement}
+          className="min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-slate-900"
+        >
+          {moyensParPays.map((item) => (
+            <option key={item.code} value={item.code}>
+              {item.nom} ({item.indicatif})
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-600">Le montant reste en XOF ; SasPay présélectionne ce pays sur sa page sécurisée.</p>
+      </div>
+
+      {paysChoisi?.moyens.length ? (
         <div>
-          <h2 className="mb-2 text-sm font-bold text-slate-800">Moyens acceptés</h2>
+          <h2 className="mb-2 text-sm font-bold text-slate-800">Moyens disponibles pour {paysChoisi.nom}</h2>
           <ul aria-label="Moyens de paiement disponibles" className="flex flex-wrap gap-2">
-            {moyens.map((nom) => (
+            {paysChoisi.moyens.map((nom) => (
               <li key={nom} className="puce puce-gris">{nom}</li>
             ))}
           </ul>
         </div>
-      ) : null}
+      ) : (
+        <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          Les moyens proposés pour ce pays seront confirmés sur la page SasPay sécurisée.
+        </p>
+      )}
+
+      <p className="text-xs text-slate-600">La carte bancaire apparaîtra dans le checkout dès que SasPay aura validé son activation.</p>
 
       <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
         Tu choisiras ton opérateur sur la page de paiement sécurisée. Vérifie le montant affiché avant de confirmer.

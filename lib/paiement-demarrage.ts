@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { annulerSessionSasPay, creerSessionSasPay, lireUrlCheckoutSasPay } from "@/lib/saspay";
 import { libererPaiementEnAttente } from "@/lib/paiement-saspay";
+import type { PaysSasPayCode } from "@/lib/pays-paiement";
 
 export type ResultatPaiement = { ok: true; url: string } | { ok: false; error: string };
 type PaiementEnCours = { id: string; plan_id: number | null; student_id: string | null; amount_xof: number; credit_xof: number };
@@ -46,7 +47,13 @@ export async function libererAncienPaiement(
 }
 
 /** Ouvre la page de règlement. En cas d'échec, le paiement est clos et le solde réservé est rendu. */
-export async function ouvrirCheckout(paiementId: string, montant: number, nom: string, email: string): Promise<ResultatPaiement> {
+export async function ouvrirCheckout(
+  paiementId: string,
+  montant: number,
+  nom: string,
+  email: string,
+  country: PaysSasPayCode = "CI",
+): Promise<ResultatPaiement> {
   const admin = createAdminClient();
   const clore = () => admin.from("payments").update({ status: "failed" }).eq("id", paiementId).eq("status", "pending");
   try {
@@ -55,6 +62,7 @@ export async function ouvrirCheckout(paiementId: string, montant: number, nom: s
       amount: montant,
       customerName: nom.trim() || "Client École Ivoirienne",
       customerEmail: email,
+      country,
     });
     const { error } = await admin
       .from("payments")

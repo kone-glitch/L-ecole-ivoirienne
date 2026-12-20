@@ -15,6 +15,7 @@ import {
 import LiensLegaux from "../../LiensLegaux";
 import PaymentChooser from "./PaymentChooser";
 import { prixPourPayeur, soldeDuParrain } from "@/lib/parrainage";
+import { PAYS_SASPAY } from "@/lib/pays-paiement";
 
 const prix = (n: number) => new Intl.NumberFormat("fr-FR").format(n) + " FCFA";
 
@@ -89,13 +90,17 @@ export default async function Page({
 
   const { solde } = await soldeDuParrain(user.id);
   const configure = saspayEstConfigure();
-  let moyens: string[] = [];
+  let moyensParPays = PAYS_SASPAY.map((pays) => ({ ...pays, moyens: [] as string[] }));
   if (configure) {
-    try {
-      moyens = [...new Set((await lireMoyensPaiementSasPay("CI")).map((moyen) => moyen.nom))];
-    } catch (cause) {
-      console.error("[paiement] Lecture des moyens disponibles impossible", cause instanceof Error ? cause.message : "ERREUR");
-    }
+    moyensParPays = await Promise.all(PAYS_SASPAY.map(async (pays) => {
+      try {
+        const moyens = [...new Set((await lireMoyensPaiementSasPay(pays.code)).map((moyen) => moyen.nom))];
+        return { ...pays, moyens };
+      } catch (cause) {
+        console.error("[paiement] Lecture des moyens disponibles impossible", pays.code, cause instanceof Error ? cause.message : "ERREUR");
+        return { ...pays, moyens: [] };
+      }
+    }));
   }
   const modeTest = modeSasPay() === "sandbox";
 
@@ -128,7 +133,7 @@ export default async function Page({
       <PaymentChooser
         planId={offre.id}
         studentId={studentId}
-        moyens={moyens}
+        moyensParPays={moyensParPays}
         configure={configure}
         montant={montant}
         solde={solde}

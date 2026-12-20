@@ -7,17 +7,20 @@ import { fournisseurSasPay } from "@/lib/paiement-saspay";
 import { libererAncienPaiement, ouvrirCheckout, type ResultatPaiement } from "@/lib/paiement-demarrage";
 import { lireIdForfait } from "@/lib/abonnements-affichage";
 import { prixPourPayeur } from "@/lib/parrainage";
+import { normaliserPaysSasPay } from "@/lib/pays-paiement";
 
 export type DemandePaiement = {
   planId: number;
   studentId: string;
   utiliserSolde?: boolean;
   montantAffiche: number;
+  country?: string;
 };
 
 export async function initierPaiement(input: DemandePaiement): Promise<ResultatPaiement> {
   const planId = lireIdForfait(input?.planId);
   const studentIdParam = typeof input?.studentId === "string" ? input.studentId.trim() : "";
+  const country = normaliserPaysSasPay(input?.country);
   const error = (message: string): ResultatPaiement => ({ ok: false, error: message });
 
   if (!planId) return error("Le forfait choisi est invalide. Reviens aux offres et réessaie.");
@@ -96,5 +99,5 @@ export async function initierPaiement(input: DemandePaiement): Promise<ResultatP
     console.error("[paiement] Création du paiement impossible", creationErreur?.code ?? "ERREUR");
     return error("Le paiement n’a pas pu démarrer. Réessaie dans quelques instants.");
   }
-  return ouvrirCheckout(paiement.paiement, paiement.montant, profil?.full_name ?? "", user.email);
+  return ouvrirCheckout(paiement.paiement, paiement.montant, profil?.full_name ?? "", user.email, country);
 }

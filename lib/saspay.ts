@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { PaysSasPayCode } from "@/lib/pays-paiement";
 
 export type ModeSasPay = "sandbox" | "production";
 type Objet = Record<string, unknown>;
@@ -284,6 +285,7 @@ export async function creerSessionSasPay(p: {
   amount: number;
   customerName: string;
   customerEmail: string;
+  country?: PaysSasPayCode;
 }): Promise<{ sessionId: string; checkoutUrl: string }> {
   if (!uuid(p.paymentId) || !Number.isSafeInteger(p.amount) || p.amount < 200 || p.amount > 1_000_000) {
     throw new Error("SASPAY_PARAMETRES_INVALIDES");
@@ -299,7 +301,7 @@ export async function creerSessionSasPay(p: {
     body: JSON.stringify({
       amount: p.amount.toFixed(2),
       currency: "XOF",
-      country: "CI",
+      country: p.country ?? "CI",
       description: "Abonnement L’École Ivoirienne",
       customer_email: p.customerEmail.trim().slice(0, 254),
       customer_name: p.customerName.trim().slice(0, 120),
