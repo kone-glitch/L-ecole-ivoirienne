@@ -23,7 +23,6 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const mode = modeSasPay();
-  if (!mode) return reponse(503, { error: "Service indisponible." });
 
   let rawBody: string;
   try {
@@ -32,6 +31,24 @@ export async function POST(request: Request) {
     return error instanceof CorpsTropVolumineux
       ? reponse(413, { error: "Requête refusée." })
       : reponse(400, { error: "Requête refusée." });
+  }
+
+  // SasPay envoie un événement sans signature pour vérifier l'URL au moment
+  // où le webhook est créé. Ce test est strictement sans effet métier.
+  // Tous les autres événements exigent le secret HMAC ci-dessous.
+  if (!mode) {
+    try {
+      const probe = JSON.parse(rawBody) as unknown;
+      if (
+        probe && typeof probe === "object" && !Array.isArray(probe) &&
+        (probe as { event?: unknown }).event === "webhook.test"
+      ) {
+        return reponse(200, { received: true, test: true });
+      }
+    } catch {
+      // La requête n'est pas la sonde SasPay : elle reste refusée.
+    }
+    return reponse(503, { error: "Service indisponible." });
   }
 
   const signature = request.headers.get("X-Webhook-Signature");
