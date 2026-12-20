@@ -111,11 +111,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       {classe && !matiere && !enErreur && (deClasse.length ? (
         <ul className="lecons-grille">
           {(matieres ?? []).filter((m) => deClasse.some((e) => e.subject_id === m.id)).flatMap((m) => estPhysiqueChimieTerminaleD(classe.id, m.id)
-            ? (["physique", "chimie"] as const).map((b) => (
-              <li key={b}><Link href={`/admin/lecons?classe=${classe.id}&matiere=${m.id}&bloc=${b}`} className="lecons-choix">
-                <strong>{NOM_BLOC_PC[b]}</strong>
-              </Link></li>
-            )) : [
+            ? [<li key={m.id} className="tdb-panneau">
+              <h3 className="font-semibold">Physique-Chimie</h3>
+              <nav className="lecon-onglets" aria-label="Physique-Chimie">
+                {(["physique", "chimie"] as const).map((b) => (
+                  <Link key={b} href={`/admin/lecons?classe=${classe.id}&matiere=${m.id}&bloc=${b}`}>{NOM_BLOC_PC[b]}</Link>
+                ))}
+              </nav>
+            </li>] : [
             <li key={m.id}>
               <Link href={`/admin/lecons?classe=${classe.id}&matiere=${m.id}`} className="lecons-choix">
                 <strong>{m.name}</strong>

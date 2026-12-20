@@ -194,7 +194,8 @@ export default async function Page({
         {!general && matieres.length ? <p>LEI Spécial : {matieres.map((m) => m.name).join(", ")}.</p> : null}
       </header>
       <OngletsBibliotheque actif={annales ? "annales" : "cours"} />
-      {!annales && matierePC && <nav className="flex flex-wrap gap-2" aria-label="Physique et chimie">
+      {!annales && matierePC && <nav className="flex flex-wrap gap-2" aria-label="Physique-Chimie">
+        <span className="self-center font-semibold">Physique-Chimie</span>
         {(["physique", "chimie"] as const).map((b) => <Link key={b}
           href={`/eleve/bibliotheque?matiere=${matierePC}&bloc=${b}`}
           className={`student-button ${b === bloc ? "student-button-primary" : "student-button-secondary"}`}
